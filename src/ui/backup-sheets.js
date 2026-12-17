@@ -1,6 +1,7 @@
 // Backup file UI shared by Settings and onboarding: export, verify, restore, change password.
 // The logic lives in backup-flow.js; this file only draws sheets and forms around it.
 import { registerAction } from './registry.js';
+import { startShortcutSetup } from './onboarding-model.js';
 import { backupsSupported, UNSUPPORTED_TEXT } from '../core/backup.js';
 import { esc, openSheet, toast } from './dom.js';
 import { exportBackup, deliverFile, browserDownload, openBackup, restoreFromFile, summarizeState, verifyText, changePassword } from './backup-flow.js';
@@ -161,7 +162,7 @@ function offerShortcutSetup(ctx, restoredYears) {
       '<button class="btn block" data-act="setup">Turn automatic backup back on</button><button class="btn o block" data-act="later">Not now</button>',
     onAction: (act, _b, { close }) => {
       close();
-      if (act === 'setup') ctx.navigate('onboarding', { flow: 'shortcut' });
+      if (act === 'setup') startShortcutSetup(ctx.navigate);
     },
   });
 }

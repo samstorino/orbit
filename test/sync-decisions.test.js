@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  shouldSync, staleBackup, trimNotice, calendarEvents, applySyncResult, STALE_MS, syncGate, syncModeOf, keptEvent,
+  shouldSync, staleBackup, trimNotice, calendarEvents, applySyncResult, STALE_MS, syncGate, syncModeOf, keptEvent, firstEvent,
 } from '../src/core/sync.js';
 
 test('shouldSync: period, calendar/cycle settings, answers and Back up now sync; tags never do', () => {
@@ -116,6 +116,9 @@ test('keptEvent: the first event sent for this cycle starts before today', () =>
   assert.equal(keptEvent(sync, '2026-11-24', '2026-12-24'), false, 'starts today: Petal Sync deletes it');
   assert.equal(keptEvent(sync, '2026-12-26', '2026-12-30'), false, 'a new period was logged since');
   assert.equal(keptEvent({}, '2026-11-24', '2026-12-30'), false);
+  assert.equal(firstEvent(sync, '2026-11-24', '2026-12-24'), 'pending');
+  assert.equal(firstEvent(sync, '2026-11-24', '2026-12-25'), 'kept');
+  assert.equal(firstEvent(sync, '2026-12-26', '2026-12-20'), null);
 });
 
 test('calendarEvents: horizon above 3 is capped at 3', () => {

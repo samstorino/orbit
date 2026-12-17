@@ -14,7 +14,7 @@ import './calendar.js';
 import './log.js';
 import './settings.js';
 import './onboarding.js';
-import { isFirstRun } from './onboarding-model.js';
+import { isFirstRun, startShortcutSetup } from './onboarding-model.js';
 import { normalizeLoaded } from './settings-model.js';
 
 const DEV_HOSTS = new Set(['localhost', '127.0.0.1', '[::1]']);
@@ -106,7 +106,7 @@ async function boot() {
     const hasData = Object.keys(state.days ?? {}).length > 0;
     const buttons = [{ label: 'Restore from backup', run: () => ctx().action('restore') }];
     if (!opts.forceShortcut) {
-      buttons.push({ label: 'Set up backups', run: () => navigate('onboarding', hasData ? { flow: 'shortcut' } : {}) });
+      buttons.push({ label: 'Set up backups', run: () => (hasData ? startShortcutSetup(navigate) : navigate('onboarding')) });
     }
     if (change === 'backupNow') {
       buttons.push({

@@ -4,7 +4,7 @@
 // app change updates it. VERSION must equal APP_VERSION in src/version.js (also checked). Keep
 // APP_FILES in sync with the repo (also checked). dev-seed.js is never cached.
 const VERSION = '0.1.0';
-const BUILD = 'fb85e7995709301a';
+const BUILD = 'aa1f3fee45cc5532';
 const CACHE = `petal-${VERSION}-${BUILD}`;
 const APP_FILES = [
   './',

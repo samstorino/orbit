@@ -105,3 +105,18 @@ export function testSyncDone({ testRan = false, lastSentAt, setupStartedAt } = {
 // so a new pass through the setup needs a new test sync.
 const BEFORE_WORKED = new Set(['restoreOffer', 'shortcut', 'allowDelete', 'testSync']);
 export const resetsTestOnBack = (step) => BEFORE_WORKED.has(step);
+
+// When this Petal Sync setup started (the Install step showed). Kept in localStorage, not memory:
+// iOS may reload the app on the way back from Shortcuts, and "It worked" must still be offered when
+// a sync went out after this moment (testSyncDone). Every way into the setup calls
+// startShortcutSetup(), which clears it, so a stale start from an abandoned run never counts.
+const SETUP_KEY = 'petal.setupStartedAt';
+export const setupStart = {
+  get: (ls = globalThis.localStorage) => { try { return ls.getItem(SETUP_KEY); } catch { return null; } },
+  restart: (ls = globalThis.localStorage) => { try { ls.setItem(SETUP_KEY, new Date().toISOString()); } catch { /* ignored */ } },
+  clear: (ls = globalThis.localStorage) => { try { ls.removeItem(SETUP_KEY); } catch { /* ignored */ } },
+};
+export function startShortcutSetup(navigate, ls) {
+  setupStart.clear(ls);
+  navigate('onboarding', { flow: 'shortcut' });
+}

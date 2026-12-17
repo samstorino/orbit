@@ -5,7 +5,7 @@ import { registerRoute } from './registry.js';
 import { esc, icon, toast } from './dom.js';
 import { newKeyMaterial, backupsSupported, UNSUPPORTED_TEXT } from '../core/backup.js';
 import {
-  parseOnboarding, nextParams, backParams, progress, validatePeriodStarts, applyPeriodStarts, testSyncDone, resetsTestOnBack,
+  parseOnboarding, nextParams, backParams, progress, validatePeriodStarts, applyPeriodStarts, testSyncDone, resetsTestOnBack, setupStart,
 } from './onboarding-model.js';
 import { ALERTS, HORIZONS, editSetting, setSyncMode, syncModeOf, validatePassword, yearsText } from './settings-model.js';
 import { filePasswordForm, runRestore, confirmFirstSync, restoreSheet } from './backup-sheets.js';
@@ -16,15 +16,6 @@ import { SHORTCUT_URL, DEFAULT_CALENDAR_HELP } from './settings.js';
 // testRan is set only after a test sync was actually sent.
 const draft = { starts: [], testRan: false };
 
-// When this Petal Sync setup started (the Install step showed). Kept in localStorage, not memory:
-// iOS may reload the app on the way back from Shortcuts, and "It worked" must still be offered when
-// a sync went out after this moment (testSyncDone).
-const SETUP_KEY = 'petal.setupStartedAt';
-const setupStart = {
-  get: () => { try { return localStorage.getItem(SETUP_KEY); } catch { return null; } },
-  restart: () => { try { localStorage.setItem(SETUP_KEY, new Date().toISOString()); } catch { /* ignored */ } },
-  clear: () => { try { localStorage.removeItem(SETUP_KEY); } catch { /* ignored */ } },
-};
 const testDone = (ctx) => testSyncDone({
   testRan: draft.testRan, lastSentAt: ctx.state.sync?.lastSentAt, setupStartedAt: setupStart.get(),
 });
@@ -230,7 +221,11 @@ function handlers(o, ctx, root) {
     open: (b) => runRestore(ctx, root, b, { // the mode step that follows offers Petal Sync again
       onRestored: (r) => { toast(`Restored ${yearsText(r.years)}.`); go(); },
     }),
-    chooseShortcut: () => (backupsSupported() ? go({ mode: 'shortcut' }) : toast(UNSUPPORTED_TEXT)),
+    chooseShortcut: () => {
+      if (!backupsSupported()) return toast(UNSUPPORTED_TEXT);
+      setupStart.clear(); // a fresh setup (the Install step restarts the clock)
+      go({ mode: 'shortcut' });
+    },
     chooseManual: async () => {
       if (syncModeOf(ctx.state) !== 'manual') await ctx.commit(setSyncMode(ctx.state, 'manual'), 'settings');
       go({ mode: 'manual' });

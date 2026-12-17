@@ -1,5 +1,5 @@
 import { encryptState } from './backup.js';
-import { fromDay } from './dates.js';
+import { fromDay, toDay } from './dates.js';
 import { buildPeriods } from './periods.js';
 import { SHORTCUT_VERSION } from '../version.js';
 
@@ -67,9 +67,13 @@ export function trimNotice(sync = {}) {
 // Petal Sync deletes only events starting today or later, then adds the payload's events. Once
 // upcoming[0]'s window has begun (due, late, very_late), it is a rolling estimate that moves forward
 // each day, so re-sending it can stack a moved copy on the event sent earlier. That only happens
-// while the earlier event survives, i.e. starts before today: `kept` (see keptEvent). While late
-// (and very_late) upcoming[0] is never re-sent; while due it is omitted only when kept, so a sync
-// on a due day before the sent event's start (which Petal Sync deletes) still re-adds it.
+// while the earlier event survives, i.e. starts before today ('kept', see firstEvent).
+//   due:              upcoming[0] is omitted only when the earlier event is kept; otherwise Petal
+//                     Sync deletes that event and the rolled estimate replaces it.
+//   late, very_late:  upcoming[0] is never re-sent (it would move daily, §2.6). If the earlier event
+//                     starts today or later ('pending'), Petal Sync is about to delete it, so
+//                     buildCalendar re-sends that same event unchanged: it can't stack, and once its
+//                     start passes it stays for the rest of the late window.
 // Predict gives at most 3 periods.
 export const MAX_HORIZON = 3;
 const PAST_DUE = new Set(['late', 'very_late']);
@@ -82,13 +86,16 @@ export function calendarEvents(prediction, horizon, kept = false) {
     .slice(0, Math.min(horizon ?? MAX_HORIZON, MAX_HORIZON));
 }
 
-// state.sync.calendarFirst = { start, cycle }: the first event of the current cycle's period that
-// is in the calendar (start ISO) and the period start it was predicted from (cycle ISO). It is
-// still there after today's sync when it starts before today and the cycle hasn't changed.
-export function keptEvent(sync = {}, cycleIso, todayIso) {
+// state.sync.calendarFirst = { start, end, cycle }: the first event of the current cycle's period
+// that was sent (ISO dates) and the period start it was predicted from (cycle ISO).
+// → 'kept' (starts before today: Petal Sync leaves it), 'pending' (starts today or later: Petal
+// Sync deletes it on this sync), or null (none for this cycle).
+export function firstEvent(sync = {}, cycleIso, todayIso) {
   const f = sync.calendarFirst;
-  return Boolean(f && cycleIso && todayIso && f.cycle === cycleIso && f.start < todayIso);
+  if (!f || !cycleIso || !todayIso || f.cycle !== cycleIso) return null;
+  return f.start < todayIso ? 'kept' : 'pending';
 }
+export const keptEvent = (sync, cycleIso, todayIso) => firstEvent(sync, cycleIso, todayIso) === 'kept';
 
 export function applySyncResult(state, { mode, droppedYears, calendarFirst }, nowIso) {
   const sync = { ...state.sync, lastSentAt: nowIso };
@@ -101,20 +108,25 @@ export function applySyncResult(state, { mode, droppedYears, calendarFirst }, no
 
 // ---------- link ----------
 
-// → { calendar, calendarFirst } (calendarFirst: see keptEvent; recorded by applySyncResult).
+// → { calendar, calendarFirst } (calendarFirst: see firstEvent; recorded by applySyncResult).
 function buildCalendar(state, prediction, todayIso) {
   const { eventName, alert, horizon } = state.settings;
   const last = buildPeriods(state.days ?? {}).periods.at(-1);
   const cycle = last ? fromDay(last.start) : null;
-  const kept = keptEvent(state.sync, cycle, todayIso);
-  const omitted = omitsFirst(prediction.status, kept);
-  const events = calendarEvents(prediction, horizon, kept).map((u) => ({
-    start: fromDay(u.start),
-    end: fromDay(u.start + prediction.periodLen - 1),
-  }));
+  const first = firstEvent(state.sync, cycle, todayIso);
+  const prev = state.sync?.calendarFirst;
+  const toEvent = (u) => ({ start: fromDay(u.start), end: fromDay(u.start + prediction.periodLen - 1) });
+  let events = calendarEvents(prediction, horizon, first === 'kept').map(toEvent);
   let calendarFirst;
-  if (omitted) calendarFirst = kept ? state.sync.calendarFirst : undefined;
-  else if (events.length && cycle) calendarFirst = { start: events[0].start, cycle };
+  if (PAST_DUE.has(prediction.status) && first === 'pending') {
+    const end = prev.end ?? fromDay(toDay(prev.start) + prediction.periodLen - 1);
+    events = [{ start: prev.start, end }, ...events].slice(0, Math.min(horizon ?? MAX_HORIZON, MAX_HORIZON));
+    calendarFirst = { ...prev, end };
+  } else if (omitsFirst(prediction.status, first === 'kept')) {
+    calendarFirst = first === 'kept' ? prev : undefined;
+  } else if (events.length && cycle) {
+    calendarFirst = { ...events[0], cycle };
+  }
   return { calendar: { name: eventName, alert, events }, calendarFirst };
 }
 

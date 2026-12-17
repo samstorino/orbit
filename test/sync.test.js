@@ -98,39 +98,58 @@ test('empty upcoming gives events: []', async () => {
 });
 
 // Final review item 5 (QA #1). Emulates Petal Sync, which deletes only events starting today or
-// later and then adds the payload's events, over syncs every 1-5 days from on_track through due
-// into late. No two events may overlap, and until the period is late the current cycle keeps an
-// event (dropping upcoming[0] as soon as status is 'due' would delete it on the first due-day sync).
-test('Shortcut emulation: no stacked events and the due period keeps its event, any sync cadence', async () => {
+// later and then adds the payload's events, from on_track through due, late and very_late, with a
+// sync every 1-7 days at every offset. No two events may overlap, and the current cycle must keep
+// an event the whole time (no real period is logged in this walk).
+test('Shortcut emulation: no stacked events and the current cycle keeps its event, any cadence and offset', async () => {
   const { seedState } = await import('../src/ui/dev-seed.js');
   const { predictFromState } = await import('../src/ui/model.js');
   const { applySyncResult } = await import('../src/core/sync.js');
   const { addDays, fromDay } = await import('../src/core/dates.js');
   const T0 = '2026-12-17';
-  for (const every of [1, 2, 3, 5]) {
-    let state = seedState('on_track', T0);
-    state.sync = {};
-    let cal = [];
-    const seen = new Set();
-    for (let k = 0; k <= 30; k += every) {
-      const t = addDays(T0, k);
-      const m = predictFromState(state, t);
-      const r = await buildSyncLink(state, km, m.prediction, { todayIso: t });
-      cal = cal.filter((e) => e.start < t).concat(decode(r.url).calendar.events);
-      state = applySyncResult(state, r, `${t}T09:00:00.000Z`);
-      const sorted = [...cal].sort((a, b) => (a.start < b.start ? -1 : 1));
-      for (let i = 1; i < sorted.length; i++) {
-        assert.ok(sorted[i].start > sorted[i - 1].end, `every ${every}d, ${t} (${m.prediction.status}): ${JSON.stringify(sorted)}`);
-      }
-      const s = m.prediction.status;
-      seen.add(s);
-      if (s === 'on_track' || s === 'due') {
+  const seen = new Set();
+  for (let every = 1; every <= 7; every++) {
+    for (let offset = 0; offset < every; offset++) {
+      let state = seedState('on_track', T0);
+      state.sync = {};
+      let cal = [];
+      let synced = false;
+      for (let k = offset; k <= 40; k += every) {
+        const t = addDays(T0, k);
+        const m = predictFromState(state, t);
+        const s = m.prediction.status;
+        if (!['on_track', 'due', 'late', 'very_late'].includes(s)) break;
+        seen.add(s);
+        const r = await buildSyncLink(state, km, m.prediction, { todayIso: t });
+        cal = cal.filter((e) => e.start < t).concat(decode(r.url).calendar.events);
+        state = applySyncResult(state, r, `${t}T09:00:00.000Z`);
+        synced = true;
+        const where = `every ${every}d offset ${offset}, ${t} (${s})`;
+        const sorted = [...cal].sort((a, b) => (a.start < b.start ? -1 : 1));
+        for (let i = 1; i < sorted.length; i++) {
+          assert.ok(sorted[i].start > sorted[i - 1].end, `${where}: ${JSON.stringify(sorted)}`);
+        }
         const lastStart = m.periods.at(-1).start;
-        const u0 = m.prediction.upcoming[0];
-        assert.ok(cal.some((e) => e.start > fromDay(lastStart + 10) && e.start <= fromDay(u0.latest)),
-          `every ${every}d, ${t} (${s}): current cycle has no event: ${JSON.stringify(cal)}`);
+        const nextCycle = m.prediction.upcoming[1]?.earliest ?? Infinity;
+        assert.ok(cal.some((e) => e.start > fromDay(lastStart + 10) && (nextCycle === Infinity || e.start < fromDay(nextCycle))),
+          `${where}: current cycle has no event: ${JSON.stringify(cal)}`);
       }
+      assert.ok(synced);
     }
-    assert.ok(seen.has('due') && seen.has('late'), [...seen].join(','));
   }
+  for (const s of ['due', 'late', 'very_late']) assert.ok(seen.has(s), [...seen].join(','));
+});
+
+test('late: an earlier event that starts today or later is re-sent unchanged (never the rolled estimate)', async () => {
+  const days = { '2026-11-24': { flow: 'medium', symptoms: [], moods: [] } };
+  const s = { ...mkState(days), sync: { calendarFirst: { start: '2026-12-28', end: '2027-01-01', cycle: '2026-11-24' } } };
+  const late = { ...prediction(3), status: 'late' };
+  const r = await buildSyncLink(s, km, late, { todayIso: '2026-12-28' });
+  assert.deepEqual(decode(r.url).calendar.events[0], { start: '2026-12-28', end: '2027-01-01' });
+  assert.equal(decode(r.url).calendar.events.length, 3, 'pinned event + upcoming[1..], within the horizon');
+  assert.deepEqual(r.calendarFirst, s.sync.calendarFirst);
+  // Once it starts before today Petal Sync keeps it: nothing for this cycle is sent again.
+  const r2 = await buildSyncLink(s, km, late, { todayIso: '2026-12-29' });
+  assert.ok(decode(r2.url).calendar.events.every((e) => e.start !== '2026-12-28'));
+  assert.deepEqual(r2.calendarFirst, s.sync.calendarFirst);
 });

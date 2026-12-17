@@ -8,6 +8,7 @@ import {
   ALERTS, HORIZONS, FACTORS, syncModeOf, setSyncMode, editSetting, activeFactor, startFactor, endFactor,
   factorSummary, backupStatus,
 } from './settings-model.js';
+import { startShortcutSetup } from './onboarding-model.js';
 import { exportFlow, verifySheet, restoreSheet, passwordSheet, confirmFirstSync } from './backup-sheets.js';
 
 export const SHORTCUT_URL = 'shortcut/Petal%20Sync.shortcut';
@@ -174,7 +175,7 @@ function handlers(ctx) {
     export: () => exportFlow(ctx),
     restore: () => restoreSheet(ctx),
     password: () => passwordSheet(ctx),
-    setup: () => (backupsSupported() ? ctx.navigate('onboarding', { flow: 'shortcut' }) : toast(UNSUPPORTED_TEXT)),
+    setup: () => (backupsSupported() ? startShortcutSetup(ctx.navigate) : toast(UNSUPPORTED_TEXT)),
     manual: () => manualSheet(ctx),
     calHelp: () => openSheet({ title: 'Calendar', body: `<p>${esc(DEFAULT_CALENDAR_HELP)}</p>` }),
     factor: (arg) => factorSheet(ctx, arg),
