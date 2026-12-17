@@ -1,0 +1,126 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Clue-style: Home, during period</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+body{margin:0}
+
+.scr{width:390px;position:relative;overflow:hidden;box-sizing:border-box;padding-top:50px}
+.scr *,.scr *::before,.scr *::after{box-sizing:border-box}
+.scr button{cursor:pointer;font-family:inherit}
+.scr h1,.scr h2,.scr h3,.scr p{margin:0}
+.scr .sb{position:absolute;top:0;left:0;right:0;height:50px;display:flex;justify-content:space-between;align-items:center;padding:6px 30px 0 38px;font:600 16px/1 -apple-system,system-ui,sans-serif;color:#000;z-index:5}
+.scr .sbr{display:flex;gap:3px;align-items:flex-end}.scr .sbr i{width:3px;height:10px;background:#000;border-radius:1px}.scr .sbr i:first-child{height:6px}.scr .sbr i:nth-child(2){height:8px}
+.scr .sbr b{width:24px;height:11px;border:1.5px solid #000;border-radius:3px;margin-left:5px;background:linear-gradient(90deg,#000 70%,transparent 70%)}
+.scr .hi{position:absolute;bottom:8px;left:50%;width:134px;height:5px;margin-left:-67px;border-radius:3px;background:#000;z-index:6}
+
+.v3{font-family:-apple-system,BlinkMacSystemFont,"SF Pro Rounded","SF Pro Text",system-ui,sans-serif;color:#1b1b1f;background:#fff}
+.v3 .top{display:flex;justify-content:space-between;align-items:center;padding:2px 12px 0}
+.v3 .top h1{font-size:17px;font-weight:700}
+.v3 .ib{width:44px;height:44px;border-radius:22px;border:0;display:grid;place-items:center;background:#f3f1f4;color:#1b1b1f}
+.v3 .ib.red{background:#fbe1e6;color:#c8102e}
+.v3 .wheel{position:relative;width:300px;height:300px;margin:0 auto}
+.v3 .wheel svg{position:absolute;inset:0}
+.v3 .ctr{position:absolute;inset:54px;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center}
+.v3 .ctr .k{font-size:15px;color:#5f6066;font-weight:600}
+.v3 .ctr .n{font-size:40px;font-weight:800;line-height:1.05;letter-spacing:-.02em;margin:2px 0}
+.v3 .ctr .s{font-size:15px;color:#1b1b1f}
+.v3 .ctr .ph{margin-top:8px;font-size:14px;font-weight:600;color:#00787a;display:inline-flex;gap:4px;align-items:center;min-height:32px;padding:0 12px;border-radius:16px;background:#eef8f7}
+.v3 .pcard{margin:4px 20px 0;padding:12px 14px;border-radius:16px;background:#faf7f8;display:flex;gap:12px;align-items:center}
+.v3 .pcard .sw{width:12px;align-self:stretch;border-radius:5px;background:repeating-linear-gradient(135deg,#e2445c 0 2px,#fbe1e6 2px 5px)}
+.v3 .pcard b{font-size:17px}
+.v3 .pcard p{font-size:14px;color:#5f6066}
+.v3 .pcard .tag{margin-left:auto;font-size:12px;font-weight:700;color:#5f6066;border:1.5px solid #d8d4da;border-radius:10px;padding:2px 8px}
+.v3 .tday{margin:12px 20px 0}
+.v3 .tday h3{font-size:15px;font-weight:700;margin-bottom:8px}
+.v3 .tiles{display:flex;gap:8px;flex-wrap:wrap}
+.v3 .mt{display:inline-flex;align-items:center;gap:6px;height:34px;padding:0 12px;border-radius:10px;font-size:14px;font-weight:600}
+.v3 .btn{height:48px;padding:0 22px;border-radius:14px;border:0;background:#c8102e;color:#fff;font-size:17px;font-weight:700}
+.v3 .btn.o{background:#f3f1f4;color:#1b1b1f}
+.v3 .btns{display:flex;gap:10px;justify-content:center;margin-top:12px}
+.v3 .tab{position:absolute;left:0;right:0;bottom:0;height:86px;background:#fff;border-top:1px solid #eee;display:grid;grid-template-columns:repeat(5,1fr);padding-top:6px}
+.v3 .tab a{display:flex;flex-direction:column;align-items:center;gap:2px;font-size:11px;font-weight:600;color:#5f6066;text-decoration:none;min-height:44px}
+.v3 .tab a.on{color:#c8102e}
+.v3 .tab .plus{width:54px;height:54px;border-radius:27px;background:#c8102e;color:#fff;display:grid;place-items:center;margin-top:-18px;box-shadow:0 6px 16px rgba(200,16,46,.35)}
+.v3 .card{margin:12px 20px 0;padding:14px 16px;border-radius:16px;background:#f7f5f8}
+.v3 .card h3{font-size:15px;font-weight:700}
+.v3 .card p{font-size:15px;line-height:1.4;margin-top:4px;color:#3a3a40}
+/* calendar */
+.v3 .mh{display:flex;align-items:center;justify-content:space-between;padding:0 8px}
+.v3 .mh h2{font-size:22px;font-weight:800}
+.v3 .wkh{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));text-align:center;font-size:12px;font-weight:700;color:#5f6066;padding:6px 8px}
+.v3 .grid{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));padding:0 8px;row-gap:4px}
+.v3 .c{height:50px;display:flex;flex-direction:column;align-items:center;justify-content:flex-start;gap:3px;padding-top:3px}
+.v3 .c span{width:36px;height:36px;border-radius:12px;display:grid;place-items:center;font-size:16px;font-weight:600}
+.v3 .c.out span{color:#b9b6bd;font-weight:500}
+.v3 .c.logged span{background:#c8102e;color:#fff}
+.v3 .c.pred span{background:#fbe1e6;color:#8f0b22;border:2px dashed #c8102e}
+.v3 .c.pred-ml span{background:#f6b9c3;color:#7a0a1d;border:2.5px solid #c8102e}
+.v3 .c.fert span{background:#c9ecea;color:#00494a}
+.v3 .c.ov span{background:#3fb8b3;color:#00302f}
+.v3 .c.poss span{color:#00787a}
+.v3 .c.today span{box-shadow:0 0 0 2.5px #1b1b1f}
+.v3 .c .dots{display:flex;gap:2px;height:5px}
+.v3 .c .dots b{width:5px;height:5px;border-radius:3px}
+.v3 .key{display:flex;flex-wrap:wrap;gap:6px 14px;padding:8px 20px 0;font-size:12px;color:#3a3a40}
+.v3 .key span{display:inline-flex;gap:6px;align-items:center}
+.v3 .key em{width:14px;height:14px;border-radius:5px;display:inline-block}
+.v3 .dp{margin:10px 16px 0;padding:12px 14px;border-radius:16px;background:#f7f5f8}
+.v3 .dp h3{font-size:16px;font-weight:800}
+.v3 .dp p{font-size:14px;color:#3a3a40;margin-top:2px}
+/* track */
+.v3 .th{display:flex;justify-content:space-between;align-items:center;padding:0 8px}
+.v3 .th h2{font-size:17px;font-weight:800}
+.v3 .save{height:44px;padding:0 16px;border-radius:22px;border:0;background:#c8102e;color:#fff;font-size:16px;font-weight:700}
+.v3 .q{font-size:22px;font-weight:800;padding:6px 20px 0}
+.v3 .cat{padding:14px 16px 0}
+.v3 .cat h3{font-size:15px;font-weight:800;padding:0 4px 8px;display:flex;gap:8px;align-items:center}
+.v3 .cat h3 i{width:10px;height:10px;border-radius:5px}
+.v3 .tg4{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
+.v3 .tile{height:76px;border-radius:16px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;font-size:12.5px;font-weight:600;text-align:center;line-height:1.15;padding:0 4px;border:2px solid transparent}
+.v3 .tile.on{color:#fff}
+.v3 .ta{margin:0 4px;border-radius:14px;background:#f3f1f4;padding:12px 14px;font-size:16px;min-height:60px}
+/* settings */
+.v3 .lt{font-size:30px;font-weight:800;padding:4px 20px 6px}
+.v3 .gh{font-size:15px;font-weight:800;padding:16px 20px 6px}
+.v3 .grp{margin:0 16px;border-radius:16px;background:#f7f5f8;overflow:hidden}
+.v3 .r{min-height:50px;display:flex;align-items:center;gap:10px;padding:8px 16px;font-size:16px;border-top:1px solid #ebe8ee}
+.v3 .r:first-child{border-top:0}
+.v3 .r .v{margin-left:auto;color:#5f6066;font-size:15px;text-align:right}
+.v3 .r .a{color:#c8102e;font-weight:700}
+.v3 .r .sub{display:block;font-size:13px;color:#5f6066}
+.v3 .tg{margin-left:auto;width:51px;height:31px;border-radius:16px;background:#dcd8de;position:relative;flex:none}
+.v3 .tg::after{content:"";position:absolute;left:2px;top:2px;width:27px;height:27px;border-radius:14px;background:#fff;box-shadow:0 2px 4px rgba(0,0,0,.2)}
+.v3 .gf{font-size:13px;color:#5f6066;padding:6px 24px 0;line-height:1.4}
+.v3 .ok{color:#00787a;font-weight:700}
+.v3 .st{display:flex;gap:14px;align-items:center;padding:14px 20px;border-bottom:1px solid #eee}
+.v3 .st .d h3{font-size:13px;color:#5f6066;font-weight:700}
+.v3 .st .d p{font-size:15px;line-height:1.4;margin-top:2px}
+.v3 .st .d .btns{justify-content:flex-start;margin-top:8px}
+.v3 .st .d .btn{height:44px;font-size:15px;padding:0 14px}
+
+</style>
+</helmet>
+<div class="scr v3" style="height:844px"><div class="sb"><span>9:41</span><span class="sbr"><i></i><i></i><i></i><b></b></span></div><div class="top"><button class="ib red" aria-label="Log period days"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3.5c3.5 4.4 6 7.8 6 10.7a6 6 0 0 1-12 0c0-2.9 2.5-6.3 6-10.7z"/></svg></button><h1>Friday, Dec 18</h1><button class="ib" aria-label="Phase info"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="M12 11v5.5M12 7.8v.1"/></svg></button></div>
+<div class="wheel"><svg viewBox="0 0 300 300" width="300" height="300" aria-hidden="true"><defs><pattern id="h3" patternUnits="userSpaceOnUse" width="5" height="5" patternTransform="rotate(45)"><rect width="5" height="5" fill="#fbe1e6"/><rect width="2" height="5" fill="#e2445c"/></pattern><pattern id="h3m" patternUnits="userSpaceOnUse" width="5" height="5" patternTransform="rotate(45)"><rect width="5" height="5" fill="#f6b9c3"/><rect width="3" height="5" fill="#c8102e"/></pattern></defs><path d="M151.98 24.02A126.0 126.0 0 0 1 173.42 26.20" stroke="#e2445c" stroke-width="26" fill="none"/><path d="M177.30 26.99A126.0 126.0 0 0 1 197.86 33.45" stroke="#c8102e" stroke-width="26" fill="none"/><path d="M201.50 35.01A126.0 126.0 0 0 1 220.35 45.47" stroke="url(#h3)" stroke-width="26" fill="none"/><path d="M223.60 47.73A126.0 126.0 0 0 1 239.95 61.77" stroke="url(#h3)" stroke-width="26" fill="none"/><path d="M242.68 64.64A126.0 126.0 0 0 1 255.87 81.68" stroke="url(#h3)" stroke-width="26" fill="none"/><path d="M257.96 85.04A126.0 126.0 0 0 1 267.45 104.39" stroke="#ebe8ee" stroke-width="26" fill="none"/><path d="M268.83 108.10A126.0 126.0 0 0 1 274.23 128.97" stroke="#c9ecea" stroke-width="26" fill="none"/><path d="M274.83 132.88A126.0 126.0 0 0 1 275.92 154.40" stroke="#c9ecea" stroke-width="26" fill="none"/><path d="M275.72 158.36A126.0 126.0 0 0 1 272.46 179.66" stroke="#c9ecea" stroke-width="26" fill="none"/><path d="M271.47 183.49A126.0 126.0 0 0 1 263.98 203.71" stroke="#c9ecea" stroke-width="26" fill="none"/><path d="M262.24 207.26A126.0 126.0 0 0 1 250.84 225.55" stroke="#3fb8b3" stroke-width="26" fill="none"/><path d="M248.41 228.68A126.0 126.0 0 0 1 233.56 244.30" stroke="#3fb8b3" stroke-width="26" fill="none"/><path d="M230.56 246.88A126.0 126.0 0 0 1 212.87 259.19" stroke="#3fb8b3" stroke-width="26" fill="none"/><path d="M209.41 261.11A126.0 126.0 0 0 1 189.60 269.61" stroke="#3fb8b3" stroke-width="26" fill="none"/><path d="M185.83 270.80A126.0 126.0 0 0 1 164.71 275.14" stroke="#3fb8b3" stroke-width="26" fill="none"/><path d="M160.78 275.54A126.0 126.0 0 0 1 139.22 275.54" stroke="#00787a" stroke-width="26" fill="none"/><path d="M135.29 275.14A126.0 126.0 0 0 1 114.17 270.80" stroke="#c9ecea" stroke-width="26" fill="none"/><path d="M110.40 269.61A126.0 126.0 0 0 1 90.59 261.11" stroke="#c9ecea" stroke-width="26" fill="none"/><path d="M87.13 259.19A126.0 126.0 0 0 1 69.44 246.88" stroke="#c9ecea" stroke-width="26" fill="none"/><path d="M66.44 244.30A126.0 126.0 0 0 1 51.59 228.68" stroke="#c9ecea" stroke-width="26" fill="none"/><path d="M49.16 225.55A126.0 126.0 0 0 1 37.76 207.26" stroke="#ebe8ee" stroke-width="26" fill="none"/><path d="M36.02 203.71A126.0 126.0 0 0 1 28.53 183.49" stroke="#ebe8ee" stroke-width="26" fill="none"/><path d="M27.54 179.66A126.0 126.0 0 0 1 24.28 158.36" stroke="#ebe8ee" stroke-width="26" fill="none"/><path d="M24.08 154.40A126.0 126.0 0 0 1 25.17 132.88" stroke="#ebe8ee" stroke-width="26" fill="none"/><path d="M25.77 128.97A126.0 126.0 0 0 1 31.17 108.10" stroke="#ebe8ee" stroke-width="26" fill="none"/><path d="M32.55 104.39A126.0 126.0 0 0 1 42.04 85.04" stroke="#ebe8ee" stroke-width="26" fill="none"/><path d="M44.13 81.68A126.0 126.0 0 0 1 57.32 64.64" stroke="url(#h3)" stroke-width="26" fill="none"/><path d="M60.05 61.77A126.0 126.0 0 0 1 76.40 47.73" stroke="url(#h3)" stroke-width="26" fill="none"/><path d="M79.65 45.47A126.0 126.0 0 0 1 98.50 35.01" stroke="url(#h3m)" stroke-width="26" fill="none"/><path d="M102.14 33.45A126.0 126.0 0 0 1 122.70 26.99" stroke="url(#h3)" stroke-width="26" fill="none"/><path d="M126.58 26.20A126.0 126.0 0 0 1 148.02 24.02" stroke="url(#h3)" stroke-width="26" fill="none"/><path d="M150.0 43.0L150.0 5.0" stroke="#1b1b1f" stroke-width="3" stroke-linecap="round"/><text x="111.7" y="64.9" text-anchor="middle" font-size="11" font-weight="700" fill="#8f0b22">next</text><circle cx="187.7" cy="29.8" r="19" fill="#fff" stroke="#1b1b1f" stroke-width="3"/><text x="187.7" y="34.8" text-anchor="middle" font-size="14" font-weight="800" fill="#1b1b1f">2</text></svg><div class="ctr"><div class="k">Period</div><div class="n">Day 2</div>
+<div class="s">usually about 5 days</div></div></div>
+<div class="btns"><button class="btn">Period ended</button><button class="btn o">Edit days</button></div>
+<div class="tday"><h3>Today</h3><div class="tiles"><span class="mt" style="background:#fde3e7;color:#c8102e">Heavy flow</span><span class="mt" style="background:#ffe7d1;color:#9a4600">Cramps</span><span class="mt" style="background:#ffe7d1;color:#9a4600">Tired</span></div></div>
+<div class="card"><h3>Next period</h3><p>Most likely Thu, Jan 14 (Jan 12 – 17). Estimate.</p></div>
+<nav class="tab"><a href="#" class="on"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="3"/></svg>Cycle</a><a href="#" class=""><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3.5" y="5" width="17" height="15" rx="3"/><path d="M3.5 10h17M8 3v4M16 3v4"/></svg>Calendar</a><a href="#" aria-label="Track today"><span class="plus"><svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></span></a><a href="#" class=""><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 19V11M10 19V5M15 19v-6M20 19V9"/></svg>History</a><a href="#" class=""><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M12 2.5v3M12 18.5v3M2.5 12h3M18.5 12h3M5.3 5.3l2.1 2.1M16.6 16.6l2.1 2.1M5.3 18.7l2.1-2.1M16.6 7.4l2.1-2.1"/></svg>Settings</a></nav><div class="hi"></div></div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+renderVals() {
+return {};
+}
+}
+</script>
+</body>
+</html>

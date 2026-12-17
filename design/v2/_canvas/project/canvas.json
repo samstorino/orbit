@@ -1,0 +1,261 @@
+{
+ "v": 3,
+ "createdOnFiles": {
+  "v": 1,
+  "at": "2026-12-17T20:30:39Z"
+ },
+ "title": "Cycle Tracker — UI variants v2",
+ "launch": {
+  "view": "canvas"
+ },
+ "pages": [],
+ "boards": {
+  "Main.dc.html": {
+   "x": 0,
+   "y": 0,
+   "w": 1440,
+   "h": 900,
+   "title": "Overview"
+  },
+  "v1-home.dc.html": {
+   "x": 0,
+   "y": 1280,
+   "w": 390,
+   "h": 844,
+   "title": "1 · Home, on track",
+   "radius": 40
+  },
+  "v1-during.dc.html": {
+   "x": 470,
+   "y": 1280,
+   "w": 390,
+   "h": 844,
+   "title": "1 · Home, during period",
+   "radius": 40
+  },
+  "v1-late.dc.html": {
+   "x": 940,
+   "y": 1280,
+   "w": 390,
+   "h": 844,
+   "title": "1 · Home, late",
+   "radius": 40
+  },
+  "v1-cal.dc.html": {
+   "x": 1410,
+   "y": 1280,
+   "w": 390,
+   "h": 844,
+   "title": "1 · Calendar",
+   "radius": 40
+  },
+  "v1-log.dc.html": {
+   "x": 1880,
+   "y": 1280,
+   "w": 390,
+   "h": 844,
+   "title": "1 · Daily log",
+   "radius": 40
+  },
+  "v1-settings.dc.html": {
+   "x": 2350,
+   "y": 1280,
+   "w": 390,
+   "h": 1240,
+   "title": "1 · Settings & backup",
+   "radius": 0
+  },
+  "v1-states.dc.html": {
+   "x": 2820,
+   "y": 1280,
+   "w": 390,
+   "h": 1440,
+   "title": "1 · Other home states",
+   "radius": 0
+  },
+  "v2-home.dc.html": {
+   "x": 0,
+   "y": 3100,
+   "w": 390,
+   "h": 1440,
+   "title": "2 · Home, on track (full scroll)",
+   "radius": 0
+  },
+  "v2-during.dc.html": {
+   "x": 470,
+   "y": 3100,
+   "w": 390,
+   "h": 844,
+   "title": "2 · Home, during period",
+   "radius": 40
+  },
+  "v2-late.dc.html": {
+   "x": 940,
+   "y": 3100,
+   "w": 390,
+   "h": 844,
+   "title": "2 · Home, late",
+   "radius": 40
+  },
+  "v2-cal.dc.html": {
+   "x": 1410,
+   "y": 3100,
+   "w": 390,
+   "h": 844,
+   "title": "2 · Calendar",
+   "radius": 40
+  },
+  "v2-log.dc.html": {
+   "x": 1880,
+   "y": 3100,
+   "w": 390,
+   "h": 1040,
+   "title": "2 · Daily log",
+   "radius": 0
+  },
+  "v2-settings.dc.html": {
+   "x": 2350,
+   "y": 3100,
+   "w": 390,
+   "h": 1240,
+   "title": "2 · Settings & backup",
+   "radius": 0
+  },
+  "v2-states.dc.html": {
+   "x": 2820,
+   "y": 3100,
+   "w": 390,
+   "h": 1440,
+   "title": "2 · Other home states",
+   "radius": 0
+  },
+  "v3-home.dc.html": {
+   "x": 0,
+   "y": 4920,
+   "w": 390,
+   "h": 844,
+   "title": "3 · Home, on track",
+   "radius": 40
+  },
+  "v3-during.dc.html": {
+   "x": 470,
+   "y": 4920,
+   "w": 390,
+   "h": 844,
+   "title": "3 · Home, during period",
+   "radius": 40
+  },
+  "v3-late.dc.html": {
+   "x": 940,
+   "y": 4920,
+   "w": 390,
+   "h": 844,
+   "title": "3 · Home, late",
+   "radius": 40
+  },
+  "v3-cal.dc.html": {
+   "x": 1410,
+   "y": 4920,
+   "w": 390,
+   "h": 844,
+   "title": "3 · Calendar",
+   "radius": 40
+  },
+  "v3-log.dc.html": {
+   "x": 1880,
+   "y": 4920,
+   "w": 390,
+   "h": 1080,
+   "title": "3 · Daily log",
+   "radius": 0
+  },
+  "v3-settings.dc.html": {
+   "x": 2350,
+   "y": 4920,
+   "w": 390,
+   "h": 1240,
+   "title": "3 · Settings & backup",
+   "radius": 0
+  },
+  "v3-states.dc.html": {
+   "x": 2820,
+   "y": 4920,
+   "w": 390,
+   "h": 1440,
+   "title": "3 · Other home states",
+   "radius": 0
+  }
+ },
+ "order": [
+  "Main.dc.html",
+  "v1-home.dc.html",
+  "v1-during.dc.html",
+  "v1-late.dc.html",
+  "v1-cal.dc.html",
+  "v1-log.dc.html",
+  "v1-settings.dc.html",
+  "v1-states.dc.html",
+  "v2-home.dc.html",
+  "v2-during.dc.html",
+  "v2-late.dc.html",
+  "v2-cal.dc.html",
+  "v2-log.dc.html",
+  "v2-settings.dc.html",
+  "v2-states.dc.html",
+  "v3-home.dc.html",
+  "v3-during.dc.html",
+  "v3-late.dc.html",
+  "v3-cal.dc.html",
+  "v3-log.dc.html",
+  "v3-settings.dc.html",
+  "v3-states.dc.html"
+ ],
+ "notes": {
+  "t1": {
+   "x": 0,
+   "y": 1030,
+   "text": "1. Flo-style (modeled on Flo)",
+   "kind": "title1",
+   "maxW": 3200
+  },
+  "n1": {
+   "x": 3330,
+   "y": 1280,
+   "w": 420,
+   "text": "Week strip on top, one big countdown circle with a pink button under your thumb, dotted pink for predicted days, teal for fertile: the layout you already know from Flo.\n\nTradeoff: Most familiar and fastest to read, but the circle shows one number: the range and the 'estimate' label sit in small type under it.",
+   "size": "m",
+   "fill": "gray"
+  },
+  "t2": {
+   "x": 0,
+   "y": 2850,
+   "text": "2. Apple Health-style (modeled on Apple Health Cycle Tracking)",
+   "kind": "title1",
+   "maxW": 3200
+  },
+  "n2": {
+   "x": 3330,
+   "y": 3100,
+   "w": 420,
+   "text": "Native iOS: a sentence on top, a swipeable timeline of day circles (solid = logged, striped = predicted, blue = fertile), then plain grouped lists for the log, the prediction and history.\n\nTradeoff: Clearest about what's an estimate and feels built into the iPhone, but it's calmer and plainer than Flo, and symptoms are a checklist rather than a one-glance grid.",
+   "size": "m",
+   "fill": "gray"
+  },
+  "t3": {
+   "x": 0,
+   "y": 4670,
+   "text": "3. Clue-style (modeled on Clue)",
+   "kind": "title1",
+   "maxW": 3200
+  },
+  "n3": {
+   "x": 3330,
+   "y": 4920,
+   "w": 420,
+   "text": "The whole cycle as one wheel: where you are, what's logged, the fertile estimate and where the next period probably lands, with a big + in the tab bar for tracking.\n\nTradeoff: Best at 'where am I in my cycle' and shows the range as a shape, but a wheel is less familiar to a Flo user and the dates need reading under it.",
+   "size": "m",
+   "fill": "gray"
+  }
+ },
+ "designSystems": []
+}

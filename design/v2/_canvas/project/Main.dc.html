@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Cycle Tracker UI v2 overview</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+body{margin:0}
+
+.ov{width:1440px;box-sizing:border-box;padding:56px 64px;background:#fff;color:#1c1b1f;font-family:-apple-system,BlinkMacSystemFont,system-ui,sans-serif;display:flex;flex-direction:column;gap:26px}
+.ov h1{margin:0;font-size:48px;line-height:1.05;font-weight:750;letter-spacing:-.02em}
+.ov .lede{margin:0;font-size:18px;line-height:1.5;color:#45424a;max-width:90ch}
+.ov .cols{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:32px}
+.ov .col{display:flex;flex-direction:column;gap:8px;padding-top:16px;border-top:3px solid #1c1b1f}
+.ov h2{margin:0;font-size:30px;font-weight:750}
+.ov .src{font-size:14px;font-weight:700;color:#5c5961}
+.ov .col p{margin:0;font-size:17px;line-height:1.45;color:#2c2a30}
+.ov .sw{display:flex;gap:6px;margin-top:4px}
+.ov .sw i{width:32px;height:32px;border-radius:9px;box-shadow:inset 0 0 0 1px rgba(0,0,0,.12)}
+.ov .strip{background:#f4f2f6;border-radius:20px;padding:24px 28px;display:flex;flex-direction:column;gap:14px}
+.ov .strip h3{margin:0;font-size:20px;font-weight:750}
+.ov .rg{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:24px}
+.ov .rg b{display:block;font-size:15px;margin-bottom:4px}
+.ov .rg p{margin:0;font-size:14px;line-height:1.45;color:#3a373e}
+.ov .foot{margin:0;font-size:14px;color:#5c5961}
+
+</style>
+</helmet>
+<div class="ov"><h1>Cycle Tracker: three directions borrowed from apps people already use</h1>
+<p class="lede">Each row below copies the layout, interactions and color conventions of one established app, not its branding. Same seven screens in the same order and the same fictional data, so you're comparing patterns, not content. All use the iPhone system font, light mode.</p>
+<div class="cols"><div class="col"><h2>1. Flo-style</h2><span class="src">Modeled on Flo</span><p>Week strip on top, one big countdown circle with a pink button under your thumb, dotted pink for predicted days, teal for fertile: the layout you already know from Flo.</p><p style="color:#45424a"><b>Tradeoff:</b> Most familiar and fastest to read, but the circle shows one number: the range and the 'estimate' label sit in small type under it.</p>
+<div class="sw"><i style="background:#d81b60"></i><i style="background:#fde4ec"></i><i style="background:#00796b"></i><i style="background:#5f6368"></i><i style="background:#ffffff"></i></div></div><div class="col"><h2>2. Apple Health-style</h2><span class="src">Modeled on Apple Health Cycle Tracking</span><p>Native iOS: a sentence on top, a swipeable timeline of day circles (solid = logged, striped = predicted, blue = fertile), then plain grouped lists for the log, the prediction and history.</p><p style="color:#45424a"><b>Tradeoff:</b> Clearest about what's an estimate and feels built into the iPhone, but it's calmer and plainer than Flo, and symptoms are a checklist rather than a one-glance grid.</p>
+<div class="sw"><i style="background:#d70015"></i><i style="background:#c4134f"></i><i style="background:#7cc8f2"></i><i style="background:#f2f2f7"></i><i style="background:#ffffff"></i></div></div><div class="col"><h2>3. Clue-style</h2><span class="src">Modeled on Clue</span><p>The whole cycle as one wheel: where you are, what's logged, the fertile estimate and where the next period probably lands, with a big + in the tab bar for tracking.</p><p style="color:#45424a"><b>Tradeoff:</b> Best at 'where am I in my cycle' and shows the range as a shape, but a wheel is less familiar to a Flo user and the dates need reading under it.</p>
+<div class="sw"><i style="background:#c8102e"></i><i style="background:#f6b9c3"></i><i style="background:#3fb8b3"></i><i style="background:#c75a00"></i><i style="background:#ffffff"></i></div></div></div>
+<div class="strip"><h3>What each source app does (from their help pages and Apple's docs)</h3><div class="rg"><div><b>Flo</b><p>Week strip + big countdown circle that counts to ovulation, then to the period. Pink Log Period button. Calendar behind a top-right icon: red dotted circles = predicted, teal = fertile, grey = delay. Symptoms via a + sheet. Holds a window before calling a period late. No 'estimate' label.</p></div><div><b>Apple Health</b><p>Swipeable day timeline; solid red = logged, red-striped circles = predicted, light blue = 6-day fertile window, purple dot = logged info. Cycle Log list below; Options and Cycle Factors (pregnancy, lactation, contraception) as plain lists. Firm 'not birth control' wording.</p></div><div><b>Clue</b><p>Cycle wheel as home: drag the day marker; period shaded by flow, fertile teal, light pink = predicted. Blood-drop button logs period days in bulk; center + tab opens tracking tiles by category; calendar shows category-colored dots.</p></div><div><b>What none of them do</b><p>Show a range for the next period. Each variant adds 'most likely date + range' where its source app would put it: under the circle, in a Prediction list, or as an arc on the wheel. All label it an estimate.</p></div></div></div>
+<p class="foot">Sample data, fictional: last period Dec 17–21; on-track today Fri Jan 8 (cycle day 23), most likely Thu Jan 14, range Jan 12–17; fertile estimate Dec 27–Jan 1. Period screens Fri Dec 18; late screens Thu Jan 21.</p></div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":900}}'>
+class Component extends DCLogic {
+renderVals() {
+return {};
+}
+}
+</script>
+</body>
+</html>
