@@ -4,6 +4,7 @@ import { createDb } from '../src/store/db.js';
 
 // Minimal in-memory IndexedDB fake: only the surface db.js uses.
 function fakeIndexedDB() {
+  const hooks = { abortNext: false, failOpen: false };
   const dbs = new Map(); // name -> { stores: Map<storeName, Map> }
   const later = (fn) => queueMicrotask(fn);
   function connection(data) {
@@ -20,7 +21,10 @@ function fakeIndexedDB() {
           later(() => {
             try { req.result = run(); req.onsuccess?.({ target: req }); }
             catch (e) { req.error = e; req.onerror?.({ target: req }); }
-            if (--pending === 0) later(() => tx.oncomplete?.());
+            if (--pending === 0) {
+              if (hooks.abortNext) { hooks.abortNext = false; tx.error = new Error('QuotaExceededError'); later(() => tx.onabort?.()); }
+              else later(() => tx.oncomplete?.());
+            }
           });
           return req;
         };
@@ -35,9 +39,11 @@ function fakeIndexedDB() {
     };
   }
   return {
+    hooks,
     open(name) {
       const req = {};
       later(() => {
+        if (hooks.failOpen) { hooks.failOpen = false; req.error = new Error('open failed'); req.onerror?.(); return; }
         let data = dbs.get(name);
         const fresh = !data;
         if (fresh) { data = { stores: new Map() }; dbs.set(name, data); }
@@ -92,4 +98,21 @@ test('clearAll wipes state and key', async () => {
   await db.clearAll();
   assert.deepEqual((await db.loadState()).answers, {});
   assert.equal(await db.loadKey(), null);
+});
+
+test('saveState rejects when the transaction aborts', async () => {
+  const idb = fakeIndexedDB();
+  const db = createDb({ indexedDB: idb });
+  const state = await db.loadState();
+  idb.hooks.abortNext = true;
+  await assert.rejects(db.saveState(state), /QuotaExceededError/);
+  await db.saveState(state); // later saves still work
+});
+
+test('a failed open can be retried', async () => {
+  const idb = fakeIndexedDB();
+  const db = createDb({ indexedDB: idb });
+  idb.hooks.failOpen = true;
+  await assert.rejects(db.loadState(), /open failed/);
+  assert.equal((await db.loadState()).v, 1);
 });

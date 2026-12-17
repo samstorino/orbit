@@ -20,7 +20,7 @@ export function createDb({ indexedDB } = globalThis) {
     req.onupgradeneeded = () => req.result.createObjectStore(STORE);
     req.onsuccess = () => resolve(req.result);
     req.onerror = () => reject(req.error);
-  }));
+  }).catch((e) => { opened = undefined; throw e; }));
 
   async function run(mode, fn) {
     const db = await open();
@@ -29,6 +29,7 @@ export function createDb({ indexedDB } = globalThis) {
       const req = fn(tx.objectStore(STORE));
       tx.oncomplete = () => resolve(req.result);
       tx.onerror = () => reject(tx.error ?? req.error);
+      tx.onabort = () => reject(tx.error ?? req.error ?? new Error('IndexedDB transaction aborted'));
       req.onerror = () => reject(req.error);
     });
   }
