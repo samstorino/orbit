@@ -1,0 +1,59 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import {
+  shouldSync, staleBackup, trimNotice, calendarEvents, applySyncResult, STALE_MS,
+} from '../src/core/sync.js';
+
+test('shouldSync: period, calendar/cycle settings, answers and Back up now sync; tags never do', () => {
+  for (const c of ['period', 'calendarSettings', 'cycleSettings', 'answer', 'backupNow']) {
+    assert.equal(shouldSync(c), true, c);
+  }
+  for (const c of ['tags', 'restore', undefined, 'whatever']) assert.equal(shouldSync(c), false, String(c));
+});
+
+test('staleBackup: shown only when unsent changes are more than 7 days newer than the last send', () => {
+  const sent = '2026-12-01T10:00:00.000Z';
+  const plus = (ms) => new Date(Date.parse(sent) + ms).toISOString();
+  assert.equal(staleBackup({}), null, 'nothing changed yet');
+  assert.equal(staleBackup({ lastSentAt: sent }), null);
+  assert.equal(staleBackup({ lastSentAt: sent, lastChangeAt: plus(STALE_MS) }), null, 'exactly 7 days is not stale');
+  assert.deepEqual(staleBackup({ lastSentAt: sent, lastChangeAt: plus(STALE_MS + 1) }), { lastSentAt: sent });
+  assert.equal(staleBackup({ lastSentAt: sent, lastChangeAt: plus(-5) }), null);
+  assert.deepEqual(staleBackup({ lastChangeAt: sent }), { lastSentAt: null }, 'never sent but has changes');
+});
+
+test('trimNotice: calendar-only wins; dropped years listed; none otherwise', () => {
+  assert.equal(trimNotice({}), null);
+  assert.equal(trimNotice({ lastTrim: { mode: 'full', droppedYears: [] } }), null);
+  assert.deepEqual(trimNotice({ lastTrim: { mode: 'full', droppedYears: [2012, 2013] } }),
+    { mode: 'trimmed', years: [2012, 2013] });
+  assert.deepEqual(trimNotice({ lastTrim: { mode: 'calendar-only', droppedYears: [2025] } }),
+    { mode: 'calendar-only', years: [2025] });
+  assert.deepEqual(trimNotice({ lastTrim: { droppedYears: [2011] } }), { mode: 'trimmed', years: [2011] });
+});
+
+const up = (n) => Array.from({ length: n }, (_, i) => ({ start: 100 + i * 28, earliest: 98 + i * 28, latest: 102 + i * 28 }));
+
+test('calendarEvents: horizon defaults to 3 and caps the list', () => {
+  assert.deepEqual(calendarEvents({ status: 'on_track', upcoming: up(3) }, undefined).map((u) => u.start), [100, 128, 156]);
+  assert.deepEqual(calendarEvents({ status: 'on_track', upcoming: up(3) }, 2).map((u) => u.start), [100, 128]);
+  assert.deepEqual(calendarEvents({ status: 'due', upcoming: up(3) }, 3).length, 3);
+});
+
+test('calendarEvents: while late, upcoming[0] is omitted', () => {
+  assert.deepEqual(calendarEvents({ status: 'late', upcoming: up(3) }, 3).map((u) => u.start), [128, 156]);
+  assert.deepEqual(calendarEvents({ status: 'very_late', upcoming: [] }, 3), []);
+  assert.deepEqual(calendarEvents({ status: 'paused' }, 3), []);
+});
+
+test('applySyncResult: records lastSentAt and the trim, without mutating the input', () => {
+  const state = { v: 1, days: {}, sync: { lastChangeAt: 'x', lastTrim: { mode: 'full', droppedYears: [2010] } } };
+  const now = '2026-12-17T09:00:00.000Z';
+  const a = applySyncResult(state, { mode: 'full', droppedYears: [] }, now);
+  assert.deepEqual(a.sync, { lastChangeAt: 'x', lastSentAt: now });
+  const b = applySyncResult(state, { mode: 'calendar-only', droppedYears: [] }, now);
+  assert.deepEqual(b.sync.lastTrim, { mode: 'calendar-only', droppedYears: [] });
+  const c = applySyncResult(state, { mode: 'full', droppedYears: [2012] }, now);
+  assert.deepEqual(c.sync.lastTrim, { mode: 'full', droppedYears: [2012] });
+  assert.deepEqual(state.sync.lastTrim, { mode: 'full', droppedYears: [2010] });
+});

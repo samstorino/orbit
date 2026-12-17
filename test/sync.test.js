@@ -6,7 +6,7 @@ import { newKeyMaterial } from '../src/core/backup.js';
 import { toDay } from '../src/core/dates.js';
 
 const CAP = 46080;
-const PREFIX = 'shortcuts://run-shortcut?name=Cycle%20Sync&input=text&text=';
+const PREFIX = 'shortcuts://run-shortcut?name=Petal%20Sync&input=text&text=';
 const km = await newKeyMaterial('pw', 1000);
 
 const mkState = (days = {}) => ({
@@ -78,6 +78,18 @@ test('pathological single year falls back to calendar-only', async () => {
   const p = decode(r.url);
   assert.equal(p.backup, undefined);
   assert.equal(p.calendar.events.length, 3);
+});
+
+test('horizon defaults to 3 when unset', async () => {
+  const s = mkState();
+  delete s.settings.horizon;
+  const p = decode((await buildSyncLink(s, km, prediction(5), 0)).url);
+  assert.equal(p.calendar.events.length, 3);
+});
+
+test('late: upcoming[0] is not sent', async () => {
+  const p = decode((await buildSyncLink(mkState(), km, { ...prediction(3), status: 'late' }, 0)).url);
+  assert.deepEqual(p.calendar.events.map((e) => e.start), ['2027-01-17', '2027-02-14']);
 });
 
 test('empty upcoming gives events: []', async () => {
