@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  shouldSync, staleBackup, trimNotice, calendarEvents, applySyncResult, STALE_MS,
+  shouldSync, staleBackup, trimNotice, calendarEvents, applySyncResult, STALE_MS, syncGate, syncModeOf,
 } from '../src/core/sync.js';
 
 test('shouldSync: period, calendar/cycle settings, answers and Back up now sync; tags never do', () => {
@@ -14,12 +14,41 @@ test('shouldSync: period, calendar/cycle settings, answers and Back up now sync;
 test('staleBackup: shown only when unsent changes are more than 7 days newer than the last send', () => {
   const sent = '2026-12-01T10:00:00.000Z';
   const plus = (ms) => new Date(Date.parse(sent) + ms).toISOString();
-  assert.equal(staleBackup({}), null, 'nothing changed yet');
-  assert.equal(staleBackup({ lastSentAt: sent }), null);
-  assert.equal(staleBackup({ lastSentAt: sent, lastChangeAt: plus(STALE_MS) }), null, 'exactly 7 days is not stale');
-  assert.deepEqual(staleBackup({ lastSentAt: sent, lastChangeAt: plus(STALE_MS + 1) }), { lastSentAt: sent });
-  assert.equal(staleBackup({ lastSentAt: sent, lastChangeAt: plus(-5) }), null);
-  assert.deepEqual(staleBackup({ lastChangeAt: sent }), { lastSentAt: null }, 'never sent but has changes');
+  const sh = (sync) => staleBackup(sync, 'shortcut');
+  assert.equal(sh({}), null, 'nothing changed yet');
+  assert.equal(sh({ lastSentAt: sent }), null);
+  assert.equal(sh({ lastSentAt: sent, lastChangeAt: plus(STALE_MS) }), null, 'exactly 7 days is not stale');
+  assert.deepEqual(sh({ lastSentAt: sent, lastChangeAt: plus(STALE_MS + 1) }), { since: sent, mode: 'shortcut' });
+  assert.equal(sh({ lastSentAt: sent, lastChangeAt: plus(-5) }), null);
+  assert.deepEqual(sh({ lastChangeAt: sent }), { since: null, mode: 'shortcut' }, 'never sent but has changes');
+});
+
+test('staleBackup in manual mode keys off the last export, not the last send', () => {
+  const t0 = '2026-12-01T10:00:00.000Z';
+  const late = new Date(Date.parse(t0) + STALE_MS + 1).toISOString();
+  assert.deepEqual(staleBackup({ lastSentAt: late, lastExportAt: t0, lastChangeAt: late }, 'manual'), { since: t0, mode: 'manual' });
+  assert.equal(staleBackup({ lastSentAt: t0, lastExportAt: late, lastChangeAt: late }, 'manual'), null);
+  assert.deepEqual(staleBackup({ lastChangeAt: t0 }, 'manual'), { since: null, mode: 'manual' });
+});
+
+test('syncModeOf: manual unless the Shortcut was set up', () => {
+  assert.equal(syncModeOf({ settings: {} }), 'manual');
+  assert.equal(syncModeOf({ settings: { syncMode: 'manual' } }), 'manual');
+  assert.equal(syncModeOf({ settings: { syncMode: 'shortcut' } }), 'shortcut');
+  assert.equal(syncModeOf({}), 'manual');
+});
+
+test('syncGate: skip, manual, no key, fewer periods, send', () => {
+  const base = { change: 'period', mode: 'shortcut', hasKey: true, periodCount: 7, lastSentPeriodCount: 7 };
+  assert.equal(syncGate({ ...base, change: 'tags' }), 'skip');
+  assert.equal(syncGate({ ...base, mode: 'manual' }), 'manual');
+  assert.equal(syncGate({ ...base, mode: 'manual', change: 'backupNow' }), 'manual');
+  assert.equal(syncGate({ ...base, hasKey: false }), 'no_key', 'never derive a key behind an automatic sync');
+  assert.equal(syncGate({ ...base, hasKey: false, change: 'backupNow' }), 'no_key');
+  assert.equal(syncGate({ ...base, periodCount: 2 }), 'fewer_periods', 'automatic sync never shrinks the backup');
+  assert.equal(syncGate({ ...base, periodCount: 2, change: 'backupNow' }), 'confirm_fewer');
+  assert.equal(syncGate({ ...base, periodCount: 8 }), 'send');
+  assert.equal(syncGate({ ...base, lastSentPeriodCount: undefined, periodCount: 0 }), 'send');
 });
 
 test('trimNotice: calendar-only wins; dropped years listed; none otherwise', () => {
@@ -49,8 +78,8 @@ test('calendarEvents: while late, upcoming[0] is omitted', () => {
 test('applySyncResult: records lastSentAt and the trim, without mutating the input', () => {
   const state = { v: 1, days: {}, sync: { lastChangeAt: 'x', lastTrim: { mode: 'full', droppedYears: [2010] } } };
   const now = '2026-12-17T09:00:00.000Z';
-  const a = applySyncResult(state, { mode: 'full', droppedYears: [] }, now);
-  assert.deepEqual(a.sync, { lastChangeAt: 'x', lastSentAt: now });
+  const a = applySyncResult(state, { mode: 'full', droppedYears: [] }, now, 6);
+  assert.deepEqual(a.sync, { lastChangeAt: 'x', lastSentAt: now, lastSentPeriodCount: 6 });
   const b = applySyncResult(state, { mode: 'calendar-only', droppedYears: [] }, now);
   assert.deepEqual(b.sync.lastTrim, { mode: 'calendar-only', droppedYears: [] });
   const c = applySyncResult(state, { mode: 'full', droppedYears: [2012] }, now);

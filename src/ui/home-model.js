@@ -3,11 +3,11 @@
 // Strings may hold <b> markup; everything user-entered is escaped by the renderer.
 import { fromDay, toDay, todayIso as isoOf } from '../core/dates.js';
 import { activeFactor } from '../core/predict.js';
-import { staleBackup, trimNotice } from '../core/sync.js';
+import { staleBackup, trimNotice, syncModeOf } from '../core/sync.js';
 import { fmtShort, fmtWeekday, fmtLong, fmtRange, plural, weekdayOf } from './format.js';
 
-const BLEED = new Set(['light', 'medium', 'heavy']);
-const FLOW_LABEL = { spotting: 'Spotting', light: 'Light flow', medium: 'Medium flow', heavy: 'Heavy flow' };
+const BLEED = new Set(['unspecified', 'light', 'medium', 'heavy']);
+const FLOW_LABEL = { unspecified: 'Period', spotting: 'Spotting', light: 'Light flow', medium: 'Medium flow', heavy: 'Heavy flow' };
 
 export const PHASES = {
   menstrual: { title: 'Period', text: 'Cramps and tiredness are common in the first two days. Most periods last 3 to 7 days.' },
@@ -17,13 +17,18 @@ export const PHASES = {
 };
 
 const FERTILE_NOTE = 'Teal dates are estimated fertile days, not birth control.';
+const FERTILE_KINDS = new Set(['fert', 'poss', 'ov']);
+
+// The period view (pink circle, "Period ended" buttons) applies until the user ends the period.
+const inPeriod = (ctx) => ctx.prediction.phase === 'menstrual' && !ctx.currentClosed && ctx.prediction.status !== 'paused';
 
 // ---------- day classification (shared with the calendar) ----------
 
-export function dayKind(day, { state, today, periods, prediction: p }) {
+export function dayKind(day, ctx) {
+  const { state, today, periods, prediction: p } = ctx;
   if (BLEED.has(state.days?.[fromDay(day)]?.flow)) return 'logged';
   const last = periods[periods.length - 1];
-  if (p.phase === 'menstrual' && last && day > today && day < last.start + p.periodLen) return 'pred';
+  if (inPeriod(ctx) && last && day > today && day < last.start + p.periodLen) return 'pred';
   const up = p.upcoming ?? [];
   for (let k = 0; k < up.length; k++) {
     const u = up[k];
@@ -66,10 +71,11 @@ function yearsText(years) {
 
 function banners(state, opts) {
   const out = [];
-  const stale = staleBackup(state.sync);
+  const stale = staleBackup(state.sync, syncModeOf(state));
   if (stale) {
-    const since = stale.lastSentAt ? `Not backed up since ${fmtShort(toDay(isoOf(new Date(stale.lastSentAt))))}.` : 'Not backed up yet.';
-    out.push({ kind: 'stale', text: since, action: btn('backup', 'Back up') });
+    const since = stale.since ? `Not backed up since ${fmtShort(toDay(isoOf(new Date(stale.since))))}.` : 'Not backed up yet.';
+    out.push({ kind: 'stale', text: since,
+      action: stale.mode === 'manual' ? btn('export', 'Export backup') : btn('backup', 'Back up') });
   }
   const trim = trimNotice(state.sync);
   if (trim) {
@@ -98,11 +104,10 @@ const PAUSED_TEXT = {
 function circle(ctx) {
   const { state, today, periods, prediction: p } = ctx;
   const last = periods[periods.length - 1];
-  const d = last ? today - last.start : 0;
   const tilde = p.label === 'variable' ? '~' : '';
   const est = (prefix = 'Estimate') => `${prefix} · cycle day ${p.cycleDay}`;
 
-  if (p.phase === 'menstrual' && p.status !== 'paused') {
+  if (inPeriod(ctx)) {
     return { tone: 'mens', kicker: 'Period', big: `Day ${p.cycleDay}`, lines: [`Usually lasts about ${plural(p.periodLen, 'day')}`],
       actions: [btn('endToday', 'Period ended today', 'w'), btn('endOther', 'Ended another day', 'link')] };
   }
@@ -125,15 +130,10 @@ function circle(ctx) {
     case 'very_late':
     case 'long_gap':
     case 'no_prediction': {
-      const lines = p.status === 'no_prediction'
-        ? ["It's been 90+ days since your last logged period. This app can't diagnose anything; a doctor can help."]
-        : [`It's been ${d} days since your last logged period.`];
-      if (p.status === 'long_gap') {
-        lines.push("No dates shown for now. If this isn't expected (pregnancy, birth control, breastfeeding), it's worth mentioning to a doctor.");
-        const age = state.settings?.birthYear ? Number(fromDay(today).slice(0, 4)) - state.settings.birthYear : null;
-        if (age != null && age >= 40) lines.push('After 40, perimenopause is a common cause.');
-      }
-      return { tone: 'late', kicker: 'Cycle day', big: String(p.cycleDay), lines, actions: [LOG] };
+      // One short line; the longer doctor text goes in a card (cards()).
+      const line = { very_late: 'Later than usual · no dates shown', long_gap: 'Long gap · no dates shown',
+        no_prediction: '90+ days · no dates shown' }[p.status];
+      return { tone: 'late', kicker: 'Cycle day', big: String(p.cycleDay), lines: [line], actions: [LOG] };
     }
     case 'paused': {
       const f = activeFactor((state.settings?.factors ?? []).map((x) => ({ ...x, from: toDay(x.from), to: x.to ? toDay(x.to) : undefined })), today);
@@ -170,29 +170,40 @@ function prompts({ periods, prediction: p }) {
 }
 
 function cards(ctx, opts) {
-  const { today, periods, prediction: p } = ctx;
+  const { state, today, periods, prediction: p } = ctx;
   const out = [];
   const last = periods[periods.length - 1];
   const fertileShown = p.fertility && p.status !== 'paused';
+  const phase = p.phase === 'menstrual' && !inPeriod(ctx) ? null : p.phase;
 
-  if (p.phase === 'menstrual' && p.upcoming[0] && p.status !== 'paused') {
+  if (inPeriod(ctx) && p.upcoming[0]) {
     out.push({ title: 'Next period', text: nextPeriodText(p) });
   }
-  if (p.status === 'on_track' && p.cyclesUsed === 0 && p.phase !== 'menstrual') {
+  if (p.status === 'long_gap') {
+    const age = state.settings?.birthYear ? Number(fromDay(today).slice(0, 4)) - state.settings.birthYear : null;
+    out.push({ title: 'Worth knowing', text: `It's been ${p.cycleDay - 1} days since your last logged period. No dates are shown for now. ` +
+      "If this isn't expected (pregnancy, birth control, breastfeeding), it's worth mentioning to a doctor." +
+      (age != null && age >= 40 ? ' After 40, perimenopause is a common cause.' : '') });
+  }
+  if (p.status === 'no_prediction') {
+    out.push({ title: 'Worth knowing', text: "It's been 90+ days since your last logged period. If this isn't expected " +
+      "(pregnancy, contraception, breastfeeding, menopause), it's worth talking to a doctor. This app can't diagnose anything." });
+  }
+  if (p.status === 'on_track' && p.cyclesUsed === 0 && !inPeriod(ctx)) {
     out.push({ title: 'Getting started', text: 'Based on typical cycles. This gets more personal as you log.' });
   }
   if (p.status === 'late') {
     out.push({ title: 'If pregnancy is possible', text: 'A home test is reliable from the first day of a missed period.' });
     out.push({ title: 'Ovulation this cycle', text: "Unknown. It was probably later than estimated, or didn't happen." });
   }
-  if (fertileShown && (p.phase === 'follicular' || p.phase === 'ovulation') && p.fertility.likely[1] >= today) {
+  if (fertileShown && (phase === 'follicular' || phase === 'ovulation') && p.fertility.likely[1] >= today) {
     const f = p.fertility;
     out.push({ title: 'Fertile days <span class="sub">(estimated)</span>',
-      text: `Estimated fertile days ${fmtRange(f.likely[0], f.likely[1])}. From dates alone this can be off by several days (possible range ${fmtRange(f.possible[0], f.possible[1])}).`,
+      text: `Estimated fertile days ${fmtRange(f.likely[0], f.likely[1])}. From dates alone this can be off by several days (possible range ${fmtRange(f.possible[0], f.possible[1])}). Ovulation can't be confirmed from period dates.`,
       foot: 'Estimates only. Do not use this app to prevent pregnancy.' });
   }
-  if (p.phase && p.phase !== 'menstrual') {
-    const ph = PHASES[p.phase];
+  if (phase && phase !== 'menstrual') {
+    const ph = PHASES[phase];
     out.push({ title: `${ph.title} <span class="sub">(estimated)</span>`, text: ph.text, foot: fertileShown ? FERTILE_NOTE : undefined });
   }
   for (const f of p.flags ?? []) {
@@ -217,11 +228,13 @@ function todayLog({ state, todayIso, prediction: p }) {
 
 export function homeModel(ctx, opts = {}) {
   const c = circle(ctx);
+  const week = weekStrip(ctx);
   return {
     title: fmtLong(ctx.today),
     tone: c.tone,
     circle: c,
-    week: weekStrip(ctx),
+    week,
+    weekNote: week.some((w) => FERTILE_KINDS.has(w.kind)) ? 'Estimate, not birth control.' : null,
     banners: banners(ctx.state, opts),
     prompts: ctx.prediction.status === 'no_data' ? [] : prompts(ctx),
     cards: cards(ctx, opts),

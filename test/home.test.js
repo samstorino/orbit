@@ -15,8 +15,10 @@ const acts = (m) => m.circle.actions.map((a) => a.act);
 const text = (m) => JSON.stringify(m);
 
 test('every seed produces the status it is named for', () => {
-  const want = { on_track: 'on_track', period: 'on_track', late: 'late', very_late: 'very_late', paused: 'paused',
-    awaiting: 'awaiting_first_period', no_data: 'no_data', stale: 'on_track', trim: 'on_track' };
+  const want = { on_track: 'on_track', period: 'on_track', due: 'due', late: 'late', very_late: 'very_late',
+    long_gap: 'long_gap', no_prediction: 'no_prediction', paused: 'paused', awaiting: 'awaiting_first_period',
+    no_data: 'no_data', stale: 'on_track', manual_stale: 'on_track', trim: 'on_track' };
+  assert.deepEqual([...SEEDS].sort(), Object.keys(want).sort());
   for (const name of SEEDS) {
     const s = seedState(name, TODAY, NOW);
     assert.equal(predictFromState(s, TODAY).prediction.status, want[name], name);
@@ -63,11 +65,38 @@ test('very late: asks about a missed log with the three addendum answers', () =>
   assert.equal(m.tone, 'late');
   assert.equal(m.circle.kicker, 'Cycle day');
   assert.equal(m.circle.big, '51');
-  assert.equal(m.circle.lines[0], "It's been 50 days since your last logged period.");
+  assert.deepEqual(m.circle.lines, ['Later than usual · no dates shown']);
   const p = m.prompts.find((x) => x.type === 'missed_log?');
   assert.equal(p.text, "Did you have a period you didn't log?");
   assert.deepEqual(p.actions.map((a) => a.label), ['Yes, I missed one', 'No, it really was that long', 'Skip this cycle']);
   assert.equal(p.cycleStart, addDays(TODAY, -50));
+});
+
+test('due: any day, within the usual range', () => {
+  const m = view('due');
+  assert.equal(m.circle.kicker, 'Period expected');
+  assert.equal(m.circle.big, 'Any day');
+  assert.equal(m.circle.lines[0], 'Your period could start any day now.');
+  assert.match(m.circle.lines[1], /^Still within your usual range \(.+\)\.$/);
+});
+
+test('long gap and no prediction: one short line in the circle, doctor text in a card', () => {
+  const g = view('long_gap');
+  assert.equal(g.circle.big, '66');
+  assert.deepEqual(g.circle.lines, ['Long gap · no dates shown']);
+  assert.ok(g.cards.some((c) => /worth mentioning to a doctor/.test(c.text)));
+  const n = view('no_prediction');
+  assert.equal(n.circle.big, '96');
+  assert.deepEqual(n.circle.lines, ['90+ days · no dates shown']);
+  const card = n.cards.find((c) => /90\+ days/.test(c.text));
+  assert.match(card.text, /If this isn't expected \(pregnancy, contraception, breastfeeding, menopause\)/);
+});
+
+test('long gap mentions perimenopause after 40', () => {
+  const state = seedState('long_gap', TODAY, NOW);
+  state.settings.birthYear = 1980;
+  const m = homeModel({ state, ...predictFromState(state, TODAY) });
+  assert.ok(m.cards.some((c) => /perimenopause/.test(c.text)));
 });
 
 test('paused and awaiting', () => {
@@ -92,6 +121,9 @@ test('banners: stale backup, trim notice, install hint', () => {
   assert.equal(s.banners[0].kind, 'stale');
   assert.match(s.banners[0].text, /^Not backed up since \w{3} \d+\.$/);
   assert.equal(s.banners[0].action.act, 'backup');
+  const ms = view('manual_stale');
+  assert.equal(ms.banners[0].kind, 'stale');
+  assert.deepEqual(ms.banners[0].action, { act: 'export', label: 'Export backup', style: '' });
   const t = view('trim');
   assert.equal(t.banners[0].kind, 'trim');
   assert.match(t.banners[0].text, /2014–2015/);
@@ -167,4 +199,29 @@ test('weekStrip: Sunday-first week containing today, today marked', () => {
   assert.equal(w[0].num, 3);
   assert.equal(w[5].today, true);
   assert.equal(w.filter((x) => x.today).length, 1);
+});
+
+test('Period ended today leaves the period view at once', () => {
+  const state = seedState('period', TODAY, NOW);
+  state.days[TODAY] = { ...state.days[TODAY], periodEnd: true };
+  const ctx = { state, ...predictFromState(state, TODAY) };
+  assert.equal(ctx.currentClosed, true);
+  const m = homeModel(ctx);
+  assert.notEqual(m.tone, 'mens');
+  assert.equal(m.circle.kicker, 'Period in');
+  assert.ok(!m.circle.actions.some((a) => a.act === 'endToday'));
+  assert.notEqual(dayKind(ctx.today + 1, ctx), 'pred', 'no rest-of-period dots once closed');
+});
+
+test('week strip with fertile days carries the disclaimer; fertile card says ovulation is unconfirmed', () => {
+  const state = seedState('no_data', TODAY, NOW);
+  const start = addDays(TODAY, -8); // cycle day 9: the fertile window is in this week
+  for (let i = 0; i < 5; i++) state.days[addDays(start, i)] = { flow: 'medium', symptoms: [], moods: [] };
+  const m = homeModel({ state, ...predictFromState(state, TODAY) });
+  assert.ok(m.week.some((w) => ['fert', 'poss', 'ov'].includes(w.kind)));
+  assert.equal(m.weekNote, 'Estimate, not birth control.');
+  assert.equal(view('late').weekNote, null);
+  const fertile = m.cards.find((c) => /Fertile days/.test(c.title));
+  assert.ok(fertile, 'fertile card in follicular phase');
+  assert.match(fertile.text, /Ovulation can't be confirmed from period dates\./);
 });

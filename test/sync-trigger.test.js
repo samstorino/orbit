@@ -1,9 +1,17 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { createSyncTrigger } from '../src/ui/sync-trigger.js';
+import { createSyncTrigger, rederiveKey } from '../src/ui/sync-trigger.js';
 
-function fakes({ key = { k: 1 }, password = 'pw', result = { url: 'shortcuts://x', mode: 'full', droppedYears: [] } } = {}) {
+const flow = { flow: 'medium', symptoms: [], moods: [] };
+const twoPeriods = { '2026-11-01': flow, '2026-11-29': flow };
+const mkState = (over = {}) => ({
+  v: 1, days: twoPeriods, answers: {}, settings: { syncMode: 'shortcut' },
+  sync: { lastChangeAt: '2026-12-17T08:00:00.000Z' }, ...over,
+});
+
+function fakes({ key = { k: 1 }, state = mkState(), result = { url: 'shortcuts://x', mode: 'full', droppedYears: [] } } = {}) {
   const log = [];
+  const box = { state };
   const store = {
     stored: key,
     async loadKey() { return this.stored; },
@@ -12,41 +20,73 @@ function fakes({ key = { k: 1 }, password = 'pw', result = { url: 'shortcuts://x
   };
   const deps = {
     store,
-    askPassword: async () => { log.push(['ask']); return password; },
-    derive: async (pw) => { log.push(['derive', pw]); return { derived: pw }; },
-    build: async (state, k, prediction) => { log.push(['build', k, prediction.status]); return result; },
+    getState: () => box.state,
+    build: async (s, k, prediction) => { log.push(['build', k, prediction.status, Object.keys(s.days).length]); return result; },
     open: (url) => log.push(['open', url]),
     now: () => new Date('2026-12-17T09:00:00.000Z'),
   };
-  return { deps, log };
+  return { deps, log, box };
 }
-const state = { v: 1, days: {}, settings: {}, sync: { lastChangeAt: '2026-12-17T08:00:00.000Z' } };
 
-test('with a stored key: build → save lastSentAt → open link', async () => {
+test('shortcut mode with a key: build → save lastSentAt + period count → open link', async () => {
   const { deps, log } = fakes();
-  const out = await createSyncTrigger(deps)(state, { status: 'on_track' });
+  const out = await createSyncTrigger(deps)('period', { status: 'on_track' });
+  assert.equal(out.outcome, 'sent');
   assert.deepEqual(log.map((x) => x[0]), ['build', 'saveState', 'open']);
   assert.equal(log[1][1].sync.lastSentAt, '2026-12-17T09:00:00.000Z');
+  assert.equal(log[1][1].sync.lastSentPeriodCount, 2);
   assert.equal(log[2][1], 'shortcuts://x');
-  assert.equal(out.sync.lastSentAt, '2026-12-17T09:00:00.000Z');
-  assert.equal(state.sync.lastSentAt, undefined, 'input not mutated');
 });
 
-test('missing key: asks for the password, re-derives and stores the key first', async () => {
+test('only the sync field is merged into the latest state (edits made during the build survive)', async () => {
+  const { deps, log, box } = fakes();
+  deps.build = async () => { box.state = { ...box.state, days: { ...box.state.days, '2026-12-17': flow } }; return { url: 'u', mode: 'full', droppedYears: [] }; };
+  const out = await createSyncTrigger(deps)('period', { status: 'on_track' });
+  assert.ok(out.state.days['2026-12-17'], 'newer edit kept');
+  assert.equal(out.state.sync.lastSentAt, '2026-12-17T09:00:00.000Z');
+  assert.equal(out.state.sync.lastSentPeriodCount, 2, 'count of what was sent');
+  assert.equal(log[0][0], 'saveState');
+});
+
+test('missing key: never derives a key or sends; reports no_key', async () => {
   const { deps, log } = fakes({ key: null });
-  await createSyncTrigger(deps)(state, { status: 'late' });
-  assert.deepEqual(log.map((x) => x[0]), ['ask', 'derive', 'saveKey', 'build', 'saveState', 'open']);
-  assert.deepEqual(log[3][1], { derived: 'pw' });
+  assert.deepEqual(await createSyncTrigger(deps)('period', { status: 'on_track' }), { outcome: 'no_key' });
+  assert.deepEqual(log, []);
 });
 
-test('password prompt canceled: nothing is sent or saved', async () => {
-  const { deps, log } = fakes({ key: null, password: null });
-  assert.equal(await createSyncTrigger(deps)(state, { status: 'on_track' }), null);
-  assert.deepEqual(log.map((x) => x[0]), ['ask']);
+test('manual mode and tag edits send nothing', async () => {
+  const m = fakes({ state: mkState({ settings: {} }) });
+  assert.deepEqual(await createSyncTrigger(m.deps)('backupNow', { status: 'on_track' }), { outcome: 'manual' });
+  const t = fakes();
+  assert.deepEqual(await createSyncTrigger(t.deps)('tags', { status: 'on_track' }), { outcome: 'skip' });
+  assert.deepEqual([...m.log, ...t.log], []);
+});
+
+test('fewer periods than the last sent backup: automatic refused, Back up now needs confirming', async () => {
+  const state = mkState({ sync: { lastSentPeriodCount: 5 } });
+  const a = fakes({ state });
+  assert.deepEqual(await createSyncTrigger(a.deps)('period', { status: 'on_track' }), { outcome: 'fewer_periods' });
+  assert.deepEqual(await createSyncTrigger(a.deps)('backupNow', { status: 'on_track' }), { outcome: 'confirm_fewer' });
+  assert.deepEqual(a.log, []);
+  const out = await createSyncTrigger(a.deps)('backupNow', { status: 'on_track' }, { confirmed: true });
+  assert.equal(out.outcome, 'sent');
+  assert.equal(out.state.sync.lastSentPeriodCount, 2);
 });
 
 test('trimmed result is recorded for the persistent notice', async () => {
   const { deps, log } = fakes({ result: { url: 'u', mode: 'calendar-only', droppedYears: [] } });
-  await createSyncTrigger(deps)(state, { status: 'on_track' });
+  await createSyncTrigger(deps)('period', { status: 'on_track' });
   assert.deepEqual(log[1][1].sync.lastTrim, { mode: 'calendar-only', droppedYears: [] });
+});
+
+test('rederiveKey: asks (with confirmation), derives, stores; canceled → false', async () => {
+  const saved = [];
+  const store = { saveKey: async (k) => saved.push(k) };
+  const asked = [];
+  const ok = await rederiveKey({ store, askPassword: async (o) => { asked.push(o); return 'pw'; }, derive: async (p) => ({ d: p }) });
+  assert.equal(ok, true);
+  assert.deepEqual(asked, [{ confirm: true }]);
+  assert.deepEqual(saved, [{ d: 'pw' }]);
+  assert.equal(await rederiveKey({ store, askPassword: async () => null, derive: async () => 1 }), false);
+  assert.equal(saved.length, 1);
 });
