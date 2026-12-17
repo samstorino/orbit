@@ -2,6 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
   monthMatrix, shiftMonth, parseMonth, monthOf, monthBounds, calendarMonth, dayInfo, cellKind,
+  togglePeriodDay, isPeriodDay, monthSelection,
 } from '../src/ui/calendar-model.js';
 import { predictFromState } from '../src/ui/model.js';
 import { seedState } from '../src/ui/dev-seed.js';
@@ -142,4 +143,60 @@ test('dayInfo: spotting and late days', () => {
 test('dayInfo: a future day between predicted periods names the next one', () => {
   const i = dayInfo(seed('on_track'), D('2027-01-25'));
   assert.deepEqual(i.lines, ['Next period most likely Feb 12 (est.)']);
+});
+
+test('calendarMonth: prev/next across the year boundary', () => {
+  const c = seed('on_track');
+  assert.equal(calendarMonth(c, '2027-01').prev, '2026-12');
+  assert.equal(calendarMonth(c, '2026-12').next, '2027-01');
+});
+
+test('monthSelection: today when it is in the month, else the 1st', () => {
+  assert.equal(monthSelection('2027-01', TODAY), TODAY);
+  assert.equal(monthSelection('2026-12', TODAY), '2026-12-01');
+  assert.equal(monthSelection('2027-02', TODAY), '2027-02-01');
+});
+
+test('togglePeriodDay: off → on adds an unspecified period day, keeping tags and notes', () => {
+  const days = { '2027-01-05': { symptoms: ['Acne'], moods: ['Calm'], note: 'n' } };
+  const r = togglePeriodDay(days, '2027-01-05');
+  assert.equal(r.confirm, false);
+  assert.deepEqual(r.days['2027-01-05'], { symptoms: ['Acne'], moods: ['Calm'], note: 'n', flow: 'unspecified' });
+  assert.deepEqual(days['2027-01-05'], { symptoms: ['Acne'], moods: ['Calm'], note: 'n' }); // input untouched
+  const fresh = togglePeriodDay({}, '2027-01-06').days['2027-01-06'];
+  assert.deepEqual(fresh, { symptoms: [], moods: [], flow: 'unspecified' });
+  // spotting is not a period day: tapping makes it one
+  assert.equal(togglePeriodDay({ x: 1, '2027-01-07': { flow: 'spotting', symptoms: [], moods: [] } }, '2027-01-07').days['2027-01-07'].flow, 'unspecified');
+});
+
+test('togglePeriodDay: on → off removes the flow (and end marker); empty days go away; tags stay', () => {
+  const days = {
+    '2027-01-05': { flow: 'unspecified', periodEnd: true, symptoms: [], moods: [] },
+    '2027-01-06': { flow: 'unspecified', symptoms: ['Cramps'], moods: [], note: 'keep' },
+  };
+  let r = togglePeriodDay(days, '2027-01-05');
+  assert.equal(r.confirm, false);
+  assert.ok(!('2027-01-05' in r.days));
+  r = togglePeriodDay(days, '2027-01-06');
+  assert.deepEqual(r.days['2027-01-06'], { symptoms: ['Cramps'], moods: [], note: 'keep' });
+});
+
+test('togglePeriodDay: a day with a set intensity needs confirming before it is removed', () => {
+  const days = { '2027-01-05': { flow: 'heavy', symptoms: ['Cramps'], moods: [] } };
+  const ask = togglePeriodDay(days, '2027-01-05');
+  assert.equal(ask.confirm, true);
+  assert.equal(ask.days, days); // unchanged until confirmed
+  const done = togglePeriodDay(days, '2027-01-05', { confirmed: true });
+  assert.equal(done.confirm, false);
+  assert.deepEqual(done.days['2027-01-05'], { symptoms: ['Cramps'], moods: [] });
+});
+
+test('togglePeriodDay across a month boundary builds one period; isPeriodDay', () => {
+  let days = {};
+  for (const iso of ['2027-01-30', '2027-01-31', '2027-02-01', '2027-02-02']) days = togglePeriodDay(days, iso).days;
+  assert.deepEqual(Object.keys(days).sort(), ['2027-01-30', '2027-01-31', '2027-02-01', '2027-02-02']);
+  assert.ok(Object.values(days).every((d) => isPeriodDay(d)));
+  assert.equal(isPeriodDay({ flow: 'spotting' }), false);
+  assert.equal(isPeriodDay(undefined), false);
+  assert.equal(isPeriodDay({ flow: 'light' }), true);
 });

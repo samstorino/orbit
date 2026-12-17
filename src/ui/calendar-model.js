@@ -117,3 +117,28 @@ export function dayInfo(ctx, day) {
     canLog: day <= today,
   };
 }
+
+// Selection after moving to another month: today if it's in that month, else the 1st.
+export const monthSelection = (month, todayIso) => (todayIso.slice(0, 7) === month ? todayIso : `${month}-01`);
+
+// ---------- "Edit period dates" mode ----------
+
+const PERIOD_FLOWS = new Set(['light', 'medium', 'heavy', 'unspecified']);
+export const isPeriodDay = (entry) => PERIOD_FLOWS.has(entry?.flow);
+
+// Tap a day in edit mode. Off → on adds flow 'unspecified' (a period day with no level); on → off
+// removes the flow and end marker, keeping tags and notes, and drops a day left empty. A day with a
+// set intensity is only cleared once confirmed: until then it returns { confirm: true } and the
+// days unchanged.
+export function togglePeriodDay(days, iso, { confirmed = false } = {}) {
+  const entry = days[iso];
+  if (!isPeriodDay(entry)) {
+    return { confirm: false, days: { ...days, [iso]: { symptoms: [], moods: [], ...entry, flow: 'unspecified' } } };
+  }
+  if (entry.flow !== 'unspecified' && !confirmed) return { confirm: true, days };
+  const { flow: _f, periodEnd: _e, ...rest } = entry;
+  const out = { ...days };
+  if (rest.symptoms?.length || rest.moods?.length || rest.note) out[iso] = rest;
+  else delete out[iso];
+  return { confirm: false, days: out };
+}

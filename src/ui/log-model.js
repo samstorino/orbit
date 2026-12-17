@@ -65,12 +65,12 @@ export function toggleTag(draft, list, label) {
   return { ...draft, [list]: cur.includes(label) ? cur.filter((x) => x !== label) : [...cur, label] };
 }
 
-// Other fields on the day (periodEnd, set by endPeriod) are kept while the day still has a flow.
+// Other fields on the day (periodEnd, set by endPeriod) are kept while the day is still a period day.
 export function applyDraft(state, iso, draft) {
   const note = draft.note.trim();
   const { flow: _f, symptoms: _s, moods: _m, note: _n, ...extra } = state.days?.[iso] ?? {};
   const entry = { ...(draft.flow ? { flow: draft.flow } : {}), symptoms: [...draft.symptoms], moods: [...draft.moods],
-    ...(note ? { note } : {}), ...(draft.flow ? extra : {}) };
+    ...(note ? { note } : {}), ...(draft.flow && draft.flow !== 'spotting' ? extra : {}) };
   const days = { ...state.days };
   if (entry.flow || entry.symptoms.length || entry.moods.length || note) days[iso] = entry;
   else delete days[iso];

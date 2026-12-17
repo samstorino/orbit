@@ -115,3 +115,11 @@ test("unspecified flow (period day, no level): a level replaces it, clearing rem
   // clearing the flow drops the end marker too, and an empty day goes away
   assert.ok(!(TODAY in applyDraft(state, TODAY, { ...d, flow: null }).days));
 });
+
+test('applyDraft drops the periodEnd marker when the flow becomes spotting or is cleared', () => {
+  const state = { days: { [TODAY]: { flow: 'medium', periodEnd: true, symptoms: ['Acne'], moods: [] } } };
+  const d = draftFor(state, TODAY);
+  assert.ok(!('periodEnd' in applyDraft(state, TODAY, toggleFlow(d, 'spotting')).days[TODAY]));
+  assert.ok(!('periodEnd' in applyDraft(state, TODAY, { ...d, flow: null }).days[TODAY]));
+  assert.equal(applyDraft(state, TODAY, toggleFlow(d, 'light')).days[TODAY].periodEnd, true);
+});

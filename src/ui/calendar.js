@@ -1,20 +1,24 @@
 // Calendar tab (design/v2/variant-1.html "Calendar" frame). Logic lives in calendar-model.js;
 // this file draws the month and wires taps, arrows and swipes.
-// Hash params: m = 'YYYY-MM' shown month, d = selected ISO day. Both survive a re-render and the
-// Log sheet closing (ctx.back keeps the tab's params).
+// Hash params: m = 'YYYY-MM' shown month, d = selected ISO day, edit = '1' in "Edit period dates"
+// mode. They survive a re-render and the Log sheet closing (ctx.back keeps the tab's params), and
+// change with location.replace so Back doesn't walk through months.
 import { toDay } from '../core/dates.js';
 import { registerRoute, routeHash } from './registry.js';
-import { calendarMonth, dayInfo, monthOf } from './calendar-model.js';
-import { esc, icon } from './dom.js';
+import { calendarMonth, dayInfo, monthOf, monthSelection, togglePeriodDay, isPeriodDay } from './calendar-model.js';
+import { logChange } from './log-model.js';
+import { fmtShort } from './format.js';
+import { esc, icon, openSheet } from './dom.js';
 
-// A tapped past day is selected first (hash replace), then the Log sheet opens from the next render,
-// so only one hash change is in flight at a time.
-let pendingLog = null;
+// Edit mode's working copy of state.days. Only used while the hash also says edit=1, so leaving
+// through the tab bar (#/calendar) ends edit mode.
+let editDays = null;
 
 const LABEL = {
   logged: 'period', spot: 'spotting', pred: 'predicted period', 'pred-ml': 'period most likely starts',
   late: 'period expected', fert: 'fertile, most likely', poss: 'possibly fertile', ov: 'ovulation, estimated',
 };
+const FLOW_NAME = { light: 'Light', medium: 'Medium', heavy: 'Heavy' };
 
 function cellHtml(c, selected) {
   const cls = ['c', c.out ? 'out' : '', c.iso === selected ? 'sel' : ''].filter(Boolean).join(' ');
@@ -22,6 +26,15 @@ function cellHtml(c, selected) {
   const aria = [c.iso, c.today ? 'today' : '', LABEL[c.kind] ?? '', c.tagged ? 'has log' : ''].filter(Boolean).join(', ');
   return `<button class="${cls}" data-day="${c.iso}" aria-label="${aria}"${c.iso === selected ? ' aria-pressed="true"' : ''}>` +
     `<span class="${mark}">${c.num}</span>${c.tagged ? '<i></i>' : ''}</button>`;
+}
+
+// Edit mode: period days filled, others an empty ring to tap; future days can't be marked.
+function editCellHtml(c, days) {
+  const on = isPeriodDay(days[c.iso]);
+  const spot = days[c.iso]?.flow === 'spotting';
+  const cls = ['c', 'edit', c.out ? 'out' : ''].filter(Boolean).join(' ');
+  return `<button class="${cls}" data-day="${c.iso}" aria-pressed="${on}" aria-label="${c.iso}${on ? ', period' : ''}"${c.future ? ' disabled' : ''}>` +
+    `<span class="dk ${on ? 'logged' : spot ? 'spot' : 'off'}${c.today && !on ? ' now' : ''}">${c.num}</span></button>`;
 }
 
 const LEGEND = (fertile) => '<div class="legend">' +
@@ -39,57 +52,103 @@ function panelHtml(info, iso) {
   const note = info.note ? `<p class="dp-note">${esc(info.note)}</p>` : '';
   return `<div class="dpanel"><h3>${esc(info.title)}</h3>${info.lines.map((l) => `<p>${esc(l)}</p>`).join('')}` +
     `${tags}${note}${info.fertileNote ? '<p><b>Fertile days are estimates, not birth control.</b></p>' : ''}` +
-    (info.canLog ? `<div class="row2"><button class="btn" data-act="log" data-arg="${iso}">${info.logged ? 'Edit log' : 'Log day'}</button></div>` : '') +
-    '</div>';
+    '<div class="row2"><button class="btn" data-act="edit">Edit period dates</button>' +
+    (info.canLog ? `<button class="btn o" data-act="log" data-arg="${iso}">${info.logged ? 'Edit log' : 'Log day'}</button>` : '') +
+    '</div></div>';
 }
 
-function draw(ctx, m, selected) {
-  const sel = toDay(selected);
-  return `<div class="bg"></div><div class="in">
-<div class="top"><span class="side"></span><h1>Calendar</h1><button class="ib cal-today" data-act="today">Today</button></div>
-<div class="cal-h" aria-hidden="true">${'SMTWTFS'.split('').map((x) => `<div>${x}</div>`).join('')}</div>
-<div class="mon"><div class="mh"><button class="ib" data-act="prev" aria-label="Previous month"${m.prev ? '' : ' disabled'}>${icon('chevl', 22)}</button>` +
+function monthHead(m) {
+  return `<div class="mh"><button class="ib" data-act="prev" aria-label="Previous month"${m.prev ? '' : ' disabled'}>${icon('chevl', 22)}</button>` +
     `<h2 aria-live="polite">${m.title}</h2>` +
-    `<button class="ib" data-act="next" aria-label="Next month"${m.next ? '' : ' disabled'}>${icon('chev', 22)}</button></div>` +
-    `<div class="grid">${m.cells.map((c) => cellHtml(c, selected)).join('')}</div></div>
-${LEGEND(m.fertile)}${panelHtml(dayInfo({ state: ctx.state, ...ctx.model }, sel), selected)}</div>`;
+    `<button class="ib" data-act="next" aria-label="Next month"${m.next ? '' : ' disabled'}>${icon('chev', 22)}</button></div>`;
+}
+
+function draw(ctx, m, selected, editing) {
+  const head = `<div class="bg"></div><div class="in">
+<div class="top"><span class="side"></span><h1>${editing ? 'Edit period dates' : 'Calendar'}</h1>` +
+    `${editing ? '<span class="side"></span>' : '<button class="ib cal-today" data-act="today">Today</button>'}</div>
+<div class="cal-h" aria-hidden="true">${'SMTWTFS'.split('').map((x) => `<div>${x}</div>`).join('')}</div>`;
+  if (editing) {
+    return `${head}<div class="mon">${monthHead(m)}<div class="grid">${m.cells.map((c) => editCellHtml(c, editDays)).join('')}</div></div>
+<p class="cal-hint">Tap the days you had your period. Spotting stays separate.</p>
+<div class="dpanel edit"><div class="row2"><button class="btn o" data-act="cancel">Cancel</button><button class="btn" data-act="save">Save</button></div></div></div>`;
+  }
+  return `${head}<div class="mon">${monthHead(m)}<div class="grid">${m.cells.map((c) => cellHtml(c, selected)).join('')}</div></div>
+${LEGEND(m.fertile)}${panelHtml(dayInfo({ state: ctx.state, ...ctx.model }, toDay(selected)), selected)}</div>`;
+}
+
+function confirmRemove(iso, flow) {
+  return new Promise((resolve) => {
+    let ok = false;
+    openSheet({
+      title: 'Remove period day?',
+      body: `<p>${esc(fmtShort(toDay(iso)))} has ${esc(FLOW_NAME[flow] ?? '')} flow logged. Remove it? Symptoms, moods and notes stay.</p>` +
+        '<button class="btn block" data-act="ok">Remove</button><button class="btn o block" data-act="keep">Keep</button>',
+      onAction: (act, _b, { close }) => { ok = act === 'ok'; close(); },
+      onClose: () => resolve(ok),
+    });
+  });
 }
 
 registerRoute('calendar', {
   render(root, ctx, params) {
     const mctx = { state: ctx.state, ...ctx.model };
+    const editing = params.edit === '1' && editDays != null;
+    if (params.edit !== '1') editDays = null;
     const selected = /^\d{4}-\d{2}-\d{2}$/.test(params.d ?? '') ? params.d : ctx.todayIso;
     const m = calendarMonth(mctx, params.m ?? monthOf(toDay(selected)));
-    root.className = 'screen cal';
-    root.innerHTML = draw(ctx, m, selected);
+    root.className = `screen cal${editing ? ' editing' : ''}`;
+    const paint = () => { root.innerHTML = draw(ctx, m, selected, editing); };
+    paint();
 
-    // Month and selection changes replace the history entry so Back doesn't walk through months.
     const go = (next) => location.replace(routeHash('calendar', next));
-    const show = (month) => month && go({ m: month, d: selected });
-    const pick = (iso) => {
-      if (toDay(iso) <= ctx.today) pendingLog = iso;
-      if (iso === selected && pendingLog) { pendingLog = null; return ctx.navigate('log', { date: iso }); }
-      go({ m: m.month, d: iso });
+    const at = (d, extra = {}) => go({ m: m.month, d, ...(editing ? { edit: '1' } : {}), ...extra });
+    const show = (month) => month && go({ m: month, d: monthSelection(month, ctx.todayIso), ...(editing ? { edit: '1' } : {}) });
+
+    const tapEdit = async (iso) => {
+      let r = togglePeriodDay(editDays, iso);
+      if (r.confirm) {
+        if (!(await confirmRemove(iso, editDays[iso].flow))) return;
+        r = togglePeriodDay(editDays, iso, { confirmed: true });
+      }
+      editDays = r.days;
+      paint();
     };
-    if (pendingLog && pendingLog === selected) {
-      pendingLog = null;
-      setTimeout(() => ctx.navigate('log', { date: selected }));
-    }
+
+    const actions = {
+      prev: () => show(m.prev),
+      next: () => show(m.next),
+      today: () => go({}),
+      log: (b) => ctx.navigate('log', { date: b.dataset.arg }),
+      edit: () => { editDays = { ...ctx.state.days }; at(selected, { edit: '1' }); },
+      cancel: () => { editDays = null; go({ m: m.month, d: selected }); },
+      save: async () => {
+        const next = { ...ctx.state, days: editDays };
+        const change = logChange(ctx.state, next); // 'period' syncs; null = nothing changed
+        editDays = null;
+        go({ m: m.month, d: selected });
+        if (change) await ctx.commit(next, change);
+      },
+    };
 
     const onClick = (e) => {
       const cell = e.target.closest('[data-day]');
-      if (cell) return pick(cell.dataset.day);
+      if (cell && !cell.disabled) {
+        const iso = cell.dataset.day;
+        if (editing) return tapEdit(iso);
+        // First tap selects; tapping the selected day again opens its log (today and earlier).
+        if (iso === selected) return toDay(iso) <= ctx.today && ctx.navigate('log', { date: iso });
+        return at(iso);
+      }
       const b = e.target.closest('[data-act]');
-      if (!b) return;
-      if (b.dataset.act === 'prev') show(m.prev);
-      if (b.dataset.act === 'next') show(m.next);
-      if (b.dataset.act === 'today') go({});
-      if (b.dataset.act === 'log') ctx.navigate('log', { date: b.dataset.arg });
+      if (b && !b.disabled) actions[b.dataset.act]?.(b);
     };
 
     let x0 = null, y0 = null;
-    const grid = root.querySelector('.grid');
-    const onStart = (e) => { x0 = e.touches[0].clientX; y0 = e.touches[0].clientY; };
+    const onStart = (e) => {
+      if (!e.target.closest('.grid')) return;
+      x0 = e.touches[0].clientX; y0 = e.touches[0].clientY;
+    };
     const onEnd = (e) => {
       if (x0 == null) return;
       const dx = e.changedTouches[0].clientX - x0, dy = e.changedTouches[0].clientY - y0;
@@ -97,8 +156,12 @@ registerRoute('calendar', {
       if (Math.abs(dx) > 50 && Math.abs(dx) > Math.abs(dy) * 1.5) show(dx < 0 ? m.next : m.prev);
     };
     root.addEventListener('click', onClick);
-    grid.addEventListener('touchstart', onStart, { passive: true });
-    grid.addEventListener('touchend', onEnd);
-    return () => root.removeEventListener('click', onClick);
+    root.addEventListener('touchstart', onStart, { passive: true });
+    root.addEventListener('touchend', onEnd);
+    return () => {
+      root.removeEventListener('click', onClick);
+      root.removeEventListener('touchstart', onStart);
+      root.removeEventListener('touchend', onEnd);
+    };
   },
 });
