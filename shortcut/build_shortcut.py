@@ -52,10 +52,25 @@ def new_uuid():
 
 # ---- Variable references -------------------------------------------------
 
-def output_ref(action, name):
-    """Reference to a previous action's output (the action dict must carry a UUID)."""
-    return {"Type": "ActionOutput", "OutputUUID": action["WFWorkflowActionParameters"]["UUID"],
-            "OutputName": name}
+def output_ref(action, name=None):
+    """Reference to a previous action's output (the action dict must carry a UUID).
+
+    Actions with a CustomOutputName are referenced by that name."""
+    params = action["WFWorkflowActionParameters"]
+    return {"Type": "ActionOutput", "OutputUUID": params["UUID"],
+            "OutputName": params.get("CustomOutputName", name)}
+
+
+def coerced(ref, item_class):
+    """The same reference read as a given content type (e.g. Text, Number).
+
+    If can only offer "is"/"is greater than" with a value field once it knows the
+    input's type; a bare Dictionary Value has none, which shows as a red condition."""
+    return dict(ref, Aggrandizements=[{"Type": "WFCoercionVariableAggrandizement",
+                                       "CoercionItemClass": item_class}])
+
+
+TEXT, NUMBER = "WFStringContentItem", "WFNumberContentItem"
 
 
 SHORTCUT_INPUT = {"Type": "ExtensionInput"}
@@ -87,6 +102,12 @@ def condition_input(ref):
     return {"Type": "Variable", "Variable": attachment(ref)}
 
 
+# "flat": WFCondition/WFInput/value directly on the If (Apple-built exports up to client 1306).
+# "table": the same fields wrapped in WFConditions (iOS 18+ multi-condition format), used
+# only for the diagnostic B build.
+IF_ENCODING = "flat"
+
+
 # ---- Actions --------------------------------------------------------------
 
 def action(identifier, params=None, with_uuid=False):
@@ -97,10 +118,12 @@ def action(identifier, params=None, with_uuid=False):
             "WFWorkflowActionParameters": params}
 
 
-def get_value(dictionary_ref, key):
+def get_value(dictionary_ref, key, label):
+    """Get Dictionary Value, renamed so the editor shows e.g. "Event Start", not "Dictionary Value"."""
     return action("getvalueforkey", {"WFInput": attachment(dictionary_ref),
                                      "WFGetDictionaryValueType": "Value",
-                                     "WFDictionaryKey": key}, with_uuid=True)
+                                     "WFDictionaryKey": key,
+                                     "CustomOutputName": label}, with_uuid=True)
 
 
 class If:
@@ -108,9 +131,15 @@ class If:
 
     def __init__(self, ref, condition, **values):
         self.group = new_uuid()
-        params = {"GroupingIdentifier": self.group, "WFControlFlowMode": 0,
-                  "WFCondition": condition, "WFInput": condition_input(ref)}
-        params.update(values)
+        cond = {"WFCondition": condition, "WFInput": condition_input(ref), **values}
+        params = {"GroupingIdentifier": self.group, "WFControlFlowMode": 0}
+        if IF_ENCODING == "table":
+            params["WFConditions"] = {
+                "Value": {"WFActionParameterFilterPrefix": 1,
+                          "WFActionParameterFilterTemplates": [cond]},
+                "WFSerializationType": "WFContentPredicateTableTemplate"}
+        else:
+            params.update(cond)
         self.start = action("conditional", params)
 
     def otherwise(self):
@@ -184,22 +213,22 @@ def build_actions(version):
     actions.append(payload)
     payload_ref = output_ref(payload, "Dictionary")
 
-    backup = get_value(payload_ref, "backup")
-    sv = get_value(payload_ref, "sv")
-    calendar = get_value(payload_ref, "calendar")
+    backup = get_value(payload_ref, "backup", "Backup")
+    sv = get_value(payload_ref, "sv", "App Shortcut Version")
+    calendar = get_value(payload_ref, "calendar", "Calendar Payload")
     actions += [backup, sv, calendar]
-    calendar_ref = output_ref(calendar, "Dictionary Value")
-    name = get_value(calendar_ref, "name")
-    alert = get_value(calendar_ref, "alert")
-    events = get_value(calendar_ref, "events")
+    calendar_ref = output_ref(calendar)
+    name = get_value(calendar_ref, "name", "Event Name")
+    alert = get_value(calendar_ref, "alert", "Alert")
+    events = get_value(calendar_ref, "events", "Events")
     actions += [name, alert, events]
-    backup_ref = output_ref(backup, "Dictionary Value")
-    name_ref = output_ref(name, "Dictionary Value")
-    alert_ref = output_ref(alert, "Dictionary Value")
-    events_ref = output_ref(events, "Dictionary Value")
+    backup_ref = output_ref(backup)
+    name_ref = output_ref(name)
+    alert_ref = coerced(output_ref(alert), TEXT)
+    events_ref = output_ref(events)
 
     # 2. Backup rotation: backup.enc -> backup-prev.enc, then write the new backup.
-    has_backup = If(backup_ref, HAS_ANY_VALUE)
+    has_backup = If(coerced(backup_ref, TEXT), HAS_ANY_VALUE)
     old_file = action("documentpicker.open", {"WFShowFilePicker": False,
                                               "WFGetFilePath": BACKUP_PATH,
                                               "WFFileErrorIfNotFound": False}, with_uuid=True)
@@ -238,19 +267,17 @@ def build_actions(version):
     repeat_group = new_uuid()
     actions.append(action("repeat.each", {"GroupingIdentifier": repeat_group, "WFControlFlowMode": 0,
                                           "WFInput": attachment(events_ref)}))
-    start = get_value(REPEAT_ITEM, "start")
-    end = get_value(REPEAT_ITEM, "end")
+    start = get_value(REPEAT_ITEM, "start", "Event Start")
+    end = get_value(REPEAT_ITEM, "end", "Event End")
     actions += [start, end]
-    actions += alert_branches(alert_ref, name_ref,
-                              output_ref(start, "Dictionary Value"),
-                              output_ref(end, "Dictionary Value"))
+    actions += alert_branches(alert_ref, name_ref, output_ref(start), output_ref(end))
     actions.append(action("repeat.each", {"GroupingIdentifier": repeat_group, "WFControlFlowMode": 2,
                                           "UUID": new_uuid()}))
 
     # 5. Report. The app can't see the installed version, so the Shortcut says when it's stale.
     count = action("count", {"WFCountType": "Items", "Input": attachment(events_ref)}, with_uuid=True)
     actions.append(count)
-    too_old = If(output_ref(sv, "Dictionary Value"), GREATER_THAN, WFNumberValue=str(version))
+    too_old = If(coerced(output_ref(sv), NUMBER), GREATER_THAN, WFNumberValue=str(version))
     actions += [
         too_old.start,
         notification("Update Cycle Sync: open the app's Settings"),
@@ -296,13 +323,47 @@ def check(path, version):
         if not cond:
             fail(msg)
 
-    # Every ActionOutput reference points at an earlier action's UUID.
-    seen = set()
+    # Every ActionOutput reference points at an earlier action's UUID, by its shown name.
+    names = {}
     for _, params in acts:
-        for ref in re.findall(r"'OutputUUID': '([0-9A-F-]+)'", repr(params)):
-            expect(ref in seen, f"reference to unknown or later output {ref}")
+        for ref, name in re.findall(r"'OutputUUID': '([0-9A-F-]+)', 'OutputName': '([^']*)'",
+                                    repr(params)):
+            expect(ref in names, f"reference to unknown or later output {ref}")
+            expect(names[ref] in (None, name), f"output {ref} referenced as {name!r}, named {names[ref]!r}")
         if "UUID" in params:
-            seen.add(params["UUID"])
+            names[params["UUID"]] = params.get("CustomOutputName")
+    label = {p["WFDictionaryKey"]: p["CustomOutputName"] for i, p in acts if i == "getvalueforkey"}
+    uuid_of = {p["CustomOutputName"]: p["UUID"] for i, p in acts if "CustomOutputName" in p}
+
+    def bound_to(value, key):
+        """The text parameter is exactly one variable: the Get Dictionary Value for `key`."""
+        ranges = value["Value"]["attachmentsByRange"]
+        return (value["Value"]["string"] == OBJ and len(ranges) == 1
+                and ranges["{0, 1}"]["OutputUUID"] == uuid_of[label[key]])
+
+    # Comparisons read their input as a typed value; a bare Dictionary Value imports red.
+    def conditions(p):
+        if "WFConditions" in p:
+            table = p["WFConditions"]
+            expect(table["WFSerializationType"] == "WFContentPredicateTableTemplate", "If table type")
+            return table["Value"]["WFActionParameterFilterTemplates"]
+        return [p] if "WFCondition" in p else []
+
+    ifs = [c for i, p in acts if i == "conditional" for c in conditions(p)]
+    for c in ifs:
+        value = c["WFInput"]["Variable"]["Value"]
+        if c["WFCondition"] == IS:
+            expect(value.get("Aggrandizements") == [{"Type": "WFCoercionVariableAggrandizement",
+                                                    "CoercionItemClass": TEXT}]
+                   and value["OutputUUID"] == uuid_of["Alert"] and c["WFConditionalActionString"],
+                   "alert If compares Alert as Text with a value")
+        if c["WFCondition"] == GREATER_THAN:
+            expect(value.get("Aggrandizements") == [{"Type": "WFCoercionVariableAggrandizement",
+                                                    "CoercionItemClass": NUMBER}]
+                   and value["OutputUUID"] == uuid_of["App Shortcut Version"],
+                   "version If compares sv as Number")
+    expect(sorted(c.get("WFConditionalActionString", "") for c in ifs if c["WFCondition"] == IS)
+           == sorted(ALERTS), "one alert If per alert value")
     expect(len(uuids) == len([p for _, p in acts if "UUID" in p]), "duplicate UUIDs")
 
     # Control flow is balanced and nests properly.
@@ -349,6 +410,8 @@ def check(path, version):
     for a in adds:
         expect(a["ShowWhenRun"] is False and a["WFCalendarItemAllDay"] is True, "silent all-day event")
         expect("WFCalendarItemCalendar" not in a, "default calendar")
+        expect(bound_to(a["WFCalendarItemTitle"], "name") and bound_to(a["WFCalendarItemStartDate"], "start")
+               and bound_to(a["WFCalendarItemEndDate"], "end"), "event title/start/end bound to payload")
     first_repeat, last_repeat = ids.index("repeat.each"), len(ids) - 1 - ids[::-1].index("repeat.each")
     expect(all(first_repeat < k < last_repeat for k, i in enumerate(ids) if i == "addnewevent"),
            "events are added inside the repeat")
@@ -359,7 +422,7 @@ def check(path, version):
     expect(synced["string"] == f"Synced ✓ v{version} · {OBJ} events", "synced notification text")
     offset = synced["string"].index(OBJ)
     expect(list(synced["attachmentsByRange"]) == [f"{{{offset}, 1}}"], "count attachment range")
-    version_if = [p for i, p in acts if i == "conditional" and p.get("WFCondition") == GREATER_THAN]
+    version_if = [c for c in ifs if c["WFCondition"] == GREATER_THAN]
     expect(len(version_if) == 1 and version_if[0]["WFNumberValue"] == str(version), "sv > version check")
 
     expect(wf["WFWorkflowTypes"] == ["ActionExtension"]
@@ -368,6 +431,11 @@ def check(path, version):
 
 
 def main():
+    """`--variant-b PATH` writes a diagnostic copy with the WFConditions If encoding instead."""
+    global IF_ENCODING, OUTPUT, UNSIGNED
+    if sys.argv[1:2] == ["--variant-b"]:
+        IF_ENCODING, OUTPUT = "table", os.path.abspath(sys.argv[2])
+        UNSIGNED = OUTPUT.removesuffix(".shortcut") + ".unsigned.shortcut"
     version = read_shortcut_version()
     with open(UNSIGNED, "wb") as f:
         plistlib.dump(build_workflow(version), f, fmt=plistlib.FMT_BINARY)
