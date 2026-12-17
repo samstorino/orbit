@@ -90,3 +90,18 @@ export function validatePeriodStarts(values, todayIso) {
 }
 
 export const applyPeriodStarts = (days, isos) => isos.reduce((acc, iso) => startPeriod(acc, iso), days);
+
+// ---------- Petal Sync test step ----------
+
+// "It worked" is offered once a test sync was actually sent: in memory (testRan, set only after a
+// sent sync), or, when iOS reloaded the app on the way back from Shortcuts, a lastSentAt newer than
+// the moment this setup started (setupStartedAt, persisted when the Install step shows).
+export function testSyncDone({ testRan = false, lastSentAt, setupStartedAt } = {}) {
+  if (testRan) return true;
+  return Boolean(lastSentAt && setupStartedAt && Date.parse(lastSentAt) > Date.parse(setupStartedAt));
+}
+
+// Backing out of these steps (back to the one before, or out to Settings) drops the test result,
+// so a new pass through the setup needs a new test sync.
+const BEFORE_WORKED = new Set(['restoreOffer', 'shortcut', 'allowDelete', 'testSync']);
+export const resetsTestOnBack = (step) => BEFORE_WORKED.has(step);

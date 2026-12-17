@@ -9,12 +9,12 @@
 //
 // ctx (built by app.js):
 //   { state, model /* predictFromState result */, today, todayIso,
-//     commit(nextState, change) /* prune answers, save, re-render, sync when shouldSync(change) */,
-//     sync(change = 'backupNow', { forceShortcut }) /* Back up now: gated by syncGate; manual mode → 'export' action */, navigate(name, params), back(), action(name, ...args), dev /* seed mode */,
+//     commit(nextState, change) /* prune answers, save, re-render, sync when shouldSync(change); → false if the save failed */,
+//     sync(change = 'backupNow', { forceShortcut }) /* Back up now: gated by syncGate; manual mode → 'export' action; → outcome */,
+//     navigate(name, params), back(), action(name, ...args), dev /* seed mode */,
 //     version, store /* db.js API or the dev in-memory store: loadKey/saveKey for backup files */ }
-// Routes registered by Task 8: home (real); calendar, log, settings, onboarding (placeholders).
-// Actions used by Task 8 that Task 9 registers (backup-sheets.js): 'export' (sets state.sync.lastExportAt),
-// 'restore'. Task 9b: settings.js, onboarding.js.
+// Routes: home.js, calendar.js, log.js (sheet), settings.js, onboarding.js. Actions (backup-sheets.js):
+// 'export' (sets state.sync.lastExportAt), 'restore', 'updateSync'.
 
 const routes = new Map();
 const actions = new Map();

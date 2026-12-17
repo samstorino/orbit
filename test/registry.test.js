@@ -15,7 +15,7 @@ test('routeHash is the inverse', () => {
   assert.deepEqual(parseRoute(routeHash('settings', { a: 'b c' })), { name: 'settings', params: { a: 'b c' } });
 });
 
-test('later registrations replace earlier ones (placeholders → real screens)', () => {
+test('later registrations replace earlier ones (the last registration wins)', () => {
   const a = { render() {} }, b = { render() {} };
   registerRoute('x-test', a);
   registerRoute('x-test', b);

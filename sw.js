@@ -1,9 +1,11 @@
 // Petal service worker: cache-first for every app file, so the app works offline.
-// VERSION must equal APP_VERSION in src/version.js (test/sw.test.js checks it): bumping it changes
-// this file's bytes, which is how an installed app notices a release. Keep APP_FILES in sync with
-// the repo (also checked). dev-seed.js is never cached.
+// An installed app notices a release only when this file's bytes change. BUILD is a content hash of
+// every APP_FILES entry, written by `npm run stamp` (test/sw.test.js fails while it is stale), so any
+// app change updates it. VERSION must equal APP_VERSION in src/version.js (also checked). Keep
+// APP_FILES in sync with the repo (also checked). dev-seed.js is never cached.
 const VERSION = '0.1.0';
-const CACHE = `petal-${VERSION}`;
+const BUILD = '82a0e83cdfe16ce2';
+const CACHE = `petal-${VERSION}-${BUILD}`;
 const APP_FILES = [
   './',
   'index.html',
@@ -34,7 +36,6 @@ const APP_FILES = [
   'src/ui/model.js',
   'src/ui/onboarding-model.js',
   'src/ui/onboarding.js',
-  'src/ui/placeholders.js',
   'src/ui/registry.js',
   'src/ui/settings-model.js',
   'src/ui/settings.js',

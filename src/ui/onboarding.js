@@ -3,9 +3,9 @@
 // Shortcuts and back, returns to the same step.
 import { registerRoute } from './registry.js';
 import { esc, icon, toast } from './dom.js';
-import { newKeyMaterial } from '../core/backup.js';
+import { newKeyMaterial, backupsSupported, UNSUPPORTED_TEXT } from '../core/backup.js';
 import {
-  parseOnboarding, nextParams, backParams, progress, validatePeriodStarts, applyPeriodStarts,
+  parseOnboarding, nextParams, backParams, progress, validatePeriodStarts, applyPeriodStarts, testSyncDone, resetsTestOnBack,
 } from './onboarding-model.js';
 import { ALERTS, HORIZONS, editSetting, setSyncMode, syncModeOf, validatePassword, yearsText } from './settings-model.js';
 import { filePasswordForm, runRestore, confirmFirstSync, restoreSheet } from './backup-sheets.js';
@@ -13,7 +13,21 @@ import { buildPeriods } from '../core/periods.js';
 import { SHORTCUT_URL, DEFAULT_CALENDAR_HELP } from './settings.js';
 
 // Unsaved answers kept across re-renders until the password step saves them with the key.
+// testRan is set only after a test sync was actually sent.
 const draft = { starts: [], testRan: false };
+
+// When this Petal Sync setup started (the Install step showed). Kept in localStorage, not memory:
+// iOS may reload the app on the way back from Shortcuts, and "It worked" must still be offered when
+// a sync went out after this moment (testSyncDone).
+const SETUP_KEY = 'petal.setupStartedAt';
+const setupStart = {
+  get: () => { try { return localStorage.getItem(SETUP_KEY); } catch { return null; } },
+  restart: () => { try { localStorage.setItem(SETUP_KEY, new Date().toISOString()); } catch { /* ignored */ } },
+  clear: () => { try { localStorage.removeItem(SETUP_KEY); } catch { /* ignored */ } },
+};
+const testDone = (ctx) => testSyncDone({
+  testRan: draft.testRan, lastSentAt: ctx.state.sync?.lastSentAt, setupStartedAt: setupStart.get(),
+});
 
 const LOCAL_ICONS = {
   flower: '<circle cx="12" cy="6.6" r="3.4"/><circle cx="17.1" cy="10.3" r="3.4"/><circle cx="15.2" cy="16.3" r="3.4"/>' +
@@ -117,20 +131,20 @@ function stepView(o, ctx) {
       ]) + `<p class="ob-note">Petal Sync only removes events named <b>${esc(s.eventName)}</b>, from today on.</p>`,
       foot: '<button class="btn block" data-act="next">Done, it\'s on</button>',
     };
-    case 'testSync': return {
+    case 'testSync': { const done = testDone(ctx); return {
       icon: 'sync', title: 'Run a test sync',
       lead: 'Petal opens Shortcuts and Petal Sync runs once. The first time, iPhone asks for permission.',
       body: steps([
         'Tap <b>Always Allow</b> each time Petal Sync asks, for Calendar and for saving to iCloud Drive.',
         'Wait for the <b>Synced ✓</b> notification.',
         'Come back to Petal.',
-      ]) + (draft.testRan
+      ]) + (done
         ? '<div class="card ob-card"><h3>Did you see “Synced ✓”?</h3><p>If iPhone asked to confirm deleting events, turn on Allow Deleting Without Confirmation and run it again. If nothing happened, check the Shortcut is named exactly <b>Petal Sync</b>.</p></div>'
         : ''),
-      foot: draft.testRan
+      foot: done
         ? '<button class="btn block" data-act="worked">It worked</button><button class="btn o block" data-act="test">Run it again</button>'
         : '<button class="btn block" data-act="test">Run test sync</button>',
-    };
+    }; }
     case 'calendar': return {
       icon: 'cal', title: 'Calendar settings',
       lead: esc(DEFAULT_CALENDAR_HELP),
@@ -175,6 +189,10 @@ function handlers(o, ctx, root) {
     next: () => go(),
     back: () => {
       const p = backParams(o);
+      if (resetsTestOnBack(o.step)) { // backing out before "It worked": a new pass needs a new test
+        draft.testRan = false;
+        if (p) setupStart.restart(); else setupStart.clear();
+      }
       return p ? ctx.navigate('onboarding', p) : ctx.navigate('settings');
     },
     restore: () => go({ path: 'restore' }),
@@ -197,7 +215,9 @@ function handlers(o, ctx, root) {
         const key = await newKeyMaterial(r.value);
         await ctx.store.saveKey(key);
         const starts = validatePeriodStarts(draft.starts, ctx.todayIso).value ?? [];
-        await ctx.commit({ ...ctx.state, days: applyPeriodStarts(ctx.state.days, starts) }, 'onboarding');
+        if (!(await ctx.commit({ ...ctx.state, days: applyPeriodStarts(ctx.state.days, starts) }, 'onboarding'))) {
+          throw new Error('save failed'); // commit already said "Couldn't save. Try again."
+        }
         draft.starts = [];
         go();
       } catch (e) {
@@ -210,7 +230,7 @@ function handlers(o, ctx, root) {
     open: (b) => runRestore(ctx, root, b, { // the mode step that follows offers Petal Sync again
       onRestored: (r) => { toast(`Restored ${yearsText(r.years)}.`); go(); },
     }),
-    chooseShortcut: () => go({ mode: 'shortcut' }),
+    chooseShortcut: () => (backupsSupported() ? go({ mode: 'shortcut' }) : toast(UNSUPPORTED_TEXT)),
     chooseManual: async () => {
       if (syncModeOf(ctx.state) !== 'manual') await ctx.commit(setSyncMode(ctx.state, 'manual'), 'settings');
       go({ mode: 'manual' });
@@ -220,11 +240,13 @@ function handlers(o, ctx, root) {
     // becomes 'shortcut' on "It worked". The very first sync overwrites the iCloud backup, so it is
     // confirmed first.
     test: async () => {
+      if (!backupsSupported()) return toast(UNSUPPORTED_TEXT);
       const c = await confirmFirstSync(ctx.state);
       if (c === 'restore') return restoreSheet(ctx, { offerShortcut: false });
       if (c !== 'send') return;
-      draft.testRan = true;
-      await ctx.sync('backupNow', { forceShortcut: true }); // a sent sync re-renders this step with the follow-up card
+      // A sent sync re-renders this step with the follow-up card (lastSentAt is newer than the setup
+      // start). Without a key the restore-or-setup sheet appears and nothing is marked as run.
+      if ((await ctx.sync('backupNow', { forceShortcut: true })) === 'sent') draft.testRan = true;
     },
     worked: async () => {
       const p = nextParams(o);
@@ -249,6 +271,7 @@ function handlers(o, ctx, root) {
     },
     finish: () => {
       draft.testRan = false;
+      setupStart.clear();
       ctx.navigate(o.flow === 'shortcut' ? 'settings' : 'home');
     },
   };
@@ -259,6 +282,11 @@ registerRoute('onboarding', {
     const standalone = navigator.standalone === true || matchMedia('(display-mode: standalone)').matches;
     const empty = buildPeriods(ctx.state.days ?? {}).periods.length === 0;
     const o = parseOnboarding(params, standalone, { empty });
+    // The Install step starts (or restarts) a setup; a deep link straight to the test starts it there.
+    if (o.step === 'shortcut' || (o.step === 'testSync' && !setupStart.get())) {
+      if (o.step === 'shortcut') draft.testRan = false;
+      setupStart.restart();
+    }
     root.className = 'screen ob';
     root.innerHTML = draw(o, ctx);
     const h = handlers(o, ctx, root);

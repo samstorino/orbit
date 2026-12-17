@@ -30,3 +30,15 @@ test('only scope-root and index.html navigations get the app shell', () => {
   assert.match(sw, /isShell/);
   assert.doesNotMatch(sw, /req\.mode === 'navigate' \? caches\.match\('\.\/'/);
 });
+
+test('sw.js BUILD matches the content hash of every app file (run `npm run stamp` after any change)', async () => {
+  const { buildHash, stampedBuild } = await import('../scripts/stamp.mjs');
+  assert.match(sw, /const CACHE = `petal-\$\{VERSION\}-\$\{BUILD\}`;/, 'cache name includes the build hash');
+  assert.equal(stampedBuild(), buildHash(), 'sw.js BUILD is stale: run npm run stamp');
+});
+
+test('the app asks the service worker to check for updates when it comes back to the foreground', () => {
+  const app = readFileSync(join(root, 'src/ui/app.js'), 'utf8');
+  assert.match(app, /\.update\(\)/);
+  assert.match(app, /UPDATE_CHECK_MS/);
+});

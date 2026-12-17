@@ -2,7 +2,7 @@
 // Screens plug in through registry.js; see the ctx shape documented there.
 import { todayIso } from '../core/dates.js';
 import { shouldSync } from '../core/sync.js';
-import { newKeyMaterial } from '../core/backup.js';
+import { newKeyMaterial, backupsSupported, UNSUPPORTED_TEXT } from '../core/backup.js';
 import * as db from '../store/db.js';
 import { APP_VERSION } from '../version.js';
 import { predictFromState, pruneAnswers } from './model.js';
@@ -10,24 +10,24 @@ import { createSyncTrigger, rederiveKey } from './sync-trigger.js';
 import { getRoute, getAction, parseRoute, routeHash, TABS } from './registry.js';
 import { askPassword, esc, icon, openSheet, toast } from './dom.js';
 import './home.js';
-import './placeholders.js';
-// Task 9 screens go here, after placeholders.js, so they replace them:
 import './calendar.js';
 import './log.js';
 import './settings.js';
 import './onboarding.js';
 import { isFirstRun } from './onboarding-model.js';
+import { normalizeLoaded } from './settings-model.js';
 
 const DEV_HOSTS = new Set(['localhost', '127.0.0.1', '[::1]']);
 const isDev = DEV_HOSTS.has(location.hostname);
 
 // In-memory store for ?seed= (dev only): nothing is persisted, sync links are not opened.
-// &nokey=1 simulates a phone without a stored backup key.
+// &nokey=1 simulates a phone without a stored backup key. JSON copies, not structuredClone (iOS 15.4+).
+const copy = (x) => JSON.parse(JSON.stringify(x));
 function memoryStore(initial, { noKey = false } = {}) {
   let state = initial, key = null, keyless = noKey;
   return {
-    loadState: async () => structuredClone(state),
-    saveState: async (s) => { s.sync = { ...s.sync, lastChangeAt: new Date().toISOString() }; state = structuredClone(s); },
+    loadState: async () => copy(state),
+    saveState: async (s) => { s.sync = { ...s.sync, lastChangeAt: new Date().toISOString() }; state = copy(s); },
     loadKey: async () => (keyless ? key : (key ??= await newKeyMaterial('dev', 1000))),
     saveKey: async (k) => { key = k; keyless = false; },
   };
@@ -49,7 +49,7 @@ async function pickStore() {
 
 async function boot() {
   const { store, dev } = await pickStore();
-  let state = await store.loadState();
+  let state = normalizeLoaded(await store.loadState()); // older builds allowed 4-6 periods ahead
   let today = todayIso();
   let model = predictFromState(state, today);
   let lastTab = 'home';
@@ -99,15 +99,19 @@ async function boot() {
 
   // No stored key ≈ this phone's storage was wiped (key and data share one store). Never derive a
   // key behind an automatic sync: that would overwrite the only backup with an empty history.
-  function restoreOrSetup(change) {
-    const buttons = [
-      { label: 'Restore from backup', run: () => ctx().action('restore') },
-      { label: 'Set up backups', run: () => navigate('onboarding') },
-    ];
+  // opts are the original sync's (forceShortcut for the setup's test sync), so "Use my backup
+  // password" sends that same sync. "Set up backups" never restarts first-run onboarding on a phone
+  // with data: it goes to the Petal Sync setup (not offered from inside it).
+  function restoreOrSetup(change, opts = {}) {
+    const hasData = Object.keys(state.days ?? {}).length > 0;
+    const buttons = [{ label: 'Restore from backup', run: () => ctx().action('restore') }];
+    if (!opts.forceShortcut) {
+      buttons.push({ label: 'Set up backups', run: () => navigate('onboarding', hasData ? { flow: 'shortcut' } : {}) });
+    }
     if (change === 'backupNow') {
       buttons.push({
         label: 'Use my backup password',
-        run: async () => { if (await rederiveKey({ store, askPassword })) sync('backupNow'); },
+        run: async () => { if (await rederiveKey({ store, askPassword })) await sync('backupNow', opts); },
       });
     }
     choice('Restore or set up', "Backups aren't set up on this phone. If you've used Petal before, restore your backup first; " +
@@ -115,30 +119,51 @@ async function boot() {
   }
 
   // opts.forceShortcut: the Petal Sync setup's test sync (sent while still in manual mode).
+  // Resolves to the outcome: 'sent' | 'skip' | 'manual' | 'no_key' | 'error'.
   async function sync(change = 'backupNow', opts = {}) {
     let r;
     try {
       r = await triggerSync(change, model.prediction, opts);
     } catch (e) {
       console.error(e);
-      toast("Couldn't start the backup. Try again from Settings.");
-      return;
+      toast(backupsSupported() ? "Couldn't start the backup. Try again from Settings." : UNSUPPORTED_TEXT);
+      return 'error';
     }
     switch (r.outcome) {
       case 'sent': state = r.state; refresh(); break;
-      case 'no_key': restoreOrSetup(change); break;
+      case 'no_key': restoreOrSetup(change, opts); break;
       case 'manual': if (change === 'backupNow') ctx().action('export'); break;
       default: break;
     }
+    return r.outcome;
+  }
+
+  // Ask once, after the first save with logged days, that iOS keep Petal's storage (best effort).
+  const PERSIST_KEY = 'petal.persistAsked';
+  function askPersist(s) {
+    try {
+      if (dev || !Object.keys(s.days ?? {}).length || localStorage.getItem(PERSIST_KEY)) return;
+      localStorage.setItem(PERSIST_KEY, '1');
+      navigator.storage?.persist?.()?.catch?.(() => {});
+    } catch { /* ignored */ }
   }
 
   // Every state change goes through here. Tag-only edits pass change 'tags' and never sync.
+  // Resolves to false when saving failed (nothing changed, nothing sent).
   async function commit(next, change) {
     next = pruneAnswers(next);
-    await store.saveState(next);
+    try {
+      await store.saveState(next);
+    } catch (e) {
+      console.error(e);
+      toast("Couldn't save. Try again.");
+      return false;
+    }
     state = next;
+    askPersist(next);
     refresh();
     if (shouldSync(change)) await sync(change);
+    return true;
   }
 
   const navigate = (name, params) => { location.hash = routeHash(name, params); };
@@ -200,7 +225,7 @@ async function boot() {
   route();
 
   if ('serviceWorker' in navigator && (!isDev || new URLSearchParams(location.search).has('sw'))) {
-    // A release changes sw.js (its VERSION); the new worker takes over and we reload onto it once.
+    // A release changes sw.js (its BUILD hash); the new worker takes over and we reload onto it once.
     const hadController = !!navigator.serviceWorker.controller;
     let reloaded = false;
     navigator.serviceWorker.addEventListener('controllerchange', () => {
@@ -209,7 +234,17 @@ async function boot() {
       toast('Petal was updated.');
       setTimeout(() => location.reload(), 600);
     });
-    navigator.serviceWorker.register('./sw.js').catch((e) => console.warn('SW', e));
+    // An installed app can stay open for days: check for a new sw.js whenever it comes back to the
+    // foreground, at most once a minute.
+    const UPDATE_CHECK_MS = 60000;
+    let lastCheck = Date.now();
+    navigator.serviceWorker.register('./sw.js').then((reg) => {
+      document.addEventListener('visibilitychange', () => {
+        if (document.visibilityState !== 'visible' || Date.now() - lastCheck < UPDATE_CHECK_MS) return;
+        lastCheck = Date.now();
+        reg.update().catch(() => {});
+      });
+    }).catch((e) => console.warn('SW', e));
   }
 }
 

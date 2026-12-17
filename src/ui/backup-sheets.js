@@ -1,6 +1,7 @@
 // Backup file UI shared by Settings and onboarding: export, verify, restore, change password.
 // The logic lives in backup-flow.js; this file only draws sheets and forms around it.
 import { registerAction } from './registry.js';
+import { backupsSupported, UNSUPPORTED_TEXT } from '../core/backup.js';
 import { esc, openSheet, toast } from './dom.js';
 import { exportBackup, deliverFile, browserDownload, openBackup, restoreFromFile, summarizeState, verifyText, changePassword } from './backup-flow.js';
 import { syncModeOf, yearsText, needsFirstSyncConfirm, FIRST_SYNC_WARNING, validatePassword } from './settings-model.js';
@@ -53,6 +54,7 @@ function askExportPassword() {
 const doneText = (how) => (how === 'downloaded' ? 'Backup downloaded. Keep it somewhere safe, like iCloud Drive.' : 'Backup exported.');
 
 export async function exportFlow(ctx) {
+  if (!backupsSupported()) return toast(UNSUPPORTED_TEXT);
   let r;
   try {
     r = await exportBackup({ store: ctx.store, state: ctx.state, todayIso: ctx.todayIso, askPassword: askExportPassword });
@@ -111,6 +113,7 @@ async function readForm(el) {
 }
 
 export function verifySheet(ctx) {
+  if (!backupsSupported()) return toast(UNSUPPORTED_TEXT);
   openSheet({
     title: 'Verify backup',
     body: '<p>Check that a backup opens with your password and see what it holds. Nothing on this phone changes.</p>' +
@@ -164,6 +167,7 @@ function offerShortcutSetup(ctx, restoredYears) {
 }
 
 export async function runRestore(ctx, el, button, { beforeConfirm = () => {}, onRestored }) {
+  if (!backupsSupported()) return showErr(el, UNSUPPORTED_TEXT);
   const input = await readForm(el);
   if (input.error) return showErr(el, input.error);
   showErr(el, null);
@@ -195,6 +199,7 @@ export function confirmFirstSync(state) {
 }
 
 export function restoreSheet(ctx, { offerShortcut = true } = {}) {
+  if (!backupsSupported()) return toast(UNSUPPORTED_TEXT);
   const s = openSheet({
     title: 'Restore from backup',
     body: '<p>Load a backup onto this phone. You\'ll see what it holds before anything is replaced.</p>' + filePasswordForm('Open backup'),
@@ -217,6 +222,7 @@ export function restoreSheet(ctx, { offerShortcut = true } = {}) {
 // ---------- change password ----------
 
 export async function passwordSheet(ctx) {
+  if (!backupsSupported()) return toast(UNSUPPORTED_TEXT);
   const hasKey = Boolean(await ctx.store.loadKey());
   const manual = syncModeOf(ctx.state) === 'manual';
   openSheet({

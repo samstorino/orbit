@@ -92,3 +92,24 @@ test('applyPeriodStarts marks each start as a period day', () => {
   assert.deepEqual(buildPeriods(days).periods.length, 2);
   assert.equal(days['2026-10-22'].flow, 'unspecified');
 });
+
+// Final review item 4: "It worked" must survive iOS reloading the app on return from Shortcuts.
+test('testSyncDone: the in-memory flag, or a sync sent after this setup started', async () => {
+  const { testSyncDone } = await import('../src/ui/onboarding-model.js');
+  const started = '2026-12-17T10:00:00.000Z';
+  assert.equal(testSyncDone({ testRan: true }), true);
+  assert.equal(testSyncDone({ testRan: false }), false);
+  // After a reload the flag is gone, but the sync record persisted.
+  assert.equal(testSyncDone({ setupStartedAt: started, lastSentAt: '2026-12-17T10:02:00.000Z' }), true);
+  // A sync from before this setup (e.g. an earlier run) doesn't count.
+  assert.equal(testSyncDone({ setupStartedAt: started, lastSentAt: '2026-12-16T10:00:00.000Z' }), false);
+  // No setup start recorded: only the in-memory flag counts.
+  assert.equal(testSyncDone({ lastSentAt: '2026-12-17T10:02:00.000Z' }), false);
+  assert.equal(testSyncDone({ setupStartedAt: started }), false);
+});
+
+test('setupReset: steps before "It worked" restart the setup clock when backing out', async () => {
+  const { resetsTestOnBack } = await import('../src/ui/onboarding-model.js');
+  for (const step of ['restoreOffer', 'shortcut', 'allowDelete', 'testSync']) assert.equal(resetsTestOnBack(step), true, step);
+  for (const step of ['calendar', 'done', 'welcome']) assert.equal(resetsTestOnBack(step), false, step);
+});

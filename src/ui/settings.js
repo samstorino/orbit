@@ -3,6 +3,7 @@
 import { registerRoute } from './registry.js';
 import { esc, icon, openSheet, toast } from './dom.js';
 import { SHORTCUT_VERSION } from '../version.js';
+import { backupsSupported, UNSUPPORTED_TEXT } from '../core/backup.js';
 import {
   ALERTS, HORIZONS, FACTORS, syncModeOf, setSyncMode, editSetting, activeFactor, startFactor, endFactor,
   factorSummary, backupStatus,
@@ -164,6 +165,7 @@ function manualSheet(ctx) {
 function handlers(ctx) {
   return {
     backupNow: async () => {
+      if (!backupsSupported()) return toast(UNSUPPORTED_TEXT);
       const c = await confirmFirstSync(ctx.state);
       if (c === 'send') ctx.sync('backupNow');
       else if (c === 'restore') restoreSheet(ctx);
@@ -172,7 +174,7 @@ function handlers(ctx) {
     export: () => exportFlow(ctx),
     restore: () => restoreSheet(ctx),
     password: () => passwordSheet(ctx),
-    setup: () => ctx.navigate('onboarding', { flow: 'shortcut' }),
+    setup: () => (backupsSupported() ? ctx.navigate('onboarding', { flow: 'shortcut' }) : toast(UNSUPPORTED_TEXT)),
     manual: () => manualSheet(ctx),
     calHelp: () => openSheet({ title: 'Calendar', body: `<p>${esc(DEFAULT_CALENDAR_HELP)}</p>` }),
     factor: (arg) => factorSheet(ctx, arg),

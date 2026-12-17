@@ -81,3 +81,11 @@ test('default iterations is 600000', async () => {
   const km = await newKeyMaterial('pw');
   assert.equal(km.iterations, 600000);
 });
+
+test('backupsSupported: needs CompressionStream and DecompressionStream (iOS 16.4+)', async () => {
+  const { backupsSupported, UNSUPPORTED_TEXT } = await import('../src/core/backup.js');
+  assert.equal(backupsSupported(), true, 'Node has both');
+  assert.equal(backupsSupported({}), false);
+  assert.equal(backupsSupported({ CompressionStream: function () {} }), false);
+  assert.equal(UNSUPPORTED_TEXT, 'Backups need iOS 16.4 or later.');
+});

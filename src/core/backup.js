@@ -41,6 +41,12 @@ export async function newKeyMaterial(password, iterations = DEFAULT_ITERATIONS) 
   return { key: await deriveKey(password, salt, iterations), salt, iterations };
 }
 
+// Backups gzip before encrypting; CompressionStream arrived in iOS 16.4. Callers check this before
+// any backup, export, restore or Petal Sync setup and show UNSUPPORTED_TEXT instead of failing.
+export const backupsSupported = (g = globalThis) =>
+  typeof g.CompressionStream === 'function' && typeof g.DecompressionStream === 'function';
+export const UNSUPPORTED_TEXT = 'Backups need iOS 16.4 or later.';
+
 async function pipe(bytes, stream) {
   const out = new Blob([bytes]).stream().pipeThrough(stream);
   return new Uint8Array(await new Response(out).arrayBuffer());
