@@ -1,11 +1,12 @@
 // Backup file flows with injected dependencies (unit-tested without IndexedDB or a browser):
-// open/verify a backup file, restore it, export one, and change the backup password.
-// Backup files are the CT1 text from core/backup.js: the Shortcut's backup.enc and exported
-// petal-backup-YYYY-MM-DD.enc files are the same format.
-import { decryptBackup, encryptState, newKeyMaterial, BackupError } from '../core/backup.js';
+// open/verify a backup file, restore it, export one, choose backup protection, and change the
+// backup password. Backup files are the CT1 (password) or CT0 (no password) text from
+// core/backup.js: the Shortcut's backup.enc and exported petal-backup-YYYY-MM-DD.enc files are the
+// same formats.
+import { decryptBackup, encryptState, makeBackup, needsPassword, newKeyMaterial, protectionOf, BackupError } from '../core/backup.js';
 import { buildPeriods } from '../core/periods.js';
 import { defaultState } from '../store/db.js';
-import { exportFileName, fmtDate, normalizeLoaded, syncModeOf, validatePassword, yearsText } from './settings-model.js';
+import { exportFileName, fmtDate, normalizeLoaded, setProtection, syncModeOf, validatePassword, yearsText } from './settings-model.js';
 
 const plural = (n, w) => `${n} ${w}${n === 1 ? '' : 's'}`;
 
@@ -16,18 +17,22 @@ export function summarizeState(state) {
 }
 
 const MESSAGES = {
-  wrong_password: "That password doesn't open this backup. Check the one saved in your Passwords app.",
+  needs_password: 'Enter your backup password.',
+  wrong_password: "That password doesn't open this backup. Check where you saved it.",
   bad_format: "This isn't a Petal backup file, or it's damaged. Pick backup.enc (iCloud Drive › Shortcuts › Petal) or an exported petal-backup file.",
 };
 
 const looksLikeState = (s) => s && typeof s === 'object' && s.v === 1 && s.days && typeof s.days === 'object';
 
-// → { ok: true, state, years, summary } | { ok: false, error, message }
+// A CT0 file opens without a password (any typed one is ignored); a CT1 file needs one.
+// → { ok: true, state, years, summary, locked } | { ok: false, error, message }
 export async function openBackup(text, password, { decrypt = decryptBackup } = {}) {
+  const locked = needsPassword(text);
   try {
-    const { state, years } = await decrypt(text, password);
+    if (locked && !password) throw new BackupError('needs_password');
+    const { state, years } = await decrypt(text, locked ? password : undefined);
     if (!looksLikeState(state)) throw new BackupError('bad_format');
-    return { ok: true, state, years, summary: summarizeState(state) };
+    return { ok: true, state, years, summary: summarizeState(state), locked };
   } catch (e) {
     const error = e instanceof BackupError || e?.name === 'BackupError' ? e.code : 'bad_format';
     return { ok: false, error, message: MESSAGES[error] ?? MESSAGES.bad_format };
@@ -44,10 +49,11 @@ export function replaceText(phone, backup) {
   return `${now} the backup's ${describe(backup)}. This can't be undone.`;
 }
 
-export function verifyText(backup, phone) {
+export function verifyText(backup, phone, { locked = true } = {}) {
+  const opener = locked ? 'The password works.' : "This backup isn't password-protected.";
   const head = backup.newest
-    ? `The password works. This backup has ${plural(backup.days, 'logged day')}, newest log ${fmtDate(backup.newest)}, covering ${yearsText(backup.years)}.`
-    : 'The password works, but this backup has no logged days.';
+    ? `${opener} ${locked ? 'This backup has' : 'It has'} ${plural(backup.days, 'logged day')}, newest log ${fmtDate(backup.newest)}, covering ${yearsText(backup.years)}.`
+    : (locked ? 'The password works, but this backup has no logged days.' : "This backup isn't password-protected and has no logged days.");
   const behind = phone.newest && (!backup.newest || phone.newest > backup.newest)
     ? ` This phone has newer logs (${fmtDate(phone.newest)}) that aren't in it yet.` : '';
   return head + behind;
@@ -59,7 +65,9 @@ export const ICLOUD_BACKUP_NAME = 'backup.enc';
 // never turns on Shortcut mode: this phone needs its own Petal Sync setup (install, Allow Deleting,
 // test sync). The old phone's sync history is dropped; restoredFromICloud records whether the data
 // came from the iCloud backup.enc itself (then the first sync needs no overwrite confirm).
-function normalize(incoming, nowIso, fileName) {
+// Backup protection follows the file: a password-protected file keeps backups protected (with a key
+// from its password), an unprotected one keeps them unprotected.
+function normalize(incoming, nowIso, fileName, locked) {
   const d = defaultState();
   return normalizeLoaded({
     ...d,
@@ -67,13 +75,16 @@ function normalize(incoming, nowIso, fileName) {
     v: 1,
     days: incoming.days ?? {},
     answers: incoming.answers ?? {},
-    settings: { ...d.settings, ...incoming.settings, factors: incoming.settings?.factors ?? [], syncMode: 'manual' },
+    settings: {
+      ...d.settings, ...incoming.settings, factors: incoming.settings?.factors ?? [], syncMode: 'manual',
+      backupProtection: locked ? 'password' : 'none', onboarded: true,
+    },
     sync: { restoredAt: nowIso, restoredFromICloud: fileName === ICLOUD_BACKUP_NAME },
   });
 }
 
-// Restore handler. Nothing is written unless the password opens the file and confirm() says yes.
-// → { state, years, hadShortcut } | { error, message } | { canceled: true }
+// Restore handler. Nothing is written unless the file opens (with its password, for CT1) and
+// confirm() says yes. A CT0 file derives no key. → { state, years, hadShortcut } | { error, message } | { canceled: true }
 export async function restoreFromFile({
   store, text, password, fileName, confirm, decrypt = decryptBackup, derive = newKeyMaterial, now = () => new Date(),
 }) {
@@ -81,10 +92,10 @@ export async function restoreFromFile({
   if (!opened.ok) return { error: opened.error, message: opened.message };
   const phone = await store.loadState();
   if (!(await confirm(replaceText(summarizeState(phone), opened.summary), opened))) return { canceled: true };
-  const key = await derive(password); // slow; do it before writing anything
-  const state = normalize(opened.state, now().toISOString(), fileName);
+  const key = opened.locked ? await derive(password) : null; // slow; do it before writing anything
+  const state = normalize(opened.state, now().toISOString(), fileName, opened.locked);
   // Key first: restored data saved next to the old key would sync under the old password.
-  await store.saveKey(key);
+  if (key) await store.saveKey(key);
   await store.saveState(state);
   return { state, years: opened.years, hadShortcut: syncModeOf(opened.state) === 'shortcut' };
 }
@@ -99,16 +110,37 @@ async function ensureKey({ store, askPassword, derive }) {
   return key;
 }
 
-// Export an encrypted backup file. → { state (with sync.lastExportAt), how } | null (canceled).
+// Backup protection chosen (first backup, or Settings). 'password': a key from the password is
+// saved first, so the state never says 'password' without its key. → the state with the choice
+// (the caller commits it).
+export async function applyProtection({ store, state, choice, password, derive = newKeyMaterial }) {
+  if (choice === 'password') {
+    const v = validatePassword(password, password);
+    if (v.error) throw new Error(v.error);
+    await store.saveKey(await derive(password));
+  }
+  return setProtection(state, choice);
+}
+
+// Export a backup file: CT0 when the user chose no password, else CT1 with the stored key.
+// Undecided: chooseProtection(state) asks once and resolves to the state with the choice (or null).
+// → { state (with sync.lastExportAt), how } | null (canceled).
 export async function exportBackup({
-  store, state, todayIso, askPassword, now = () => new Date(),
-  derive = newKeyMaterial, encrypt = encryptState, deliver = deliverFile,
+  store, state, todayIso, askPassword, chooseProtection, now = () => new Date(),
+  derive = newKeyMaterial, encode = makeBackup, deliver = deliverFile,
 }) {
-  const key = await ensureKey({ store, askPassword, derive });
-  if (!key) return null;
-  const text = await encrypt(state, key);
+  if (!protectionOf(state)) {
+    state = await chooseProtection(state);
+    if (!state) return null;
+  }
+  let key = null;
+  if (protectionOf(state) === 'password') {
+    key = await ensureKey({ store, askPassword, derive });
+    if (!key) return null;
+  }
+  const text = await encode(state, key);
   const how = await deliver(text, exportFileName(todayIso));
-  if (!how || how === 'needs_tap') return how ? { how, text, name: exportFileName(todayIso) } : null;
+  if (!how || how === 'needs_tap') return how ? { how, text, name: exportFileName(todayIso), state } : null;
   return { how, state: { ...state, sync: { ...state.sync, lastExportAt: now().toISOString() } } };
 }
 
@@ -124,8 +156,8 @@ export function browserDownload(file) {
 // Share sheet (Save to Files, AirDrop, Mail…) where files can be shared, else a download.
 // → 'shared' | 'downloaded' | null (user canceled) | 'needs_tap' (the share needs a fresh tap:
 // WebKit drops the user gesture after slow work such as deriving a key).
-export async function deliverFile(text, name, { nav = globalThis.navigator, download = browserDownload } = {}) {
-  const file = new File([text], name, { type: 'application/octet-stream' });
+export async function deliverFile(text, name, { nav = globalThis.navigator, download = browserDownload, type = 'application/octet-stream' } = {}) {
+  const file = new File([text], name, { type });
   if (nav?.canShare?.({ files: [file] })) {
     try {
       await nav.share({ files: [file] });

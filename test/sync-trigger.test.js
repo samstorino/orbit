@@ -5,7 +5,7 @@ import { createSyncTrigger, rederiveKey } from '../src/ui/sync-trigger.js';
 const flow = { flow: 'medium', symptoms: [], moods: [] };
 const twoPeriods = { '2026-11-01': flow, '2026-11-29': flow };
 const mkState = (over = {}) => ({
-  v: 1, days: twoPeriods, answers: {}, settings: { syncMode: 'shortcut' },
+  v: 1, days: twoPeriods, answers: {}, settings: { syncMode: 'shortcut', backupProtection: 'password' },
   sync: { lastChangeAt: '2026-12-17T08:00:00.000Z' }, ...over,
 });
 
@@ -53,7 +53,7 @@ test('missing key: never derives a key or sends; reports no_key', async () => {
 });
 
 test('forceShortcut: the setup test sync sends from manual mode without changing the mode', async () => {
-  const { deps, log } = fakes({ state: mkState({ settings: {} }) });
+  const { deps, log } = fakes({ state: mkState({ settings: { backupProtection: 'password' } }) });
   const out = await createSyncTrigger(deps)('backupNow', { status: 'on_track' }, { forceShortcut: true });
   assert.equal(out.outcome, 'sent');
   assert.equal(out.state.settings.syncMode, undefined, 'still manual');
@@ -99,4 +99,17 @@ test('build gets the local date of the sync (decides whether an earlier calendar
   deps.build = async (_s, _k, _p, o) => { opts = o; return { url: 'u', mode: 'full', droppedYears: [] }; };
   await createSyncTrigger(deps)('period', { status: 'due' });
   assert.deepEqual(opts, { todayIso: todayIso(deps.now()) });
+});
+
+test('no password chosen: sends without a key (CT0 is built from the state)', async () => {
+  const { deps, log } = fakes({ key: null, state: mkState({ settings: { syncMode: 'shortcut', backupProtection: 'none' } }) });
+  const out = await createSyncTrigger(deps)('period', { status: 'on_track' });
+  assert.equal(out.outcome, 'sent');
+  assert.deepEqual(log[0], ['build', null, 'on_track', 2]);
+});
+
+test('no protection decision: never sends, even with a stored key', async () => {
+  const { deps, log } = fakes({ state: mkState({ settings: { syncMode: 'shortcut' } }) });
+  assert.deepEqual(await createSyncTrigger(deps)('period', { status: 'on_track' }), { outcome: 'no_key' });
+  assert.deepEqual(log, []);
 });

@@ -153,3 +153,41 @@ test('late: an earlier event that starts today or later is re-sent unchanged (ne
   assert.ok(decode(r2.url).calendar.events.every((e) => e.start !== '2026-12-28'));
   assert.deepEqual(r2.calendarFirst, s.sync.calendarFirst);
 });
+
+// ---------- unprotected (CT0) sync links ----------
+
+const noneState = (days = {}) => { const s = mkState(days); s.settings.backupProtection = 'none'; return s; };
+
+test('backupProtection none: the link carries a CT0 backup and needs no key', async () => {
+  const { decryptBackup } = await import('../src/core/backup.js');
+  const s = noneState({ '2026-12-01': { flow: 'medium', symptoms: [], moods: [] } });
+  const r = await buildSyncLink(s, null, prediction());
+  const p = decode(r.url);
+  assert.match(p.backup, /^CT0\./);
+  assert.deepEqual((await decryptBackup(p.backup)).state, s);
+  assert.equal(p.calendar.events.length, 3);
+});
+
+test('backupProtection password: CT1; no key throws instead of sending an unprotected backup', async () => {
+  const s = mkState({ '2026-12-01': { symptoms: [], moods: [] } });
+  s.settings.backupProtection = 'password';
+  assert.match(decode((await buildSyncLink(s, km, prediction())).url).backup, /^CT1\./);
+  await assert.rejects(buildSyncLink(s, null, prediction()), /key/);
+});
+
+test('CT0: 15-year state is trimmed oldest-first under the 45 KB cap', async () => {
+  const r = await buildSyncLink(noneState(yearsState([2012, 2026], 60)), null, prediction());
+  assert.ok(r.url.length <= CAP);
+  assert.equal(r.mode, 'full');
+  assert.ok(r.droppedYears.length > 0);
+  assert.equal(r.droppedYears[0], 2012);
+  assert.match(decode(r.url).backup, /^CT0\./);
+});
+
+test('CT0: a single oversized year falls back to calendar-only', async () => {
+  const days = { '2026-03-01': { symptoms: [], moods: [], note: randomBytes(60000).toString('base64') } };
+  const r = await buildSyncLink(noneState(days), null, prediction());
+  assert.equal(r.mode, 'calendar-only');
+  assert.ok(r.url.length <= CAP);
+  assert.equal(decode(r.url).backup, undefined);
+});

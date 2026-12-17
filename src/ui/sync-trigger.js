@@ -2,7 +2,7 @@
 // syncGate() in core/sync.js decides whether a change may send at all. Dependencies are injected
 // so the flow is unit-tested without IndexedDB or navigation.
 import { buildSyncLink, applySyncResult, syncGate, syncModeOf } from '../core/sync.js';
-import { newKeyMaterial } from '../core/backup.js';
+import { newKeyMaterial, protectionOf } from '../core/backup.js';
 import { todayIso } from '../core/dates.js';
 
 export function createSyncTrigger({
@@ -10,13 +10,14 @@ export function createSyncTrigger({
 }) {
   // Resolves to { outcome: 'sent', state } or { outcome: <gate result> } when nothing was sent.
   // A missing key is never re-derived here: the caller offers restore / setup (see rederiveKey).
+  // With backupProtection 'none' no key is needed: buildSyncLink makes a CT0 backup.
   return async function triggerSync(change, prediction, { forceShortcut = false } = {}) {
     const state = getState();
     const key = await store.loadKey();
-    const gate = syncGate({ change, mode: syncModeOf(state), hasKey: !!key, forceShortcut });
+    const gate = syncGate({ change, mode: syncModeOf(state), hasKey: !!key, protection: protectionOf(state), forceShortcut });
     if (gate !== 'send') return { outcome: gate };
 
-    const result = await build(state, key, prediction, { todayIso: todayIso(now()) });
+    const result = await build(state, protectionOf(state) === 'none' ? null : key, prediction, { todayIso: todayIso(now()) });
     // Merge only the sync record into the latest state, so edits made meanwhile survive.
     const next = applySyncResult(getState(), result, now().toISOString());
     await store.saveState(next);

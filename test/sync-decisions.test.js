@@ -61,7 +61,7 @@ test('syncModeOf: manual unless the Shortcut was set up', () => {
 });
 
 test('syncGate: skip, manual, no key, send (no period-count guard)', () => {
-  const base = { change: 'period', mode: 'shortcut', hasKey: true };
+  const base = { change: 'period', mode: 'shortcut', hasKey: true, protection: 'password' };
   assert.equal(syncGate({ ...base, change: 'tags' }), 'skip');
   assert.equal(syncGate({ ...base, mode: 'manual' }), 'manual');
   assert.equal(syncGate({ ...base, mode: 'manual', change: 'backupNow' }), 'manual');
@@ -72,10 +72,22 @@ test('syncGate: skip, manual, no key, send (no period-count guard)', () => {
 });
 
 test('syncGate: forceShortcut sends a backupNow from manual mode (setup test sync) and nothing else', () => {
-  const base = { change: 'backupNow', mode: 'manual', hasKey: true, forceShortcut: true };
+  const base = { change: 'backupNow', mode: 'manual', hasKey: true, protection: 'password', forceShortcut: true };
   assert.equal(syncGate(base), 'send');
   assert.equal(syncGate({ ...base, change: 'period' }), 'manual', 'only the explicit test sync');
   assert.equal(syncGate({ ...base, hasKey: false }), 'no_key');
+});
+
+test('syncGate: no protection decision, or a password with no key, never sends (restore-or-setup)', () => {
+  const base = { change: 'period', mode: 'shortcut' };
+  assert.equal(syncGate({ ...base, hasKey: true }), 'no_key', 'undecided: a wiped phone has no decision either');
+  assert.equal(syncGate({ ...base, hasKey: false, protection: null }), 'no_key');
+  assert.equal(syncGate({ ...base, hasKey: false, protection: 'password' }), 'no_key');
+  assert.equal(syncGate({ ...base, hasKey: true, protection: 'password' }), 'send');
+  assert.equal(syncGate({ ...base, hasKey: false, protection: 'none' }), 'send', 'no password: no key needed');
+  assert.equal(syncGate({ ...base, hasKey: false, protection: 'none', mode: 'manual' }), 'manual', 'manual rules unchanged');
+  assert.equal(syncGate({ change: 'backupNow', mode: 'manual', hasKey: false, protection: 'none', forceShortcut: true }), 'send');
+  assert.equal(syncGate({ ...base, change: 'protection', hasKey: false, protection: 'none' }), 'send', 'a protection change re-saves the backup');
 });
 
 test('trimNotice: calendar-only wins; dropped years listed; none otherwise', () => {

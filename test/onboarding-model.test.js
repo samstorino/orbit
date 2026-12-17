@@ -1,30 +1,41 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  isFirstRun, onboardingSteps, parseOnboarding, nextParams, backParams, progress,
+  isFirstRun, savesAnswers, onboardingSteps, parseOnboarding, nextParams, backParams, progress,
   validatePeriodStarts, applyPeriodStarts, validateLastStart, validateEarlierStarts, historyHints, hintText, historyLabel,
   MAX_EARLIER, CYCLE_RANGE, PERIOD_RANGE, stepValue, fillLength,
 } from '../src/ui/onboarding-model.js';
 import { buildPeriods } from '../src/core/periods.js';
 
-test('first run only when there is no data and no key', () => {
+test('first run only when there is no data, no key, and onboarding never finished its questions', () => {
   assert.equal(isFirstRun({ days: {} }, null), true);
+  assert.equal(isFirstRun({ days: {}, settings: {} }, null), true);
   assert.equal(isFirstRun({ days: { '2026-12-01': { flow: 'medium' } } }, null), false);
   assert.equal(isFirstRun({ days: {} }, { key: 1 }), false);
+  assert.equal(isFirstRun({ days: {}, settings: { onboarded: true } }, null), false, 'skipped every question, no password');
+});
+
+test('the answers are saved on the way into the mode step (no password step any more)', () => {
+  assert.equal(savesAnswers(parseOnboarding({ step: 'history' }, true)), true);
+  assert.equal(savesAnswers(parseOnboarding({ step: 'period', hist: 'no' }, true)), true);
+  assert.equal(savesAnswers(parseOnboarding({ step: 'period' }, true)), false, 'history comes next');
+  assert.equal(savesAnswers(parseOnboarding({ step: 'restore', path: 'restore' }, true)), false);
+  assert.equal(savesAnswers(parseOnboarding({ step: 'mode' }, true)), false);
+  assert.equal(savesAnswers(parseOnboarding({ step: 'shortcut', flow: 'shortcut' }, true)), false);
 });
 
 test('steps: Add to Home Screen only outside the installed app', () => {
-  assert.deepEqual(onboardingSteps({ standalone: false }), ['install', 'welcome', 'last', 'cycle', 'period', 'history', 'password', 'mode', 'done']);
-  assert.deepEqual(onboardingSteps({ standalone: true }), ['welcome', 'last', 'cycle', 'period', 'history', 'password', 'mode', 'done']);
+  assert.deepEqual(onboardingSteps({ standalone: false }), ['install', 'welcome', 'last', 'cycle', 'period', 'history', 'mode', 'done']);
+  assert.deepEqual(onboardingSteps({ standalone: true }), ['welcome', 'last', 'cycle', 'period', 'history', 'mode', 'done']);
 });
 
 test('steps: the Shortcut path adds Shortcut, Allow Deleting, test sync, calendar; manual skips them', () => {
   assert.deepEqual(onboardingSteps({ standalone: true, mode: 'shortcut' }),
-    ['welcome', 'last', 'cycle', 'period', 'history', 'password', 'mode', 'shortcut', 'allowDelete', 'testSync', 'calendar', 'done']);
-  assert.deepEqual(onboardingSteps({ standalone: true, mode: 'manual' }), ['welcome', 'last', 'cycle', 'period', 'history', 'password', 'mode', 'done']);
+    ['welcome', 'last', 'cycle', 'period', 'history', 'mode', 'shortcut', 'allowDelete', 'testSync', 'calendar', 'done']);
+  assert.deepEqual(onboardingSteps({ standalone: true, mode: 'manual' }), ['welcome', 'last', 'cycle', 'period', 'history', 'mode', 'done']);
 });
 
-test('steps: restore path replaces dates + password with the restore step', () => {
+test('steps: restore path replaces the questions with the restore step', () => {
   assert.deepEqual(onboardingSteps({ standalone: true, path: 'restore', mode: 'shortcut' }),
     ['welcome', 'restore', 'mode', 'shortcut', 'allowDelete', 'testSync', 'calendar', 'done']);
 });
@@ -72,9 +83,9 @@ test('choosing manual at the mode step goes straight to done', () => {
 });
 
 test('progress counts steps without done; before the mode choice it assumes the longer Shortcut path', () => {
-  assert.deepEqual(progress(parseOnboarding({ step: 'last' }, true)), { n: 2, of: 11 });
-  assert.deepEqual(progress(parseOnboarding({ step: 'mode', mode: 'manual' }, true)), { n: 7, of: 7 });
-  assert.deepEqual(progress(parseOnboarding({ step: 'testSync', mode: 'shortcut' }, true)), { n: 10, of: 11 });
+  assert.deepEqual(progress(parseOnboarding({ step: 'last' }, true)), { n: 2, of: 10 });
+  assert.deepEqual(progress(parseOnboarding({ step: 'mode', mode: 'manual' }, true)), { n: 6, of: 6 });
+  assert.deepEqual(progress(parseOnboarding({ step: 'testSync', mode: 'shortcut' }, true)), { n: 9, of: 10 });
 });
 
 test('period starts: 1 to 3 past dates, at least 10 days apart; blanks ignored; sorted', () => {
@@ -96,17 +107,18 @@ test('applyPeriodStarts marks each start as a period day', () => {
 
 test('steps: skipping the last-period question still asks cycle and period length, but not history', () => {
   assert.deepEqual(onboardingSteps({ standalone: true, noHistory: true }),
-    ['welcome', 'last', 'cycle', 'period', 'password', 'mode', 'done']);
+    ['welcome', 'last', 'cycle', 'period', 'mode', 'done']);
   const o = parseOnboarding({ step: 'last' }, true);
   const p = nextParams(o, { noHistory: true });
   assert.deepEqual(p, { step: 'cycle', hist: 'no' });
   const period = parseOnboarding({ step: 'period', hist: 'no' }, true);
-  assert.deepEqual(nextParams(period), { step: 'password', hist: 'no' });
-  assert.deepEqual(backParams(parseOnboarding({ step: 'password', hist: 'no' }, true)), { step: 'period', hist: 'no' });
+  assert.deepEqual(nextParams(period), { step: 'mode', hist: 'no' });
+  assert.deepEqual(backParams(parseOnboarding({ step: 'mode', hist: 'no' }, true)), { step: 'period', hist: 'no' });
+  assert.equal(parseOnboarding({ step: 'password' }, true).step, 'welcome', 'the password step is gone');
   assert.equal(parseOnboarding({ step: 'history', hist: 'no' }, true).step, 'welcome', 'history is not on this path');
   // Answering after all (back, then a date) brings history back.
   assert.deepEqual(nextParams(parseOnboarding({ step: 'last', hist: 'no' }, true), { noHistory: false }), { step: 'cycle' });
-  assert.deepEqual(backParams(parseOnboarding({ step: 'password' }, true)), { step: 'history' });
+  assert.deepEqual(backParams(parseOnboarding({ step: 'mode' }, true)), { step: 'history' });
 });
 
 test('last start: one valid date, not in the future', () => {

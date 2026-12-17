@@ -1,4 +1,4 @@
-import { encryptState } from './backup.js';
+import { makeBackup } from './backup.js';
 import { fromDay, toDay } from './dates.js';
 import { buildPeriods } from './periods.js';
 import { SHORTCUT_VERSION } from '../version.js';
@@ -9,7 +9,8 @@ export const URL_CAP = 46080;
 // ---------- pure sync decisions (Task 10) ----------
 
 // Changes that move calendar events (or ask for a backup) send a sync; tag-only edits never do.
-const SYNC_CHANGES = new Set(['period', 'calendarSettings', 'cycleSettings', 'answer', 'backupNow']);
+// 'protection': backup password turned on or off in Settings, so the next backup uses the new format.
+const SYNC_CHANGES = new Set(['period', 'calendarSettings', 'cycleSettings', 'answer', 'backupNow', 'protection']);
 export const shouldSync = (change) => SYNC_CHANGES.has(change);
 
 export const STALE_MS = 7 * 86400000;
@@ -41,17 +42,18 @@ export function staleBackup(sync = {}, mode = 'shortcut', { now = Date.now(), ha
 // Whether a change may send a sync now:
 //   'skip'    the change never syncs (tags)
 //   'manual'  Shortcut not set up: never open a link
-//   'no_key'  no stored key: storage was probably wiped, so never derive one and send an (almost)
-//             empty backup over the only copy; the caller offers restore / setup instead
+//   'no_key'  no protection decision (settings.backupProtection unset), or 'password' with no stored
+//             key: storage was probably wiped, so never derive a key or send an (almost) empty
+//             backup over the only copy; the caller offers restore / setup instead. 'none' needs no key.
 //   'send'
 // There is deliberately no "fewer periods than last time" guard: a wipe loses that counter too,
 // and deliberate edits (spotting retag, deleting periods) must sync normally.
 // forceShortcut: the Petal Sync setup's test sync, sent before the user confirms "It worked" (the
 // mode only becomes 'shortcut' then). It applies to an explicit backupNow only.
-export function syncGate({ change, mode, hasKey, forceShortcut = false }) {
+export function syncGate({ change, mode, hasKey, protection = null, forceShortcut = false }) {
   if (!shouldSync(change)) return 'skip';
   if (mode !== 'shortcut' && !(forceShortcut && change === 'backupNow')) return 'manual';
-  if (!hasKey) return 'no_key';
+  if (!(protection === 'none' || (protection === 'password' && hasKey))) return 'no_key';
   return 'send';
 }
 
@@ -132,6 +134,7 @@ function buildCalendar(state, prediction, todayIso) {
 
 const makeUrl = (payload) => URL_PREFIX + encodeURIComponent(JSON.stringify(payload));
 
+// keyMaterial: the stored key, or null when settings.backupProtection is 'none' (CT0 backup).
 // opts.todayIso: the local date of this sync (decides whether an earlier event is kept).
 export async function buildSyncLink(state, keyMaterial, prediction, { todayIso } = {}) {
   const { calendar, calendarFirst } = buildCalendar(state, prediction, todayIso);
@@ -141,7 +144,7 @@ export async function buildSyncLink(state, keyMaterial, prediction, { todayIso }
   const years = [...new Set(Object.keys(days).map((d) => Number(d.slice(0, 4))))].sort((a, b) => a - b);
 
   for (;;) {
-    const backup = await encryptState({ ...state, days }, keyMaterial);
+    const backup = await makeBackup({ ...state, days }, keyMaterial);
     const url = makeUrl({ ...base, backup, calendar });
     if (url.length <= URL_CAP) {
       return { url, payloadBytes: url.length - URL_PREFIX.length, mode: 'full', droppedYears, calendarFirst };

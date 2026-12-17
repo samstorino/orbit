@@ -2,16 +2,16 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
   summarizeState, openBackup, replaceText, verifyText, restoreFromFile, exportBackup, deliverFile,
-  changePassword, checkPassword,
+  changePassword, checkPassword, applyProtection,
 } from '../src/ui/backup-flow.js';
-import { newKeyMaterial, encryptState, BackupError } from '../src/core/backup.js';
+import { newKeyMaterial, encryptState, packState, BackupError } from '../src/core/backup.js';
 
 const day = (flow) => ({ flow, symptoms: [], moods: [] });
 const current = () => ({
   v: 1,
   days: { '2026-11-02': day('medium'), '2026-12-01': day('heavy') },
   answers: {},
-  settings: { eventName: '🌸', alert: '1 day before', horizon: 3, factors: [], syncMode: 'shortcut' },
+  settings: { eventName: '🌸', alert: '1 day before', horizon: 3, factors: [], syncMode: 'shortcut', backupProtection: 'password' },
   sync: { lastSentAt: '2026-12-01T09:00:00.000Z' },
 });
 const incoming = () => ({
@@ -161,7 +161,7 @@ test('exportBackup: encrypts with the stored key, delivers the named file, recor
   const r = await exportBackup({
     store, state: current(), todayIso: '2026-12-17', now: () => new Date('2026-12-17T10:00:00.000Z'),
     askPassword: async () => { throw new Error('key is stored'); },
-    encrypt: async (s, k) => { assert.deepEqual(k, { old: true }); return `ENC(${Object.keys(s.days).length})`; },
+    encode: async (s, k) => { assert.deepEqual(k, { old: true }); return `ENC(${Object.keys(s.days).length})`; },
     deliver: async (text, name) => { delivered.push([text, name]); return 'shared'; },
   });
   assert.deepEqual(delivered, [['ENC(2)', 'petal-backup-2026-12-17.enc']]);
@@ -172,7 +172,7 @@ test('exportBackup: encrypts with the stored key, delivers the named file, recor
 
 test('exportBackup: no key asks for the password; cancel or a canceled share records nothing', async () => {
   const store = fakeStore(current(), null);
-  const common = { store, state: current(), todayIso: '2026-12-17', encrypt: async () => 'E', now: () => new Date() };
+  const common = { store, state: current(), todayIso: '2026-12-17', encode: async () => 'E', now: () => new Date() };
   assert.equal(await exportBackup({ ...common, askPassword: async () => null, deliver: async () => 'shared' }), null);
   assert.deepEqual(store.log, []);
   const r = await exportBackup({ ...common, askPassword: async () => 'pw', derive: async (pw) => ({ d: pw }), deliver: async () => null });
@@ -231,4 +231,104 @@ test('replaceText on an empty phone: "Petal will load the backup\'s …" (no "wi
   const t = replaceText(summarizeState({ days: {} }), summarizeState(incoming()));
   assert.match(t, /Petal will load the backup's 3 days/);
   assert.doesNotMatch(t, /load with/);
+});
+
+// ---------- optional password: CT0 backups and the protection choice ----------
+
+const unprotected = () => ({ ...incoming(), settings: { ...incoming().settings, backupProtection: 'none' } });
+
+test('openBackup: a CT0 file opens without a password; a CT1 file with no password asks for one', async () => {
+  const ok = await openBackup(await packState(unprotected()));
+  assert.equal(ok.ok, true);
+  assert.equal(ok.locked, false);
+  assert.deepEqual(ok.summary.years, [2024, 2025, 2026]);
+
+  const km = await newKeyMaterial('correct horse', 1000);
+  const text = await encryptState(incoming(), km);
+  const none = await openBackup(text, '');
+  assert.equal(none.ok, false);
+  assert.equal(none.error, 'needs_password');
+  assert.equal(none.message, 'Enter your backup password.');
+  assert.equal((await openBackup(text, 'correct horse')).locked, true);
+});
+
+test('wrong-password copy never mentions the Passwords app', async () => {
+  const km = await newKeyMaterial('correct horse', 1000);
+  const r = await openBackup(await encryptState(incoming(), km), 'nope');
+  assert.equal(r.message, "That password doesn't open this backup. Check where you saved it.");
+});
+
+test('restore of a CT0 file: no password, no key derived, backups stay unprotected', async () => {
+  const store = fakeStore(current(), null);
+  const r = await restoreFromFile({
+    store, text: await packState(unprotected()), fileName: 'petal-backup-2026-12-01.enc', confirm: async () => true,
+    derive: async () => { throw new Error('must not derive'); },
+  });
+  assert.deepEqual(r.years, [2024, 2025, 2026]);
+  assert.deepEqual(store.log, ['saveState'], 'no key saved');
+  assert.equal(store.key, null);
+  assert.equal(store.state.settings.backupProtection, 'none');
+  assert.equal(store.state.settings.onboarded, true);
+  assert.deepEqual(store.state.days, incoming().days);
+});
+
+test('restore of a CT1 file still needs its password, and keeps backups password-protected', async () => {
+  const km = await newKeyMaterial('correct horse', 1000);
+  const inner = { ...incoming(), settings: { ...incoming().settings, backupProtection: 'none' } }; // whatever it said
+  const text = await encryptState(inner, km);
+  const store = fakeStore(current(), null);
+  const confirm = async () => { throw new Error('must not ask'); };
+  assert.equal((await restoreFromFile({ store, text, password: '', confirm })).error, 'needs_password');
+  assert.deepEqual(store.log, []);
+  const r = await restoreFromFile({ store, text, password: 'correct horse', confirm: async () => true, derive: async (pw) => ({ d: pw }) });
+  assert.deepEqual(r.years, [2024, 2025, 2026]);
+  assert.deepEqual(store.key, { d: 'correct horse' });
+  assert.equal(store.state.settings.backupProtection, 'password');
+});
+
+test('verifyText: an unprotected backup says so instead of "The password works"', () => {
+  const t = verifyText(summarizeState(incoming()), summarizeState({ days: {} }), { locked: false });
+  assert.match(t, /^This backup isn't password-protected\. It has 3 logged days, newest log Oct 5, 2026/);
+  assert.match(verifyText(summarizeState(incoming()), summarizeState({ days: {} })), /^The password works/);
+});
+
+test('exportBackup: protection none makes a CT0 file without asking for a password or a key', async () => {
+  const store = fakeStore(current(), null);
+  const state = { ...current(), settings: { ...current().settings, backupProtection: 'none' } };
+  let text;
+  const r = await exportBackup({
+    store, state, todayIso: '2026-12-17', now: () => new Date('2026-12-17T10:00:00.000Z'),
+    askPassword: async () => { throw new Error('no password'); },
+    chooseProtection: async () => { throw new Error('already decided'); },
+    deliver: async (t) => { text = t; return 'shared'; },
+  });
+  assert.equal(r.how, 'shared');
+  assert.match(text, /^CT0\./);
+  assert.deepEqual(store.log, []);
+});
+
+test('exportBackup: undecided asks once (chooseProtection) and uses the answer; canceled → nothing', async () => {
+  const store = fakeStore(current(), null);
+  const state = { ...current(), settings: { ...current().settings, backupProtection: undefined } };
+  const common = { store, state, todayIso: '2026-12-17', askPassword: async () => { throw new Error('no'); }, now: () => new Date() };
+  assert.equal(await exportBackup({ ...common, chooseProtection: async () => null, deliver: async () => { throw new Error('no'); } }), null);
+  let text;
+  const r = await exportBackup({
+    ...common,
+    chooseProtection: async (s) => ({ ...s, settings: { ...s.settings, backupProtection: 'none' } }),
+    deliver: async (t) => { text = t; return 'downloaded'; },
+  });
+  assert.match(text, /^CT0\./);
+  assert.equal(r.state.settings.backupProtection, 'none', 'the returned state carries the choice');
+});
+
+test('applyProtection: password saves a key from it first; none saves no key', async () => {
+  const store = fakeStore(current(), null);
+  const s1 = await applyProtection({ store, state: current(), choice: 'password', password: 'long-enough', derive: async (pw) => ({ d: pw }) });
+  assert.equal(s1.settings.backupProtection, 'password');
+  assert.deepEqual(store.key, { d: 'long-enough' });
+  const s2 = await applyProtection({ store, state: s1, choice: 'none', derive: async () => { throw new Error('no'); } });
+  assert.equal(s2.settings.backupProtection, 'none');
+  assert.deepEqual(store.log, ['saveKey']);
+  await assert.rejects(applyProtection({ store, state: s1, choice: 'password', password: 'short' }), /8/);
 });

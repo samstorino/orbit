@@ -89,3 +89,53 @@ test('backupsSupported: needs CompressionStream and DecompressionStream (iOS 16.
   assert.equal(backupsSupported({ CompressionStream: function () {} }), false);
   assert.equal(UNSUPPORTED_TEXT, 'Backups need iOS 16.4 or later.');
 });
+
+// ---------- unprotected backups (CT0) ----------
+
+test('CT0: unprotected backups round-trip without a password', async () => {
+  const { packState, needsPassword } = await import('../src/core/backup.js');
+  const state = emptyState({ '2025-03-01': { flow: 'light', symptoms: ['Cramps'], moods: [], note: 'héllo ✓' } });
+  state.settings.backupProtection = 'none';
+  const text = await packState(state);
+  assert.match(text, /^CT0\.[A-Za-z0-9_-]+$/);
+  assert.equal(needsPassword(text), false);
+  const out = await decryptBackup(text);
+  assert.deepEqual(out.state, state);
+  assert.deepEqual(out.years, [2025]);
+  assert.deepEqual((await decryptBackup(`  ${text}\n`, 'ignored')).state, state, 'any typed password is ignored');
+});
+
+test('needsPassword: CT1 (and anything that is not CT0) asks for one', async () => {
+  const { needsPassword } = await import('../src/core/backup.js');
+  const km = await newKeyMaterial('pw', IT);
+  assert.equal(needsPassword(await encryptState(emptyState(), km)), true);
+  assert.equal(needsPassword('garbage'), true, 'unknown files still show the password field');
+  assert.equal(needsPassword(''), true);
+});
+
+test('CT0: damaged or non-gzip payloads are bad_format', async () => {
+  for (const bad of ['CT0.', 'CT0.a!b', 'CT0.AAAA', 'CT0.aGVsbG8', 'CT0.x.y']) {
+    await assert.rejects(decryptBackup(bad), (e) => e instanceof BackupError && e.code === 'bad_format', bad);
+  }
+});
+
+test('makeBackup: CT0 when protection is none (no key needed), CT1 otherwise, never CT0 by accident', async () => {
+  const { makeBackup } = await import('../src/core/backup.js');
+  const km = await newKeyMaterial('pw', IT);
+  const none = { ...emptyState(), settings: { ...emptyState().settings, backupProtection: 'none' } };
+  assert.match(await makeBackup(none, null), /^CT0\./);
+  assert.match(await makeBackup(none, km), /^CT0\./, 'a leftover key is not used once protection is off');
+  const pw = { ...emptyState(), settings: { ...emptyState().settings, backupProtection: 'password' } };
+  assert.match(await makeBackup(pw, km), /^CT1\./);
+  await assert.rejects(makeBackup(pw, null), /key/);
+  await assert.rejects(makeBackup(emptyState(), null), /key/, 'undecided never falls back to unprotected');
+});
+
+test('protectionOf: password | none | null (undecided)', async () => {
+  const { protectionOf } = await import('../src/core/backup.js');
+  assert.equal(protectionOf({ settings: { backupProtection: 'password' } }), 'password');
+  assert.equal(protectionOf({ settings: { backupProtection: 'none' } }), 'none');
+  assert.equal(protectionOf({ settings: {} }), null);
+  assert.equal(protectionOf({ settings: { backupProtection: 'bogus' } }), null);
+  assert.equal(protectionOf(undefined), null);
+});

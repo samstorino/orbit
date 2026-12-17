@@ -2,7 +2,7 @@
 // params (#/onboarding?step=…&path=…&mode=…&flow=…), so a re-render or a trip to Shortcuts and back
 // lands on the same step.
 //
-//   flow 'first'    (first run):   [install] → welcome → (last → cycle → period → [history] → password
+//   flow 'first'    (first run):   [install] → welcome → (last → cycle → period → [history]
 //                                   | restore) → mode
 //                                   → [shortcut → allowDelete → testSync → calendar] → done
 //   flow 'shortcut' (from Settings): shortcut → allowDelete → testSync → calendar → done
@@ -16,12 +16,15 @@ const MIN_APART = 10; // closer starts merge into one period (core/periods.js MI
 export const MAX_EARLIER = 6; // earlier starts on the history screen (and the Today card's sheet)
 const MAX_STARTS = MAX_EARLIER + 1; // with the last period's start
 
-export const isFirstRun = (state, key) => !key && Object.keys(state?.days ?? {}).length === 0;
+// settings.onboarded is set when the answers are saved: without a backup password there may be no
+// key and no logged days after a finished onboarding (every question skipped).
+export const isFirstRun = (state, key) => !key && !state?.settings?.onboarded && Object.keys(state?.days ?? {}).length === 0;
 
 // empty: this phone has no logged periods (new or wiped phone). Shortcut setup then offers a
 // restore first, before the first sync can overwrite the iCloud backup.
 // noHistory: the last-period question was skipped, so there is nothing to count earlier periods from.
-const NEW_STEPS = ({ noHistory }) => ['last', 'cycle', 'period', ...(noHistory ? [] : ['history']), 'password'];
+// No password step: backup protection is asked at the first backup instead.
+const NEW_STEPS = ({ noHistory }) => ['last', 'cycle', 'period', ...(noHistory ? [] : ['history'])];
 
 export function onboardingSteps({ flow = 'first', standalone, path = 'new', mode, empty = false, noHistory = false } = {}) {
   const shortcut = mode === 'shortcut' ? SHORTCUT_STEPS : [];
@@ -66,6 +69,12 @@ export function nextParams(o, choice = {}) {
   const steps = onboardingSteps(n);
   const next = steps[steps.indexOf(o.step) + 1];
   return next ? toParams(n, next) : null;
+}
+
+// The answers are saved when leaving the last question (period or history) for the mode step.
+export function savesAnswers(o) {
+  if (o.flow !== 'first' || o.path !== 'new') return false;
+  return o.steps[o.steps.indexOf(o.step) + 1] === 'mode';
 }
 
 export function backParams(o) {

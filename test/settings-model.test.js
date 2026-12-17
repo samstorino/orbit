@@ -2,6 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
   ALERTS, HORIZONS, syncModeOf, editSetting, setSyncMode, validatePassword,
+  migrateProtection, setProtection, protectionOf, backupFoot, TURN_OFF_TEXT,
   activeFactor, startFactor, needsFirstSyncConfirm, endFactor, factorSummary, backupStatus, exportFileName, yearsText,
 } from '../src/ui/settings-model.js';
 
@@ -172,4 +173,33 @@ test('Periods ahead: choices are 1 to 3; a stored value above 3 is clamped to 3 
   assert.equal(normalizeLoaded(fine), fine, 'unchanged state is returned as is');
   const two = { ...base(), settings: { ...base().settings, horizon: 2 } };
   assert.equal(normalizeLoaded(two).settings.horizon, 2);
+});
+
+// ---------- backup protection ----------
+
+test('migration: a phone that already has a key keeps password-protected backups, no prompt', () => {
+  const s = base();
+  assert.equal(migrateProtection(s, true).settings.backupProtection, 'password');
+  assert.equal(migrateProtection(s, false), s, 'no key: undecided, asked at the first backup');
+  const none = setProtection(base(), 'none');
+  assert.equal(migrateProtection(none, true), none, 'a choice already made is kept');
+  assert.equal(s.settings.backupProtection, undefined, 'not mutated');
+});
+
+test('setProtection: password | none only', () => {
+  assert.equal(protectionOf(setProtection(base(), 'password')), 'password');
+  assert.equal(protectionOf(setProtection(base(), 'none')), 'none');
+  assert.equal(protectionOf(base()), null);
+  assert.throws(() => setProtection(base(), 'maybe'));
+});
+
+test('backup footer: says whether files are protected and how to view history elsewhere', () => {
+  const tail = 'Backup files open only in Petal. To view your history elsewhere, export a spreadsheet.';
+  assert.equal(backupFoot(setProtection(base(), 'password')), `Backup files are encrypted with your backup password. Save them to Files or iCloud Drive. ${tail}`);
+  assert.equal(backupFoot(setProtection(base(), 'none')), `Backup files aren't password-protected. Save them to Files or iCloud Drive. ${tail}`);
+  assert.equal(backupFoot(base()), `Save backup files to Files or iCloud Drive. ${tail}`);
+  const sc = setSyncMode(setProtection(base(), 'none'), 'shortcut');
+  assert.equal(backupFoot(sc), `Petal Sync keeps one copy in iCloud Drive › Shortcuts › Petal › backup.enc, without a password, each time you log a period. ${tail}`);
+  assert.match(backupFoot(setProtection(sc, 'password')), /^Petal Sync keeps one encrypted copy in iCloud Drive/);
+  assert.equal(TURN_OFF_TEXT, "Future backups won't be password-protected. Existing backup files keep their password.");
 });

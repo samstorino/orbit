@@ -2,6 +2,7 @@
 // screen (settings.js) and onboarding. Every reducer returns a new state and never mutates.
 import { toDay } from '../core/dates.js';
 import { trimNotice, syncModeOf } from '../core/sync.js';
+import { protectionOf } from '../core/backup.js';
 import { fmtShort } from './format.js';
 
 // The Shortcut maps exactly these strings to a 9 AM alert (shortcut/README.md).
@@ -38,6 +39,40 @@ export function normalizeLoaded(state) {
   const h = state?.settings?.horizon;
   if (!(typeof h === 'number' && h > HORIZONS.at(-1))) return state;
   return withSettings(state, { horizon: HORIZONS.at(-1) });
+}
+
+// ---------- backup protection ----------
+
+// settings.backupProtection: 'password' | 'none'; unset = not decided, asked at the first backup
+// (first Export or the Petal Sync setup's test sync).
+export { protectionOf };
+
+export function setProtection(state, choice) {
+  if (choice !== 'password' && choice !== 'none') throw new Error(`unknown backup protection ${choice}`);
+  return withSettings(state, { backupProtection: choice });
+}
+
+// Phones set up before the password became optional have a key and password-protected (CT1)
+// backups: they keep them, with no prompt. Returns the same object when nothing changes.
+export function migrateProtection(state, hasKey) {
+  if (!hasKey || state?.settings?.backupProtection) return state;
+  return withSettings(state, { backupProtection: 'password' });
+}
+
+export const TURN_OFF_TEXT = "Future backups won't be password-protected. Existing backup files keep their password.";
+const VIEW_ELSEWHERE = 'Backup files open only in Petal. To view your history elsewhere, export a spreadsheet.';
+
+export function backupFoot(state) {
+  const p = protectionOf(state);
+  let head;
+  if (syncModeOf(state) === 'shortcut') {
+    head = p === 'none'
+      ? 'Petal Sync keeps one copy in iCloud Drive › Shortcuts › Petal › backup.enc, without a password, each time you log a period.'
+      : 'Petal Sync keeps one encrypted copy in iCloud Drive › Shortcuts › Petal › backup.enc each time you log a period.';
+  } else if (p === 'password') head = 'Backup files are encrypted with your backup password. Save them to Files or iCloud Drive.';
+  else if (p === 'none') head = "Backup files aren't password-protected. Save them to Files or iCloud Drive.";
+  else head = 'Save backup files to Files or iCloud Drive.';
+  return `${head} ${VIEW_ELSEWHERE}`;
 }
 
 export function setSyncMode(state, mode) {
