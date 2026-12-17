@@ -321,3 +321,76 @@ test('bleeding 10+ days twice in 6 months raises the prolonged-bleeding nudge', 
   const { p } = scenario([28, 28, 28, 28], 0, {}, {}, 11);
   assert.ok(ids(p).includes('prolonged_bleeding'));
 });
+
+test('fix 1: deep late tail does not underflow (history #4 at d = 44)', () => {
+  const { p, last } = scenario(H4, 44);
+  assert.equal(p.status, 'late');
+  assert.equal(p.upcoming.length, 3);
+  assert.ok(p.upcoming[0].start >= last + 44);
+  const widths = p.upcoming.map((u) => u.latest - u.earliest);
+  assert.ok(widths[0] <= widths[1] && widths[1] <= widths[2], `widths ${widths}`);
+  const flat = scenario(Array(12).fill(28), 42);
+  assert.equal(flat.p.status, 'late');
+  assert.equal(flat.p.upcoming.length, 3);
+});
+
+const AWAITING = {
+  status: 'awaiting_first_period', upcoming: [], fertility: null, phase: null, prompts: [], flags: [],
+};
+const pick = (p) => Object.fromEntries(Object.keys(AWAITING).map((k) => [k, p[k]]));
+
+test('fix 2: stopped the pill yesterday, last period long ago → awaiting_first_period', () => {
+  const today = BASE + 500;
+  const periods = [{ start: BASE, end: BASE + 4 }, { start: BASE + 100, end: BASE + 104 }];
+  const p = predict(periods, today, {}, { factors: [{ type: 'contraception', from: BASE + 110, to: today - 1 }] });
+  assert.deepEqual(pick(p), AWAITING);
+});
+
+test('fix 2: pregnancy then postpartum ended with no period since → awaiting_first_period', () => {
+  const s = scenario(H4, 10);
+  const today = s.last + 400;
+  const factors = [
+    { type: 'pregnancy', from: s.last + 14, to: s.last + 280 },
+    { type: 'postpartum', from: s.last + 280, to: s.last + 390 },
+  ];
+  assert.deepEqual(pick(predict(s.periods, today, {}, { factors })), AWAITING);
+  // Once the first period after it is logged, predictions resume.
+  const withPeriod = [...s.periods, { start: s.last + 395, end: s.last + 399 }];
+  assert.notEqual(predict(withPeriod, today, {}, { factors }).status, 'awaiting_first_period');
+});
+
+test('fix 3: variable label hides fertility and phase', () => {
+  const { p } = scenario([25, 33, 28, 28, 28, 28], 10, {}, { age: 30 });
+  assert.equal(p.label, 'variable');
+  assert.equal(p.fertility, null);
+  assert.equal(p.phase, null);
+});
+
+test('fix 4: spotting between periods in 2+ cycles in 6 months raises nudge 5', () => {
+  const s = scenario(H4, 20);
+  const spottingDays = [s.startOf(10) + 14, s.startOf(11) + 15, s.last - 1 /* adjacent: ignored */];
+  const p = predict(s.periods, s.today, {}, { spottingDays });
+  assert.ok(ids(p).includes('spotting'));
+});
+
+test('fix 4: spotting in one cycle, or next to a period, does not raise nudge 5', () => {
+  const s = scenario(H4, 20);
+  const spottingDays = [s.startOf(11) + 14, s.startOf(11) + 15, s.last - 2, s.startOf(10) + 6];
+  const p = predict(s.periods, s.today, {}, { spottingDays });
+  assert.ok(!ids(p).includes('spotting'));
+});
+
+test('fix 5: label is null with fewer than 6 cycles', () => {
+  assert.equal(scenario([28, 29, 28, 27, 29], 5).p.label, null);
+});
+
+test('fix 5: birthYear flows through priorsFor into predict', () => {
+  // §5 #20 history, today in 2025–2026 → age 47 → mu0 27, sigma0 5.3
+  const s = scenario([26, 31, 24, 38, 27, 22], 0);
+  const birthYear = Number(new Date(s.today * 86400000).toISOString().slice(0, 4)) - 47;
+  const viaYear = predict(s.periods, s.today, {}, { birthYear });
+  const explicit = predict(s.periods, s.today, {}, { mu0: 27, sigma0: 5.3, age: 47 });
+  assert.deepEqual(viaYear, explicit);
+  close(viaYear._m, 27.41, 'm');
+  assert.ok(ids(viaYear).includes('perimenopause'));
+});

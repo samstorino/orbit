@@ -5,7 +5,8 @@
 // periods:  [{ start, end }] built from flow days (spotting excluded), any order.
 // answers:  { [cycleStartDay]: 'excluded' | 'confirmedReal' }
 // settings: { birthYear?, typicalLength?, age?, mu0?, sigma0?,
-//             factors?: [{ type: 'contraception'|'pregnancy'|'postpartum', from, to? }] }
+//             factors?: [{ type: 'contraception'|'pregnancy'|'postpartum', from, to? }],
+//             spottingDays?: number[] /* spotting-only days, for nudge 5 */ }
 
 import { fromDay } from './dates.js';
 
@@ -137,6 +138,9 @@ const TEXT = {
   prolonged_bleeding:
     'You logged bleeding lasting 10 days or more at least twice in 6 months. ' +
     "That's worth mentioning to a doctor. This app can't diagnose anything.",
+  spotting:
+    'You logged spotting between periods in 2 or more cycles in the last 6 months. ' +
+    "That's worth mentioning to a doctor. This app can't diagnose anything.",
   perimenopause:
     'Your cycles have changed in ways that are common in perimenopause; worth mentioning to your ' +
     "clinician. This app can't diagnose anything.",
@@ -148,7 +152,7 @@ const nudge = (id) => ({ id, severity: 'nudge', text: TEXT[id] });
 // not a pending suspected missed log), allGaps: [{key, len}] not user-excluded, age, suppressed }.
 // Pending missed-log cycles are left out of the variability rules because they are most likely
 // logging gaps, not real cycles; the user's answer brings them back in.
-export function healthFlags(periods, today, { cycles, allGaps, age, suppressed }) {
+export function healthFlags(periods, today, { cycles, allGaps, age, suppressed, spottingDays = [] }) {
   if (suppressed) return { flags: [], label: null };
   const flags = [];
   const last = periods[periods.length - 1];
@@ -189,7 +193,16 @@ export function healthFlags(periods, today, { cycles, allGaps, age, suppressed }
   const longBleeds = periods.filter((p) => p.start >= halfYearAgo && p.end - p.start + 1 >= 10);
   if (longBleeds.length >= 2) flags.push(nudge('prolonged_bleeding'));
 
-  // 5. Spotting between periods: needs day-level spotting data that predict() does not receive.
+  // 5. Spotting between periods in 2+ cycles in 6 months. spottingDays are spotting-only days.
+  //    Spotting within 2 days of a period (before its start or after its end) is part of that
+  //    bleed, not "between periods" (judgment, §3 "spotting before a period").
+  const cyclesWithSpotting = new Set();
+  for (const day of spottingDays) {
+    if (day < halfYearAgo || day > today) continue;
+    if (periods.some((p) => day >= p.start - 2 && day <= p.end + 2)) continue;
+    cyclesWithSpotting.add(periods.filter((p) => p.start <= day).length); // index of its cycle
+  }
+  if (cyclesWithSpotting.size >= 2) flags.push(nudge('spotting'));
 
   // 6. Age ≥ 40 and (a 7+ day difference between consecutive cycles twice within 10 cycles, or a
   //    gap ≥ 60 days in the last year).
@@ -218,6 +231,12 @@ export function predict(periodsIn, today, answers = {}, settings = {}) {
   const periodLen = estimatePeriodLength(periods, today);
   if (activeFactor(factors, today)) return emptyPrediction('paused', periodLen);
   if (periods.length === 0) return emptyPrediction('no_data', periodLen);
+  // A factor has ended but no period has started since: the open cycle began under the factor, so
+  // there is nothing to predict from yet (§3: "no predictions until the first period is logged").
+  const lastStart = periods[periods.length - 1].start;
+  if (factors.some((f) => f.to < today && lastStart <= f.to)) {
+    return emptyPrediction('awaiting_first_period', periodLen);
+  }
 
   const age = ageOf(settings, today);
   const priors = priorsFor(settings, today);
@@ -273,14 +292,16 @@ export function predict(periodsIn, today, answers = {}, settings = {}) {
   const s = Math.sqrt(sig2 + vm);
 
   // 4. discrete predictive distribution, conditioned on x >= dmin (§2.5)
+  // Normalized in log space (max exponent subtracted) so a deep late tail never underflows to 0.
   function dist(dmin) {
-    const xs = [], ps = []; let Z = 0;
-    for (let x = C.MIN_L; x <= C.MAX_L; x++) {
-      if (x < dmin) continue;
-      const p = Math.exp(-((x - m) ** 2) / (2 * s * s));
-      xs.push(x); ps.push(p); Z += p;
+    const xs = [], es = [];
+    for (let x = Math.max(C.MIN_L, dmin); x <= C.MAX_L; x++) {
+      xs.push(x); es.push(-((x - m) ** 2) / (2 * s * s));
     }
-    if (Z < 1e-12) return null;
+    const top = Math.max(...es);
+    const ps = es.map((e) => Math.exp(e - top));
+    const Z = sum(ps);
+    if (!(Z > 0)) return { mean: dmin, sd: 1, lo: dmin, hi: dmin + 1 }; // defensive; unreachable
     let mean = 0, cum = 0, v = 0, lo = null, hi = null;
     xs.forEach((x, i) => { ps[i] /= Z; mean += x * ps[i]; });
     xs.forEach((x, i) => {
@@ -313,16 +334,27 @@ export function predict(periodsIn, today, answers = {}, settings = {}) {
     }
   }
 
-  // 7. ovulation, fertile window (§2.8). Hidden for the first cycles postpartum (§3).
+  // 7. flags and label from raw (unclipped) data (§2.11). Computed before fertility because a
+  //    `variable` label hides ovulation and phases (§3 irregular cycles; controller ruling: §3 wins
+  //    over §2.8's sOv-only rule).
+  const { flags, label } = healthFlags(periods, today, {
+    cycles: valid.filter((c) => !isPendingLong(c)),
+    allGaps: all.filter((c) => !c.excluded && !c.inFactor),
+    age,
+    suppressed: settling.length > 0,
+    spottingDays: settings.spottingDays ?? [],
+  });
+
+  // 8. ovulation, fertile window (§2.8). Hidden when variable and for the first cycles postpartum (§3).
   const offset = m < 25 ? 12 : m <= 30 ? 13 : 14;
   const sOv = Math.sqrt(s * s + C.LUT_SD ** 2), u = Math.round(C.Z80 * sOv);
   const ov = last.start + due - offset;
   const postpartumSettling = settling.some((f) => f.type === 'postpartum');
-  const fertility = sOv > 6 || postpartumSettling || (status !== 'on_track' && status !== 'due')
+  const fertility = sOv > 6 || label === 'variable' || postpartumSettling || (status !== 'on_track' && status !== 'due')
     ? null
     : { ovulation: ov, likely: [ov - 5, ov], possible: [ov - 5 - u, ov + u] };
 
-  // 8. prompts: suspected missed logs, very short cycles, and the open cycle once it is past T
+  // 9. prompts: suspected missed logs, very short cycles, and the open cycle once it is past T
   //    (§2.10: very_late / long_gap / no_prediction all ask about a missed log).
   const prompts = [
     ...flagged.map((c) => ({ type: 'missed_log?', cycleStart: c.key })),
@@ -332,13 +364,6 @@ export function predict(periodsIn, today, answers = {}, settings = {}) {
     prompts.push({ type: 'missed_log?', cycleStart: last.start });
   }
 
-  // 9. flags and label from raw (unclipped) data (§2.11)
-  const { flags, label } = healthFlags(periods, today, {
-    cycles: valid.filter((c) => !isPendingLong(c)),
-    allGaps: all.filter((c) => !c.excluded && !c.inFactor),
-    age,
-    suppressed: settling.length > 0,
-  });
 
   return {
     status, lateBy: Math.max(0, d - due), cycleDay: d + 1,
