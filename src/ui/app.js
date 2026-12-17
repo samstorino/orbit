@@ -12,7 +12,10 @@ import { askPassword, icon, toast } from './dom.js';
 import './home.js';
 import './placeholders.js';
 // Task 9 screens go here, after placeholders.js, so they replace them:
-// import './calendar.js'; import './log.js'; import './settings.js'; import './onboarding.js';
+// import './calendar.js'; import './log.js';
+import './settings.js';
+import './onboarding.js';
+import { isFirstRun } from './onboarding-model.js';
 
 const DEV_HOSTS = new Set(['localhost', '127.0.0.1', '[::1]']);
 const isDev = DEV_HOSTS.has(location.hostname);
@@ -84,7 +87,7 @@ async function boot() {
 
   const navigate = (name, params) => { location.hash = routeHash(name, params); };
   const ctx = () => ({
-    state, model, today: model.today, todayIso: today, commit, sync, navigate, dev, version: APP_VERSION,
+    state, model, today: model.today, todayIso: today, commit, sync, navigate, dev, version: APP_VERSION, store,
     back: () => navigate(lastTab),
     action: (name, ...args) => {
       const fn = getAction(name);
@@ -105,6 +108,7 @@ async function boot() {
     screen = fresh;
     current = { name, params, cleanup: route.render(screen, ctx(), params) };
     drawTabs(name);
+    nav.hidden = name === 'onboarding'; // full-screen setup flow
   }
 
   function route() {
@@ -131,6 +135,10 @@ async function boot() {
   document.addEventListener('visibilitychange', () => {
     if (document.visibilityState === 'visible' && todayIso() !== today) { today = todayIso(); refresh(); }
   });
+  // First run (no data, no key): start onboarding. Seeded dev states skip it.
+  if (!dev && parseRoute(location.hash).name !== 'onboarding' && isFirstRun(state, await store.loadKey())) {
+    history.replaceState(null, '', routeHash('onboarding'));
+  }
   window.addEventListener('hashchange', route);
   route();
 

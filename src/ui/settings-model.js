@@ -95,8 +95,9 @@ export function validatePassword(password, confirm) {
 const factorsOf = (state) => state.settings?.factors ?? [];
 const checkType = (type) => { if (!FACTOR_TYPES.has(type)) throw new Error(`unknown factor ${type}`); };
 
+// On = no end date yet. Turning it off records an end date of today or earlier, so it reads as off at once.
 export function activeFactor(state, type, todayIso) {
-  return factorsOf(state).find((f) => f.type === type && (!f.to || f.to >= todayIso)) ?? null;
+  return factorsOf(state).find((f) => f.type === type && (!f.to || f.to > todayIso)) ?? null;
 }
 
 export function startFactor(state, type, fromIso, todayIso) {

@@ -108,6 +108,13 @@ test('factors: dates must be valid, not in the future, and not overlap', () => {
   assert.ok(startFactor(ended, 'pregnancy', '2026-10-02', TODAY).state);
 });
 
+test('factors: turning off with today as the end date turns it off now', () => {
+  const on = startFactor(base(), 'postpartum', '2026-08-01', TODAY).state;
+  const off = endFactor(on, 'postpartum', TODAY, TODAY).state;
+  assert.equal(activeFactor(off, 'postpartum', TODAY), null);
+  assert.ok(startFactor(off, 'postpartum', TODAY, TODAY).error, 'same day overlaps');
+});
+
 test('backup status, shortcut mode: last sent and trim warnings', () => {
   const s = setSyncMode(base(), 'shortcut');
   assert.deepEqual(backupStatus(s), { mode: 'shortcut', title: 'iCloud backup', detail: 'Not sent yet', warning: null });

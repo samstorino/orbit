@@ -62,8 +62,10 @@ export function backParams(o) {
   return i > 0 ? toParams(o, o.steps[i - 1]) : null;
 }
 
+// Before the mode choice, count the longer Shortcut path so the bar never reads full too early.
 export function progress(o) {
-  const real = o.steps.filter((s) => s !== 'done');
+  const steps = o.flow === 'first' && !o.mode ? onboardingSteps({ ...o, mode: 'shortcut' }) : o.steps;
+  const real = steps.filter((s) => s !== 'done');
   return { n: real.indexOf(o.step) + 1, of: real.length };
 }
 

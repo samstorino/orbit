@@ -10,8 +10,10 @@
 // ctx (built by app.js):
 //   { state, model /* predictFromState result */, today, todayIso,
 //     commit(nextState, change) /* prune answers, save, re-render, sync when shouldSync(change) */,
-//     sync() /* send now */, navigate(name, params), back(), action(name, ...args), dev /* seed mode */ }
+//     sync() /* send now */, navigate(name, params), back(), action(name, ...args), dev /* seed mode */,
+//     version, store /* db.js API or the dev in-memory store: loadKey/saveKey for backup files */ }
 // Routes registered by Task 8: home (real); calendar, log, settings, onboarding (placeholders).
+// Task 9b: settings.js, onboarding.js (+ the 'export' action in backup-sheets.js).
 
 const routes = new Map();
 const actions = new Map();

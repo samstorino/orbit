@@ -105,7 +105,7 @@ export async function exportBackup({
   return { how, state: { ...state, sync: { ...state.sync, lastExportAt: now().toISOString() } } };
 }
 
-function browserDownload(file) {
+export function browserDownload(file) {
   const url = URL.createObjectURL(file);
   const a = Object.assign(document.createElement('a'), { href: url, download: file.name });
   document.body.append(a);

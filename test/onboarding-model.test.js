@@ -65,8 +65,9 @@ test('choosing manual at the mode step goes straight to done', () => {
   assert.deepEqual(nextParams(o, { mode: 'manual' }), { step: 'done', mode: 'manual' });
 });
 
-test('progress counts steps without done', () => {
-  assert.deepEqual(progress(parseOnboarding({ step: 'periods' }, true)), { n: 2, of: 4 });
+test('progress counts steps without done; before the mode choice it assumes the longer Shortcut path', () => {
+  assert.deepEqual(progress(parseOnboarding({ step: 'periods' }, true)), { n: 2, of: 8 });
+  assert.deepEqual(progress(parseOnboarding({ step: 'mode', mode: 'manual' }, true)), { n: 4, of: 4 });
   assert.deepEqual(progress(parseOnboarding({ step: 'testSync', mode: 'shortcut' }, true)), { n: 7, of: 8 });
 });
 
