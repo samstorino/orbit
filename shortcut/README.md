@@ -1,0 +1,97 @@
+# Cycle Sync Shortcut
+
+`Cycle Sync.shortcut` is the Apple Shortcut the app runs through
+`shortcuts://run-shortcut?name=Cycle%20Sync&input=text&text=<JSON>`. It saves the encrypted backup
+to iCloud Drive and replaces the predicted periods in the calendar.
+
+## Build
+
+```bash
+python3 shortcut/build_shortcut.py
+```
+
+This reads `SHORTCUT_VERSION` from `src/version.js`, writes an unsigned plist, runs `plutil -lint`
+and a self-check of the action sequence, signs it with `shortcuts sign --mode anyone`, and deletes
+the unsigned file. Signing prints `Unrecognized attribute string flag` errors; they are harmless.
+The Shortcut's name comes from the output file name, so keep it `Cycle Sync.shortcut`.
+
+Bump `SHORTCUT_VERSION` whenever the payload or this Shortcut changes. A payload whose `sv` is newer
+than the installed Shortcut makes the notification say `Update Cycle Sync: open the app's Settings`.
+
+## What it does
+
+Input: `{v: 1, sv, backup?, calendar: {name, alert, events: [{start, end}]}}`, dates `YYYY-MM-DD`,
+`end` inclusive.
+
+1. Get Dictionary from Input (Shortcut Input), then Get Dictionary Value for `backup`, `sv`,
+   `calendar`, `calendar.name`, `calendar.alert`, `calendar.events`.
+2. If `backup` has a value: Get File `Shortcuts/Cycle/backup.enc` (no error if missing). If found,
+   save it as `Shortcuts/Cycle/backup-prev.enc`. Then save `backup` as `Shortcuts/Cycle/backup.enc`.
+   Both saves overwrite without asking.
+3. Find Calendar Events (all calendars) with Title is `calendar.name` and Start Date is today;
+   Remove Events if any. Then the same with Start Date is in the next 730 days. "Is today" is there
+   because today's all-day event starts at midnight, before "now".
+4. Repeat with each event: Add New Event, all-day, title `calendar.name`, start/end from the item,
+   no prompt, default calendar. The alert can't come from a variable, so a nested If on
+   `calendar.alert` picks one of five Add New Event actions: `At time of event`, `1 day before`,
+   `2 days before`, `1 week before`, or no alert (`None` and any unknown value).
+5. Count the events. If `sv` > the built-in version, notify `Update Cycle Sync: open the app's
+   Settings`; otherwise notify `Synced ✓ v<version> · <n> events`.
+
+## Proven vs. unverified
+
+Proven on the user's iPhone in the spike: text Shortcut Input (`ExtensionInput`), Save File with
+`WFAskWhereToSave: false` + `WFFileDestinationPath` + overwrite, Add New Event with
+`ShowWhenRun: false` into the default calendar, Show Notification, and `shortcuts sign --mode anyone`.
+
+Everything else was built from community references (Cherri's action definitions, scpl's action
+data, Apple-built exports in viticci/shortcuts-playground-plugin) and has not run on a device yet.
+The on-device check must target these:
+
+| Action | Unverified detail |
+|---|---|
+| Get Dictionary from Input (`detect.dictionary`) | Parses the JSON text from Shortcut Input. |
+| Get Dictionary Value (`getvalueforkey`) | Keys read off a nested dictionary and off Repeat Item. |
+| If (`conditional`) | `has any value` (100) on the backup text and on Get File output; `is` (4) on the alert text; `is greater than` (2) with `WFNumberValue` on `sv`. |
+| Get File (`documentpicker.open`) | `WFGetFilePath: /Cycle/backup.enc` with `WFShowFilePicker: false`, `WFFileErrorIfNotFound: false`: returns nothing (no error) on the first run. |
+| Save File of a file (`documentpicker.save`) | Re-saving the fetched file under a new name gives `backup-prev.enc` with the old contents. |
+| Save File of text | The file is named exactly `backup.enc`, not `backup.enc.txt`. |
+| Find Calendar Events (`filter.calendarevents`) | Bounded Start Date row: `is today` (1002) and `is in the next 730 days` (1000, Unit 16). Title row: `is` (4) with the name as a variable in `Values.String`. Shows as two conditions with "All". Finds events in every calendar, including Google. |
+| Remove Events (`removeevents`) | Removes without a prompt once "Allow Deleting Without Confirmation" is on (Settings > Apps > Shortcuts > Advanced). If it still asks every run, that is the main blocker. |
+| Repeat with Each (`repeat.each`) | Iterates the `events` array; `Repeat Item` is a dictionary. |
+| Add New Event | `WFAlertTime` literal values; all-day event spans `start` through `end` inclusive (not one day short); `YYYY-MM-DD` text parses as a local date. |
+| Count (`count`) | `Input` key gives the number of events; `events: []` gives 0. |
+| Notification text | Variable inside text (`Synced ✓ v1 · 3 events`). |
+
+## On-device check (Step 3, to do with the user)
+
+Setup: AirDrop or open `Cycle Sync.shortcut` on the iPhone and add it. Open it once in the
+Shortcuts editor and confirm no action shows red/invalid fields, the Find Calendar Events actions
+show "Title is (Dictionary Value)" and the Start Date rows, and the If actions show their conditions.
+Turn on Settings > Apps > Shortcuts > Advanced > Allow Deleting Without Confirmation (and Allow
+Running Scripts/Sharing Large Amounts of Data only if prompted). Then open `test-payloads.html` in
+Safari on the phone (serve it from the dev server or AirDrop it) and check:
+
+1. **Three events + backup**, first run: Files app shows `iCloud Drive/Shortcuts/Cycle/backup.enc`
+   containing `TEST-BACKUP <time>`; no `backup-prev.enc` yet (or the old one is untouched); no error
+   about a missing file. Calendar shows three all-day 🌸 events: today–+4 days, +28–+32, +56–+60,
+   each covering five days (end day included), with a 1 day before alert. Notification:
+   `Synced ✓ v1 · 3 events`.
+2. **Same button again**: still exactly three 🌸 events (today's was removed and re-added, no
+   duplicates); `backup-prev.enc` holds the first run's text and `backup.enc` the new one; **no
+   prompts of any kind** (calendar access, file access, delete confirmation).
+3. Repeat button 1 with each alert in the dropdown (`At time of event`, `2 days before`,
+   `1 week before`): the events carry that alert.
+4. **No events**: all today/future 🌸 events are gone; notification says `0 events`.
+5. **Alert None**: three events with no alert.
+6. **Calendar only**: events replaced; `backup.enc` and `backup-prev.enc` unchanged.
+7. **Newer app (sv: 99)**: events synced; notification is `Update Cycle Sync: open the app's
+   Settings`.
+8. Events land in the default (Google) calendar. A 🌸 event from yesterday or earlier is left alone.
+9. After each run, swipe back to Safari works and nothing else opened.
+
+Record the results here, then fix and re-sign until every item passes.
+
+### Results
+
+_Not run yet._

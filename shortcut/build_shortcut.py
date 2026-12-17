@@ -1,0 +1,389 @@
+#!/usr/bin/env python3
+"""Build and sign the "Cycle Sync" Apple Shortcut.
+
+Usage: python3 shortcut/build_shortcut.py
+
+Reads SHORTCUT_VERSION from src/version.js, writes an unsigned binary plist,
+lints it with plutil, checks the action sequence, signs it with
+`shortcuts sign --mode anyone`, and deletes the unsigned file.
+Output: shortcut/Cycle Sync.shortcut (the file name sets the Shortcut's name).
+
+Payload (text Shortcut Input, JSON):
+  {v: 1, sv: int, backup?: str,
+   calendar: {name: str, alert: str, events: [{start: 'YYYY-MM-DD', end: 'YYYY-MM-DD'}]}}
+"""
+import os
+import plistlib
+import re
+import subprocess
+import sys
+import uuid
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+ROOT = os.path.dirname(HERE)
+OUTPUT = os.path.join(HERE, "Cycle Sync.shortcut")
+UNSIGNED = os.path.join(HERE, "Cycle Sync.unsigned.shortcut")
+
+# Paths are relative to iCloud Drive/Shortcuts/.
+BACKUP_PATH = "/Cycle/backup.enc"
+BACKUP_PREV_PATH = "/Cycle/backup-prev.enc"
+
+# Values the app may send in calendar.alert. "None" (and anything unknown) adds no alert.
+ALERTS = ["At time of event", "1 day before", "2 days before", "1 week before"]
+
+# How far ahead Find Calendar Events looks for old predictions to remove.
+LOOKAHEAD_DAYS = 730
+UNIT_DAYS = 16  # NSCalendarUnitDay, as in Apple-built Find Calendar Events exports.
+
+OBJ = "\ufffc"  # Object replacement character marking a variable inside text.
+
+
+def read_shortcut_version():
+    with open(os.path.join(ROOT, "src", "version.js"), encoding="utf-8") as f:
+        match = re.search(r"SHORTCUT_VERSION\s*=\s*(\d+)", f.read())
+    if not match:
+        sys.exit("SHORTCUT_VERSION not found in src/version.js")
+    return int(match.group(1))
+
+
+def new_uuid():
+    return str(uuid.uuid4()).upper()
+
+
+# ---- Variable references -------------------------------------------------
+
+def output_ref(action, name):
+    """Reference to a previous action's output (the action dict must carry a UUID)."""
+    return {"Type": "ActionOutput", "OutputUUID": action["WFWorkflowActionParameters"]["UUID"],
+            "OutputName": name}
+
+
+SHORTCUT_INPUT = {"Type": "ExtensionInput"}
+REPEAT_ITEM = {"Type": "Variable", "VariableName": "Repeat Item"}
+
+
+def attachment(ref):
+    return {"Value": ref, "WFSerializationType": "WFTextTokenAttachment"}
+
+
+def text(*parts):
+    """Text with embedded variables. Parts are plain strings or variable refs."""
+    string, ranges = "", {}
+    for part in parts:
+        if isinstance(part, str):
+            string += part
+        else:
+            # Ranges count UTF-16 code units.
+            offset = len(string.encode("utf-16-le")) // 2
+            ranges[f"{{{offset}, 1}}"] = part
+            string += OBJ
+    if not ranges:
+        return string
+    return {"Value": {"string": string, "attachmentsByRange": ranges},
+            "WFSerializationType": "WFTextTokenString"}
+
+
+def condition_input(ref):
+    return {"Type": "Variable", "Variable": attachment(ref)}
+
+
+# ---- Actions --------------------------------------------------------------
+
+def action(identifier, params=None, with_uuid=False):
+    params = dict(params or {})
+    if with_uuid:
+        params["UUID"] = new_uuid()
+    return {"WFWorkflowActionIdentifier": "is.workflow.actions." + identifier,
+            "WFWorkflowActionParameters": params}
+
+
+def get_value(dictionary_ref, key):
+    return action("getvalueforkey", {"WFInput": attachment(dictionary_ref),
+                                     "WFGetDictionaryValueType": "Value",
+                                     "WFDictionaryKey": key}, with_uuid=True)
+
+
+class If:
+    """If / Otherwise / End If sharing one GroupingIdentifier."""
+
+    def __init__(self, ref, condition, **values):
+        self.group = new_uuid()
+        params = {"GroupingIdentifier": self.group, "WFControlFlowMode": 0,
+                  "WFCondition": condition, "WFInput": condition_input(ref)}
+        params.update(values)
+        self.start = action("conditional", params)
+
+    def otherwise(self):
+        return action("conditional", {"GroupingIdentifier": self.group, "WFControlFlowMode": 1})
+
+    def end(self):
+        return action("conditional", {"GroupingIdentifier": self.group, "WFControlFlowMode": 2,
+                                      "UUID": new_uuid()})
+
+
+HAS_ANY_VALUE, IS, GREATER_THAN = 100, 4, 2
+
+
+def find_events(title_ref, date_row):
+    """Find Calendar Events (all calendars) where Title is <title> and a Start Date row."""
+    title_row = {"Operator": IS, "Property": "Title", "Removable": True,
+                 "Values": {"String": text(title_ref), "Unit": 4}}
+    return action("filter.calendarevents", {
+        "WFContentItemFilter": {
+            "Value": {"WFActionParameterFilterPrefix": 1,  # all conditions must match
+                      "WFContentPredicateBoundedDate": False,
+                      "WFActionParameterFilterTemplates": [date_row, title_row]},
+            "WFSerializationType": "WFContentPredicateTableTemplate"},
+    }, with_uuid=True)
+
+
+def remove_if_found(found):
+    """Remove Events, skipped when the Find returned nothing."""
+    ref = output_ref(found, "Calendar Events")
+    check = If(ref, HAS_ANY_VALUE)
+    return [check.start,
+            action("removeevents", {"WFInputEvents": attachment(ref),
+                                    "WFCalendarIncludeFutureEvents": False}),
+            check.end()]
+
+
+def add_event(name_ref, start_ref, end_ref, alert):
+    params = {"WFCalendarItemTitle": text(name_ref),
+              "WFCalendarItemDates": True,
+              "WFCalendarItemAllDay": True,
+              "WFCalendarItemStartDate": text(start_ref),
+              "WFCalendarItemEndDate": text(end_ref),
+              "ShowWhenRun": False}
+    if alert is not None:
+        params["WFAlertTime"] = alert
+    return action("addnewevent", params)
+
+
+def alert_branches(alert_ref, name_ref, start_ref, end_ref, remaining=None):
+    """Nested If/Otherwise picking the Add New Event whose alert matches calendar.alert."""
+    remaining = ALERTS if remaining is None else remaining
+    if not remaining:
+        return [add_event(name_ref, start_ref, end_ref, None)]  # "None" or unknown
+    value = remaining[0]
+    branch = If(alert_ref, IS, WFConditionalActionString=value)
+    return ([branch.start, add_event(name_ref, start_ref, end_ref, value), branch.otherwise()]
+            + alert_branches(alert_ref, name_ref, start_ref, end_ref, remaining[1:])
+            + [branch.end()])
+
+
+def notification(body):
+    return action("notification", {"WFNotificationActionTitle": "Cycle Sync",
+                                   "WFNotificationActionBody": body})
+
+
+def build_actions(version):
+    actions = []
+
+    # 1. Get Dictionary from Input.
+    payload = action("detect.dictionary", {"WFInput": attachment(SHORTCUT_INPUT)}, with_uuid=True)
+    actions.append(payload)
+    payload_ref = output_ref(payload, "Dictionary")
+
+    backup = get_value(payload_ref, "backup")
+    sv = get_value(payload_ref, "sv")
+    calendar = get_value(payload_ref, "calendar")
+    actions += [backup, sv, calendar]
+    calendar_ref = output_ref(calendar, "Dictionary Value")
+    name = get_value(calendar_ref, "name")
+    alert = get_value(calendar_ref, "alert")
+    events = get_value(calendar_ref, "events")
+    actions += [name, alert, events]
+    backup_ref = output_ref(backup, "Dictionary Value")
+    name_ref = output_ref(name, "Dictionary Value")
+    alert_ref = output_ref(alert, "Dictionary Value")
+    events_ref = output_ref(events, "Dictionary Value")
+
+    # 2. Backup rotation: backup.enc -> backup-prev.enc, then write the new backup.
+    has_backup = If(backup_ref, HAS_ANY_VALUE)
+    old_file = action("documentpicker.open", {"WFShowFilePicker": False,
+                                              "WFGetFilePath": BACKUP_PATH,
+                                              "WFFileErrorIfNotFound": False}, with_uuid=True)
+    old_file_ref = output_ref(old_file, "File")
+    has_old = If(old_file_ref, HAS_ANY_VALUE)
+    actions += [
+        has_backup.start,
+        old_file,
+        has_old.start,
+        action("documentpicker.save", {"WFInput": attachment(old_file_ref),
+                                       "WFAskWhereToSave": False,
+                                       "WFFileDestinationPath": BACKUP_PREV_PATH,
+                                       "WFSaveFileOverwrite": True}),
+        has_old.end(),
+        action("documentpicker.save", {"WFInput": attachment(backup_ref),
+                                       "WFAskWhereToSave": False,
+                                       "WFFileDestinationPath": BACKUP_PATH,
+                                       "WFSaveFileOverwrite": True}),
+        has_backup.end(),
+    ]
+
+    # 3. Remove old predictions starting today or later, in any calendar.
+    #    Two finds: "is today" catches today's all-day event, which started at
+    #    midnight and so is not "in the next" N days from now.
+    today = find_events(name_ref, {"Bounded": True, "Operator": 1002, "Property": "Start Date",
+                                   "Removable": False, "Values": {}})
+    actions.append(today)
+    actions += remove_if_found(today)
+    ahead = find_events(name_ref, {"Bounded": True, "Operator": 1000, "Property": "Start Date",
+                                   "Removable": False,
+                                   "Values": {"Number": str(LOOKAHEAD_DAYS), "Unit": UNIT_DAYS}})
+    actions.append(ahead)
+    actions += remove_if_found(ahead)
+
+    # 4. Add the new predictions.
+    repeat_group = new_uuid()
+    actions.append(action("repeat.each", {"GroupingIdentifier": repeat_group, "WFControlFlowMode": 0,
+                                          "WFInput": attachment(events_ref)}))
+    start = get_value(REPEAT_ITEM, "start")
+    end = get_value(REPEAT_ITEM, "end")
+    actions += [start, end]
+    actions += alert_branches(alert_ref, name_ref,
+                              output_ref(start, "Dictionary Value"),
+                              output_ref(end, "Dictionary Value"))
+    actions.append(action("repeat.each", {"GroupingIdentifier": repeat_group, "WFControlFlowMode": 2,
+                                          "UUID": new_uuid()}))
+
+    # 5. Report. The app can't see the installed version, so the Shortcut says when it's stale.
+    count = action("count", {"WFCountType": "Items", "Input": attachment(events_ref)}, with_uuid=True)
+    actions.append(count)
+    too_old = If(output_ref(sv, "Dictionary Value"), GREATER_THAN, WFNumberValue=str(version))
+    actions += [
+        too_old.start,
+        notification("Update Cycle Sync: open the app's Settings"),
+        too_old.otherwise(),
+        notification(text(f"Synced ✓ v{version} · ", output_ref(count, "Count"), " events")),
+        too_old.end(),
+    ]
+    return actions
+
+
+def build_workflow(version):
+    return {
+        "WFWorkflowActions": build_actions(version),
+        "WFWorkflowClientVersion": "2302.0.4",
+        "WFWorkflowMinimumClientVersion": 900,
+        "WFWorkflowMinimumClientVersionString": "900",
+        "WFWorkflowIcon": {"WFWorkflowIconStartColor": 4282601983, "WFWorkflowIconGlyphNumber": 59511},
+        "WFWorkflowImportQuestions": [],
+        "WFWorkflowTypes": ["ActionExtension"],
+        "WFWorkflowInputContentItemClasses": ["WFStringContentItem", "WFGenericFileContentItem"],
+        "WFWorkflowHasOutputFallback": False,
+        "WFWorkflowHasShortcutInputVariables": False,
+        "WFWorkflowOutputContentItemClasses": [],
+        "WFQuickActionSurfaces": [],
+    }
+
+
+# ---- Self-check -------------------------------------------------------------
+
+def check(path, version):
+    """Parse the written plist and assert the action sequence and key params."""
+    with open(path, "rb") as f:
+        wf = plistlib.load(f)
+    acts = [(a["WFWorkflowActionIdentifier"].removeprefix("is.workflow.actions."),
+             a["WFWorkflowActionParameters"]) for a in wf["WFWorkflowActions"]]
+    ids = [i for i, _ in acts]
+    uuids = {p["UUID"] for _, p in acts if "UUID" in p}
+
+    def fail(msg):
+        sys.exit(f"self-check failed: {msg}")
+
+    def expect(cond, msg):
+        if not cond:
+            fail(msg)
+
+    # Every ActionOutput reference points at an earlier action's UUID.
+    seen = set()
+    for _, params in acts:
+        for ref in re.findall(r"'OutputUUID': '([0-9A-F-]+)'", repr(params)):
+            expect(ref in seen, f"reference to unknown or later output {ref}")
+        if "UUID" in params:
+            seen.add(params["UUID"])
+    expect(len(uuids) == len([p for _, p in acts if "UUID" in p]), "duplicate UUIDs")
+
+    # Control flow is balanced and nests properly.
+    stack = []
+    for i, p in acts:
+        if i in ("conditional", "repeat.each"):
+            mode, group = p["WFControlFlowMode"], p["GroupingIdentifier"]
+            if mode == 0:
+                stack.append(group)
+            elif mode == 1:
+                expect(stack and stack[-1] == group, "Otherwise outside its If")
+            else:
+                expect(stack and stack.pop() == group, "unbalanced End")
+    expect(not stack, "unclosed If/Repeat")
+
+    expect(ids[0] == "detect.dictionary", "first action is Get Dictionary from Input")
+    expect(acts[0][1]["WFInput"]["Value"] == SHORTCUT_INPUT, "dictionary comes from Shortcut Input")
+    keys = [p["WFDictionaryKey"] for i, p in acts if i == "getvalueforkey"]
+    expect(keys == ["backup", "sv", "calendar", "name", "alert", "events", "start", "end"],
+           f"dictionary keys {keys}")
+
+    saves = [p for i, p in acts if i == "documentpicker.save"]
+    expect([s["WFFileDestinationPath"] for s in saves] == [BACKUP_PREV_PATH, BACKUP_PATH],
+           "backup-prev saved before backup")
+    expect(all(s["WFAskWhereToSave"] is False and s["WFSaveFileOverwrite"] is True for s in saves),
+           "saves overwrite without asking")
+    opens = [p for i, p in acts if i == "documentpicker.open"]
+    expect(len(opens) == 1 and opens[0]["WFGetFilePath"] == BACKUP_PATH
+           and opens[0]["WFShowFilePicker"] is False and opens[0]["WFFileErrorIfNotFound"] is False,
+           "Get File reads backup.enc silently")
+
+    finds = [p for i, p in acts if i == "filter.calendarevents"]
+    expect(len(finds) == 2, "two Find Calendar Events")
+    for f in finds:
+        rows = f["WFContentItemFilter"]["Value"]["WFActionParameterFilterTemplates"]
+        expect(rows[0]["Property"] == "Start Date" and rows[0]["Bounded"], "bounded Start Date row")
+        expect(rows[1]["Property"] == "Title" and rows[1]["Operator"] == IS, "Title is <name> row")
+    expect(ids.count("removeevents") == 2, "two Remove Events")
+    expect(ids.index("removeevents") < ids.index("repeat.each"), "remove before adding")
+
+    adds = [p for i, p in acts if i == "addnewevent"]
+    expect(sorted(a.get("WFAlertTime", "None") for a in adds) == sorted(ALERTS + ["None"]),
+           "one Add New Event per alert value")
+    for a in adds:
+        expect(a["ShowWhenRun"] is False and a["WFCalendarItemAllDay"] is True, "silent all-day event")
+        expect("WFCalendarItemCalendar" not in a, "default calendar")
+    first_repeat, last_repeat = ids.index("repeat.each"), len(ids) - 1 - ids[::-1].index("repeat.each")
+    expect(all(first_repeat < k < last_repeat for k, i in enumerate(ids) if i == "addnewevent"),
+           "events are added inside the repeat")
+
+    notes = [p["WFNotificationActionBody"] for i, p in acts if i == "notification"]
+    expect(notes[0] == "Update Cycle Sync: open the app's Settings", "update notification")
+    synced = notes[1]["Value"]
+    expect(synced["string"] == f"Synced ✓ v{version} · {OBJ} events", "synced notification text")
+    offset = synced["string"].index(OBJ)
+    expect(list(synced["attachmentsByRange"]) == [f"{{{offset}, 1}}"], "count attachment range")
+    version_if = [p for i, p in acts if i == "conditional" and p.get("WFCondition") == GREATER_THAN]
+    expect(len(version_if) == 1 and version_if[0]["WFNumberValue"] == str(version), "sv > version check")
+
+    expect(wf["WFWorkflowTypes"] == ["ActionExtension"]
+           and "WFStringContentItem" in wf["WFWorkflowInputContentItemClasses"], "accepts text input")
+    print(f"self-check ok: {len(acts)} actions")
+
+
+def main():
+    version = read_shortcut_version()
+    with open(UNSIGNED, "wb") as f:
+        plistlib.dump(build_workflow(version), f, fmt=plistlib.FMT_BINARY)
+    try:
+        subprocess.run(["plutil", "-lint", UNSIGNED], check=True)
+        check(UNSIGNED, version)
+        # Signing prints harmless "Unrecognized attribute string flag" errors.
+        subprocess.run(["shortcuts", "sign", "--mode", "anyone", "--input", UNSIGNED,
+                        "--output", OUTPUT], check=True)
+    finally:
+        os.remove(UNSIGNED)
+    size = os.path.getsize(OUTPUT)
+    if size <= 10 * 1024:
+        sys.exit(f"signed file is only {size} bytes; expected over 10 KB")
+    print(f"signed: {OUTPUT} ({size} bytes, Shortcut version {version})")
+
+
+if __name__ == "__main__":
+    main()
