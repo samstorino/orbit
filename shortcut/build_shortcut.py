@@ -24,11 +24,9 @@ ROOT = os.path.dirname(HERE)
 OUTPUT = os.path.join(HERE, "Cycle Sync.shortcut")
 UNSIGNED = os.path.join(HERE, "Cycle Sync.unsigned.shortcut")
 
-# Paths are relative to iCloud Drive/Shortcuts/. The app alternates payload.slot between
-# "a" and "b", so the two files hold the latest and the previous backup. (Copying the old
-# file inside the Shortcut never produced a second file on device, rounds 3 and 4.)
-BACKUP_A_PATH = "/Cycle/backup-a.enc"
-BACKUP_B_PATH = "/Cycle/backup-b.enc"
+# Relative to iCloud Drive/Shortcuts/. One backup file only: every attempt at a second copy
+# (rotation via Get File, rounds 3-4; a/b slots, round 5) failed on device.
+BACKUP_PATH = "/Cycle/backup.enc"
 
 # Values the app may send in calendar.alert -> days before the event's first day. The alert
 # fires at ALERT_TIME on that day (a preset "1 day before" on an all-day event fires at
@@ -235,10 +233,9 @@ def build_actions(version):
     payload_ref = output_ref(payload, "Dictionary")
 
     backup = get_value(payload_ref, "backup", "Backup")
-    slot = get_value(payload_ref, "slot", "Backup Slot")
     sv = get_value(payload_ref, "sv", "App Shortcut Version")
     calendar = get_value(payload_ref, "calendar", "Calendar Payload")
-    actions += [backup, slot, sv, calendar]
+    actions += [backup, sv, calendar]
     calendar_ref = output_ref(calendar)
     name = get_value(calendar_ref, "name", "Event Name")
     alert = get_value(calendar_ref, "alert", "Alert")
@@ -249,20 +246,13 @@ def build_actions(version):
     alert_ref = coerced(output_ref(alert), TEXT)
     events_ref = output_ref(events)
 
-    # 2. Backup: slot "a" -> backup-a.enc, anything else -> backup-b.enc. Skipped when the
-    #    payload has no backup (calendar-only).
+    # 2. Backup: save the text to backup.enc, overwriting. Skipped for calendar-only payloads.
     has_backup = If(coerced(backup_ref, TEXT), HAS_ANY_VALUE)
-    slot_a = If(coerced(output_ref(slot), TEXT), IS, WFConditionalActionString="a")
-
-    def save_backup(path):
-        return action("documentpicker.save", {"WFInput": attachment(backup_ref),
-                                              "WFAskWhereToSave": False,
-                                              "WFFileDestinationPath": path,
-                                              "WFSaveFileOverwrite": True})
     actions += [has_backup.start,
-                slot_a.start, save_backup(BACKUP_A_PATH),
-                slot_a.otherwise(), save_backup(BACKUP_B_PATH),
-                slot_a.end(),
+                action("documentpicker.save", {"WFInput": attachment(backup_ref),
+                                               "WFAskWhereToSave": False,
+                                               "WFFileDestinationPath": BACKUP_PATH,
+                                               "WFSaveFileOverwrite": True}),
                 has_backup.end()]
 
     # 3. Remove old predictions starting today or later, in any calendar.
@@ -372,7 +362,7 @@ def check(path, version):
     ifs = [c for i, p in acts if i == "conditional" for c in conditions(p)]
     for c in ifs:
         value = c["WFInput"]["Variable"]["Value"]
-        if c["WFCondition"] == IS and value["OutputUUID"] != uuid_of["Backup Slot"]:
+        if c["WFCondition"] == IS:
             expect(value.get("Aggrandizements") == [{"Type": "WFCoercionVariableAggrandizement",
                                                     "CoercionItemClass": TEXT}]
                    and value["OutputUUID"] == uuid_of["Alert"] and c["WFConditionalActionString"],
@@ -383,7 +373,7 @@ def check(path, version):
                    and value["OutputUUID"] == uuid_of["App Shortcut Version"],
                    "version If compares sv as Number")
     expect(sorted(c.get("WFConditionalActionString", "") for c in ifs if c["WFCondition"] == IS)
-           == sorted(ALERTS + ["a"]), "one alert If per alert value, plus the slot If")
+           == sorted(ALERTS), "one alert If per alert value")
     expect(len(uuids) == len([p for _, p in acts if "UUID" in p]), "duplicate UUIDs")
 
     # Control flow is balanced and nests properly.
@@ -402,35 +392,25 @@ def check(path, version):
     expect(ids[0] == "detect.dictionary", "first action is Get Dictionary from Input")
     expect(acts[0][1]["WFInput"]["Value"] == SHORTCUT_INPUT, "dictionary comes from Shortcut Input")
     keys = [p["WFDictionaryKey"] for i, p in acts if i == "getvalueforkey"]
-    expect(keys == ["backup", "slot", "sv", "calendar", "name", "alert", "events", "start", "end"],
+    expect(keys == ["backup", "sv", "calendar", "name", "alert", "events", "start", "end"],
            f"dictionary keys {keys}")
 
-    # Backup: one save per slot, inside If (Backup Slot as Text) is "a" / Otherwise, inside
-    # If Backup has any value. No Get File.
+    # Backup: exactly one save, the proven one, inside If Backup has any value. No Get File.
     expect("documentpicker.open" not in ids and "gettext" not in ids, "no Get File rotation")
     save_at = [k for k, i in enumerate(ids) if i == "documentpicker.save"]
-    saves = [acts[k][1] for k in save_at]
-    expect([s["WFFileDestinationPath"] for s in saves] == [BACKUP_A_PATH, BACKUP_B_PATH],
-           "saves to backup-a.enc then backup-b.enc")
-    expect(all(s["WFAskWhereToSave"] is False and s["WFSaveFileOverwrite"] is True
-               and s["WFInput"]["Value"]["OutputUUID"] == uuid_of["Backup"] for s in saves),
-           "both save the payload backup, overwriting without asking")
-    k_a, k_b = save_at
-    slot_if, has_if = acts[k_a - 1][1], acts[k_a - 2][1]
-    expect(ids[k_a - 1] == "conditional" and slot_if["WFControlFlowMode"] == 0
-           and slot_if["WFCondition"] == IS and slot_if["WFConditionalActionString"] == "a"
-           and slot_if["WFInput"]["Variable"]["Value"]["OutputUUID"] == uuid_of["Backup Slot"]
-           and slot_if["WFInput"]["Variable"]["Value"]["Aggrandizements"][0]["CoercionItemClass"] == TEXT,
-           "backup-a.enc save is under If (Backup Slot as Text) is a")
-    otherwise, end_if = acts[k_a + 1][1], acts[k_b + 1][1]
-    expect(k_b == k_a + 2 and otherwise.get("GroupingIdentifier") == slot_if["GroupingIdentifier"]
-           and otherwise["WFControlFlowMode"] == 1 and end_if.get("GroupingIdentifier")
-           == slot_if["GroupingIdentifier"] and end_if["WFControlFlowMode"] == 2,
-           "backup-b.enc save is the Otherwise branch")
-    expect(ids[k_a - 2] == "conditional" and has_if["WFCondition"] == HAS_ANY_VALUE
+    expect(len(save_at) == 1, "exactly one Save File")
+    k = save_at[0]
+    save, has_if, end_if = acts[k][1], acts[k - 1][1], acts[k + 1][1]
+    expect(save == {"WFInput": attachment({"Type": "ActionOutput", "OutputUUID": uuid_of["Backup"],
+                                           "OutputName": "Backup"}),
+                    "WFAskWhereToSave": False, "WFFileDestinationPath": BACKUP_PATH,
+                    "WFSaveFileOverwrite": True}, "backup text saved to /Cycle/backup.enc, overwrite, no ask")
+    expect(ids[k - 1] == "conditional" and has_if["WFControlFlowMode"] == 0
+           and has_if["WFCondition"] == HAS_ANY_VALUE
            and has_if["WFInput"]["Variable"]["Value"]["OutputUUID"] == uuid_of["Backup"]
-           and acts[k_b + 2][1].get("GroupingIdentifier") == has_if["GroupingIdentifier"],
-           "slot If sits inside If Backup has any value")
+           and ids[k + 1] == "conditional" and end_if["WFControlFlowMode"] == 2
+           and end_if["GroupingIdentifier"] == has_if["GroupingIdentifier"],
+           "save is the only action inside If Backup has any value")
 
     finds = [p for i, p in acts if i == "filter.calendarevents"]
     expect(len(finds) == 2, "two Find Calendar Events")
