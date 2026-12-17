@@ -24,7 +24,9 @@ Input: `{v: 1, sv, backup?, calendar: {name, alert, events: [{start, end}]}}`, d
 `end` inclusive.
 
 1. Get Dictionary from Input (Shortcut Input), then Get Dictionary Value for `backup`, `sv`,
-   `calendar`, `calendar.name`, `calendar.alert`, `calendar.events`.
+   `calendar`, `calendar.name`, `calendar.alert`, `calendar.events`. Each is renamed in the editor
+   (Backup, App Shortcut Version, Calendar Payload, Event Name, Alert, Events, Event Start,
+   Event End) so bindings are readable.
 2. If `backup` has a value: Get File `Shortcuts/Cycle/backup.enc` (no error if missing). If found,
    save it as `Shortcuts/Cycle/backup-prev.enc`. Then save `backup` as `Shortcuts/Cycle/backup.enc`.
    Both saves overwrite without asking.
@@ -52,7 +54,7 @@ The on-device check must target these:
 |---|---|
 | Get Dictionary from Input (`detect.dictionary`) | Parses the JSON text from Shortcut Input. |
 | Get Dictionary Value (`getvalueforkey`) | Keys read off a nested dictionary and off Repeat Item. |
-| If (`conditional`) | `has any value` (100) on the backup text and on Get File output; `is` (4) on the alert text; `is greater than` (2) with `WFNumberValue` on `sv`. |
+| If (`conditional`) | `has any value` (100) on the backup text and on Get File output; `is` (4) on Alert read as Text; `is greater than` (2) with `WFNumberValue` on App Shortcut Version read as Number. Round 1 showed these red without the Text/Number coercion. |
 | Get File (`documentpicker.open`) | `WFGetFilePath: /Cycle/backup.enc` with `WFShowFilePicker: false`, `WFFileErrorIfNotFound: false`: returns nothing (no error) on the first run. |
 | Save File of a file (`documentpicker.save`) | Re-saving the fetched file under a new name gives `backup-prev.enc` with the old contents. |
 | Save File of text | The file is named exactly `backup.enc`, not `backup.enc.txt`. |
@@ -94,4 +96,15 @@ Record the results here, then fix and re-sign until every item passes.
 
 ### Results
 
-_Not run yet._
+**Round 1 (editor only, iOS 26):** The alert Ifs showed a red `is` with no value field, and the
+version If showed a red `is greater than` with no number. Cause: the If input was a bare Dictionary
+Value with no known type, so the editor can't offer text/number comparisons. Fix: the inputs are now
+coerced, Alert to Text and App Shortcut Version to Number (the same pattern Apple-built exports use
+for untyped outputs). Add New Event looked empty because every token was named "Dictionary Value";
+the values now have names, so the editor should read "Add Event Name from Event Start to Event End".
+Notification and Count rendered fine.
+
+Round 2 to check: no red Ifs; each alert If shows its value (e.g. `is 1 day before`); the version If
+shows `is greater than 1`. If the Ifs are still red, try the diagnostic build
+`python3 shortcut/build_shortcut.py --variant-b "<path>/Cycle Sync B.shortcut"`, which wraps the same
+conditions in the iOS 18+ `WFConditions` table, and report which one renders cleanly.
