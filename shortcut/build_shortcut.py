@@ -28,8 +28,12 @@ UNSIGNED = os.path.join(HERE, "Cycle Sync.unsigned.shortcut")
 BACKUP_PATH = "/Cycle/backup.enc"
 BACKUP_PREV_PATH = "/Cycle/backup-prev.enc"
 
-# Values the app may send in calendar.alert. "None" (and anything unknown) adds no alert.
-ALERTS = ["At time of event", "1 day before", "2 days before", "1 week before"]
+# Values the app may send in calendar.alert -> days before the event's first day. The alert
+# fires at ALERT_TIME on that day (a preset "1 day before" on an all-day event fires at
+# midnight). "None" (and anything unknown) adds no alert.
+ALERT_DAYS = {"At time of event": 0, "1 day before": 1, "2 days before": 2, "1 week before": 7}
+ALERTS = list(ALERT_DAYS)
+ALERT_TIME = "09:00"
 
 # How far ahead Find Calendar Events looks for old predictions to remove.
 LOOKAHEAD_DAYS = 730
@@ -176,27 +180,42 @@ def remove_if_found(found):
             check.end()]
 
 
-def add_event(name_ref, start_ref, end_ref, alert):
+def add_event(name_ref, start_ref, end_ref, alert_date_ref):
     params = {"WFCalendarItemTitle": text(name_ref),
               "WFCalendarItemDates": True,
               "WFCalendarItemAllDay": True,
               "WFCalendarItemStartDate": text(start_ref),
               "WFCalendarItemEndDate": text(end_ref),
               "ShowWhenRun": False}
-    if alert is not None:
-        params["WFAlertTime"] = alert
+    if alert_date_ref is not None:
+        # "Custom" + a date string becomes an absolute-date alarm (WFAddNewEventAction,
+        # iOS 18.2: datesInString -> EKAlarm alarmWithAbsoluteDate).
+        params["WFAlertTime"] = "Custom"
+        params["WFAlertCustomTime"] = text(alert_date_ref)
     return action("addnewevent", params)
 
 
-def alert_branches(alert_ref, name_ref, start_ref, end_ref, remaining=None):
+def alert_day(alert_time_ref, days):
+    """Adjust Date: the alert time `days` days earlier (calendar days, so DST keeps 9 AM)."""
+    return action("adjustdate", {"WFDate": text(alert_time_ref), "WFAdjustOperation": "Subtract",
+                                 "WFDuration": {"Value": {"Magnitude": days, "Unit": "days"},
+                                                "WFSerializationType": "WFQuantityFieldValue"},
+                                 "CustomOutputName": f"Alert {days} Days Before"}, with_uuid=True)
+
+
+def alert_branches(alert_ref, name_ref, start_ref, end_ref, alert_time_ref, remaining=None):
     """Nested If/Otherwise picking the Add New Event whose alert matches calendar.alert."""
     remaining = ALERTS if remaining is None else remaining
     if not remaining:
         return [add_event(name_ref, start_ref, end_ref, None)]  # "None" or unknown
-    value = remaining[0]
+    value, days = remaining[0], ALERT_DAYS[remaining[0]]
     branch = If(alert_ref, IS, WFConditionalActionString=value)
-    return ([branch.start, add_event(name_ref, start_ref, end_ref, value), branch.otherwise()]
-            + alert_branches(alert_ref, name_ref, start_ref, end_ref, remaining[1:])
+    body = [add_event(name_ref, start_ref, end_ref, alert_time_ref)]
+    if days:
+        adjusted = alert_day(alert_time_ref, days)
+        body = [adjusted, add_event(name_ref, start_ref, end_ref, output_ref(adjusted))]
+    return ([branch.start, *body, branch.otherwise()]
+            + alert_branches(alert_ref, name_ref, start_ref, end_ref, alert_time_ref, remaining[1:])
             + [branch.end()])
 
 
@@ -269,8 +288,13 @@ def build_actions(version):
                                           "WFInput": attachment(events_ref)}))
     start = get_value(REPEAT_ITEM, "start", "Event Start")
     end = get_value(REPEAT_ITEM, "end", "Event End")
-    actions += [start, end]
-    actions += alert_branches(alert_ref, name_ref, output_ref(start), output_ref(end))
+    # 9 AM on the event's first day, from text like "2027-01-14 09:00".
+    alert_time = action("date", {"WFDateActionMode": "Specified Date",
+                                 "WFDateActionDate": text(output_ref(start), " " + ALERT_TIME),
+                                 "CustomOutputName": "Alert Time"}, with_uuid=True)
+    actions += [start, end, alert_time]
+    actions += alert_branches(alert_ref, name_ref, output_ref(start), output_ref(end),
+                              output_ref(alert_time))
     actions.append(action("repeat.each", {"GroupingIdentifier": repeat_group, "WFControlFlowMode": 2,
                                           "UUID": new_uuid()}))
 
@@ -405,8 +429,28 @@ def check(path, version):
     expect(ids.index("removeevents") < ids.index("repeat.each"), "remove before adding")
 
     adds = [p for i, p in acts if i == "addnewevent"]
-    expect(sorted(a.get("WFAlertTime", "None") for a in adds) == sorted(ALERTS + ["None"]),
-           "one Add New Event per alert value")
+    expect(sorted(a.get("WFAlertTime", "None") for a in adds) == ["Custom"] * len(ALERTS) + ["None"],
+           "one Add New Event per alert value, custom alert times")
+    alert_time = [p for i, p in acts if i == "date"]
+    expect(len(alert_time) == 1 and alert_time[0]["WFDateActionMode"] == "Specified Date"
+           and alert_time[0]["WFDateActionDate"]["Value"]["string"] == f"{OBJ} {ALERT_TIME}"
+           and alert_time[0]["WFDateActionDate"]["Value"]["attachmentsByRange"]["{0, 1}"]["OutputUUID"]
+           == uuid_of["Event Start"], "alert time is 9 AM on the event's start date")
+    adjusts = {p["UUID"]: p for i, p in acts if i == "adjustdate"}
+    alert_days = []
+    for a in adds:
+        if "WFAlertCustomTime" not in a:
+            continue
+        src = a["WFAlertCustomTime"]["Value"]["attachmentsByRange"]["{0, 1}"]["OutputUUID"]
+        if src == uuid_of["Alert Time"]:
+            alert_days.append(0)
+        else:
+            adj = adjusts[src]
+            expect(adj["WFAdjustOperation"] == "Subtract" and adj["WFDuration"]["Value"]["Unit"] == "days"
+                   and adj["WFDate"]["Value"]["attachmentsByRange"]["{0, 1}"]["OutputUUID"]
+                   == uuid_of["Alert Time"], "alert date is Alert Time minus whole days")
+            alert_days.append(adj["WFDuration"]["Value"]["Magnitude"])
+    expect(sorted(alert_days) == sorted(ALERT_DAYS.values()), f"alert offsets {alert_days}")
     for a in adds:
         expect(a["ShowWhenRun"] is False and a["WFCalendarItemAllDay"] is True, "silent all-day event")
         expect("WFCalendarItemCalendar" not in a, "default calendar")
