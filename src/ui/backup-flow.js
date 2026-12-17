@@ -5,7 +5,7 @@
 import { decryptBackup, encryptState, newKeyMaterial, BackupError } from '../core/backup.js';
 import { buildPeriods } from '../core/periods.js';
 import { defaultState } from '../store/db.js';
-import { exportFileName, fmtDate, syncModeOf, validatePassword, yearsText } from './settings-model.js';
+import { exportFileName, fmtDate, normalizeLoaded, syncModeOf, validatePassword, yearsText } from './settings-model.js';
 
 const plural = (n, w) => `${n} ${w}${n === 1 ? '' : 's'}`;
 
@@ -39,9 +39,9 @@ const describe = (s) => `${plural(s.days, 'day')} (${yearsText(s.years)}${s.newe
 // Confirm copy: names exactly what goes away and what comes in.
 export function replaceText(phone, backup) {
   const now = phone.days
-    ? `This replaces the ${plural(phone.days, 'day')} logged on this phone (${yearsText(phone.years)}), and your settings,`
+    ? `This replaces the ${plural(phone.days, 'day')} logged on this phone (${yearsText(phone.years)}), and your settings, with`
     : 'There is nothing logged on this phone yet. Petal will load';
-  return `${now} with the backup's ${describe(backup)}. This can't be undone.`;
+  return `${now} the backup's ${describe(backup)}. This can't be undone.`;
 }
 
 export function verifyText(backup, phone) {
@@ -61,7 +61,7 @@ export const ICLOUD_BACKUP_NAME = 'backup.enc';
 // came from the iCloud backup.enc itself (then the first sync needs no overwrite confirm).
 function normalize(incoming, nowIso, fileName) {
   const d = defaultState();
-  return {
+  return normalizeLoaded({
     ...d,
     ...incoming,
     v: 1,
@@ -69,7 +69,7 @@ function normalize(incoming, nowIso, fileName) {
     answers: incoming.answers ?? {},
     settings: { ...d.settings, ...incoming.settings, factors: incoming.settings?.factors ?? [], syncMode: 'manual' },
     sync: { restoredAt: nowIso, restoredFromICloud: fileName === ICLOUD_BACKUP_NAME },
-  };
+  });
 }
 
 // Restore handler. Nothing is written unless the password opens the file and confirm() says yes.

@@ -4,9 +4,10 @@
 import { fromDay, toDay, todayIso as isoOf } from '../core/dates.js';
 import { activeFactor } from '../core/predict.js';
 import { staleBackup, trimNotice, syncModeOf } from '../core/sync.js';
+import { PERIOD_FLOWS } from '../core/periods.js';
+import { yearsText } from './settings-model.js';
 import { fmtShort, fmtWeekday, fmtLong, fmtRange, plural, weekdayOf } from './format.js';
 
-const BLEED = new Set(['unspecified', 'light', 'medium', 'heavy']);
 const FLOW_LABEL = { unspecified: 'Period', spotting: 'Spotting', light: 'Light flow', medium: 'Medium flow', heavy: 'Heavy flow' };
 
 export const PHASES = {
@@ -26,7 +27,7 @@ const inPeriod = (ctx) => ctx.prediction.phase === 'menstrual' && !ctx.currentCl
 
 export function dayKind(day, ctx) {
   const { state, today, periods, prediction: p } = ctx;
-  if (BLEED.has(state.days?.[fromDay(day)]?.flow)) return 'logged';
+  if (PERIOD_FLOWS.has(state.days?.[fromDay(day)]?.flow)) return 'logged';
   const last = periods[periods.length - 1];
   if (inPeriod(ctx) && last && day > today && day < last.start + p.periodLen) return 'pred';
   const up = p.upcoming ?? [];
@@ -63,15 +64,11 @@ export function weekStrip(ctx) {
 const btn = (act, label, style = '', data) => ({ act, label, style, ...(data ? { data } : {}) });
 const LOG = btn('logPeriod', 'Log period');
 
-function yearsText(years) {
-  if (years.length === 1) return String(years[0]);
-  const contiguous = years.every((y, i) => i === 0 || y === years[i - 1] + 1);
-  return contiguous ? `${years[0]}–${years[years.length - 1]}` : years.join(', ');
-}
-
 function banners(state, opts) {
   const out = [];
-  const stale = staleBackup(state.sync, syncModeOf(state));
+  const stale = staleBackup(state.sync, syncModeOf(state), {
+    now: opts.now ?? Date.now(), hasData: Object.keys(state.days ?? {}).length > 0,
+  });
   if (stale) {
     const since = stale.since ? `Not backed up since ${fmtShort(toDay(isoOf(new Date(stale.since))))}.` : 'Not backed up yet.';
     out.push({ kind: 'stale', text: since,

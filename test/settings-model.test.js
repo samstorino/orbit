@@ -39,10 +39,11 @@ test('event name: trimmed, required, at most 40 characters; a calendar change', 
 test('alert and horizon accept only known values', () => {
   assert.equal(editSetting(base(), 'alert', '1 week before', TODAY).state.settings.alert, '1 week before');
   assert.ok(editSetting(base(), 'alert', '3 days before', TODAY).error);
-  const h = editSetting(base(), 'horizon', '5', TODAY);
-  assert.equal(h.state.settings.horizon, 5);
+  const h = editSetting(base(), 'horizon', '2', TODAY);
+  assert.equal(h.state.settings.horizon, 2);
   assert.equal(h.change, 'calendarSettings');
   assert.ok(editSetting(base(), 'horizon', '0', TODAY).error);
+  assert.ok(editSetting(base(), 'horizon', '4', TODAY).error, 'predict gives three periods at most');
   assert.ok(editSetting(base(), 'horizon', '99', TODAY).error);
 });
 
@@ -148,4 +149,17 @@ test('export file name and year ranges', () => {
   assert.equal(yearsText([2014, 2015, 2016]), '2014–2016');
   assert.equal(yearsText([2014, 2016]), '2014, 2016');
   assert.equal(yearsText([]), 'none');
+});
+
+test('Periods ahead: choices are 1 to 3; a stored value above 3 is clamped to 3 on load', async () => {
+  const { normalizeLoaded } = await import('../src/ui/settings-model.js');
+  assert.deepEqual(HORIZONS, [1, 2, 3]);
+  const old = { ...base(), settings: { ...base().settings, horizon: 6 } };
+  const n = normalizeLoaded(old);
+  assert.equal(n.settings.horizon, 3);
+  assert.equal(old.settings.horizon, 6, 'input untouched');
+  const fine = base();
+  assert.equal(normalizeLoaded(fine), fine, 'unchanged state is returned as is');
+  const two = { ...base(), settings: { ...base().settings, horizon: 2 } };
+  assert.equal(normalizeLoaded(two).settings.horizon, 2);
 });

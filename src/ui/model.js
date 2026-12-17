@@ -37,7 +37,10 @@ export function retagAsSpotting(days, iso) {
   const out = { ...days };
   for (let d = p.start; d <= p.end; d++) {
     const key = fromDay(d);
-    if (out[key]?.flow && out[key].flow !== 'spotting') out[key] = { ...out[key], flow: 'spotting' };
+    if (out[key]?.flow && out[key].flow !== 'spotting') {
+      const { periodEnd: _end, ...rest } = out[key]; // spotting never ends a period
+      out[key] = { ...rest, flow: 'spotting' };
+    }
   }
   return out;
 }

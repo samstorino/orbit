@@ -6,7 +6,8 @@ import { fmtShort } from './format.js';
 
 // The Shortcut maps exactly these strings to a 9 AM alert (shortcut/README.md).
 export const ALERTS = ['None', 'At time of event', '1 day before', '2 days before', '1 week before'];
-export const HORIZONS = [1, 2, 3, 4, 5, 6];
+// Predict gives the next three periods at most (research: "next three").
+export const HORIZONS = [1, 2, 3];
 export const FACTORS = [
   { type: 'contraception', label: 'Hormonal contraception' },
   { type: 'pregnancy', label: 'Pregnant' },
@@ -30,6 +31,14 @@ const withSettings = (state, patch) => {
 // very file (backup.enc); an exported file may be older than the iCloud copy.
 export const needsFirstSyncConfirm = (state) => !state?.sync?.lastSentAt && !state?.sync?.restoredFromICloud;
 export const FIRST_SYNC_WARNING = "This will replace any existing Petal backup in iCloud with what's on this phone.";
+
+// Applied to state loaded from storage or a backup: older builds allowed up to 6 periods ahead.
+// Returns the same object when nothing needs fixing.
+export function normalizeLoaded(state) {
+  const h = state?.settings?.horizon;
+  if (!(typeof h === 'number' && h > HORIZONS.at(-1))) return state;
+  return withSettings(state, { horizon: HORIZONS.at(-1) });
+}
 
 export function setSyncMode(state, mode) {
   if (mode !== 'shortcut' && mode !== 'manual') throw new Error(`unknown sync mode ${mode}`);

@@ -2,6 +2,7 @@
 // ctx: { state, today, periods, prediction } (model.js predictFromState plus state).
 // Months are 'YYYY-MM' strings; days are day numbers (dates.js), so no time zone can shift a date.
 import { toDay, fromDay } from '../core/dates.js';
+import { PERIOD_FLOWS } from '../core/periods.js';
 import { phaseFor } from '../core/predict.js';
 import { dayKind, PHASES } from './home-model.js';
 import { fmtShort, fmtWeekday, fmtRange, weekdayOf } from './format.js';
@@ -123,7 +124,6 @@ export const monthSelection = (month, todayIso) => (todayIso.slice(0, 7) === mon
 
 // ---------- "Edit period dates" mode ----------
 
-const PERIOD_FLOWS = new Set(['light', 'medium', 'heavy', 'unspecified']);
 export const isPeriodDay = (entry) => PERIOD_FLOWS.has(entry?.flow);
 
 // Tap a day in edit mode. Off → on adds flow 'unspecified' (a period day with no level); on → off

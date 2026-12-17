@@ -26,9 +26,31 @@ test('staleBackup: shown only when unsent changes are more than 7 days newer tha
 test('staleBackup in manual mode keys off the last export, not the last send', () => {
   const t0 = '2026-12-01T10:00:00.000Z';
   const late = new Date(Date.parse(t0) + STALE_MS + 1).toISOString();
-  assert.deepEqual(staleBackup({ lastSentAt: late, lastExportAt: t0, lastChangeAt: late }, 'manual'), { since: t0, mode: 'manual' });
-  assert.equal(staleBackup({ lastSentAt: t0, lastExportAt: late, lastChangeAt: late }, 'manual'), null);
-  assert.deepEqual(staleBackup({ lastChangeAt: t0 }, 'manual'), { since: null, mode: 'manual' });
+  const now = Date.parse(late);
+  assert.deepEqual(staleBackup({ lastSentAt: late, lastExportAt: t0, lastChangeAt: late }, 'manual', { now }), { since: t0, mode: 'manual' });
+  assert.equal(staleBackup({ lastSentAt: t0, lastExportAt: late, lastChangeAt: late }, 'manual', { now }), null);
+  assert.deepEqual(staleBackup({ lastChangeAt: t0 }, 'manual', { now, hasData: true }), { since: null, mode: 'manual' });
+});
+
+// Final review item 20: the manual prompt doesn't wait for an edit made 7+ days after the export.
+test('staleBackup (manual): changes since the export + export 7+ days old, at any time', () => {
+  const exp = '2026-12-01T10:00:00.000Z';
+  const at = (ms) => new Date(Date.parse(exp) + ms).toISOString();
+  const DAY = 86400000;
+  const m = (sync, now, hasData = true) => staleBackup(sync, 'manual', { now: Date.parse(exp) + now, hasData });
+  // An edit the day after exporting, looked at 8 days later: stale (old rule needed a later edit).
+  assert.deepEqual(m({ lastExportAt: exp, lastChangeAt: at(DAY) }, 8 * DAY), { since: exp, mode: 'manual' });
+  // Same edit, only 3 days later: not yet.
+  assert.equal(m({ lastExportAt: exp, lastChangeAt: at(DAY) }, 3 * DAY), null);
+  // Exactly 7 days old counts.
+  assert.deepEqual(m({ lastExportAt: exp, lastChangeAt: at(DAY) }, 7 * DAY), { since: exp, mode: 'manual' });
+  // No changes since the export (the export commit stamps lastChangeAt a moment later): never stale.
+  assert.equal(m({ lastExportAt: exp, lastChangeAt: at(800) }, 30 * DAY), null);
+  assert.equal(m({ lastExportAt: exp, lastChangeAt: exp }, 30 * DAY), null);
+  // Never exported: stale when there is data, not on an empty phone.
+  assert.deepEqual(m({ lastChangeAt: exp }, 0), { since: null, mode: 'manual' });
+  assert.equal(m({ lastChangeAt: exp }, 0, false), null);
+  assert.equal(m({}, 0, false), null);
 });
 
 test('syncModeOf: manual unless the Shortcut was set up', () => {
@@ -71,7 +93,25 @@ const up = (n) => Array.from({ length: n }, (_, i) => ({ start: 100 + i * 28, ea
 test('calendarEvents: horizon defaults to 3 and caps the list', () => {
   assert.deepEqual(calendarEvents({ status: 'on_track', upcoming: up(3) }, undefined).map((u) => u.start), [100, 128, 156]);
   assert.deepEqual(calendarEvents({ status: 'on_track', upcoming: up(3) }, 2).map((u) => u.start), [100, 128]);
-  assert.deepEqual(calendarEvents({ status: 'due', upcoming: up(3) }, 3).length, 3);
+  assert.deepEqual(calendarEvents({ status: 'due', upcoming: up(3) }, 3).length, 2, 'due: upcoming[0] omitted');
+});
+
+// Final review item 5 (QA #1): once the predicted window has begun (due, late, very_late), the event
+// already sent for upcoming[0] starts before today, so the Shortcut (which deletes only events from
+// today on) keeps it. Re-sending a rolled-forward upcoming[0] would stack a second event on it.
+test('calendarEvents: during a simulated due window, upcoming[0] is never re-sent', () => {
+  // Day 100 predicted; the rolling estimate moves forward each day once due.
+  for (let today = 100; today <= 104; today++) {
+    const upcoming = [{ start: today + 1, earliest: 98, latest: today + 3 }, { start: 128 }, { start: 156 }];
+    const sent = calendarEvents({ status: 'due', upcoming }, 3).map((u) => u.start);
+    assert.deepEqual(sent, [128, 156], `day ${today}`);
+    assert.ok(sent.every((s) => s > today + 3), 'nothing overlaps the event sent before the window began');
+  }
+  assert.deepEqual(calendarEvents({ status: 'on_track', upcoming: up(3) }, 3).map((u) => u.start), [100, 128, 156]);
+});
+
+test('calendarEvents: horizon above 3 is capped at 3', () => {
+  assert.equal(calendarEvents({ status: 'on_track', upcoming: up(5) }, 6).length, 3);
 });
 
 test('calendarEvents: while late, upcoming[0] is omitted', () => {

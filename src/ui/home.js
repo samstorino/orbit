@@ -48,7 +48,11 @@ function draw(m) {
 }
 
 function logPeriodSheet(ctx) {
-  const startOn = (iso) => ctx.commit({ ...ctx.state, days: startPeriod(ctx.state.days, iso) }, 'period');
+  const startOn = (iso) => {
+    const days = startPeriod(ctx.state.days, iso);
+    if (days === ctx.state.days) return toast('That day is already logged as a period day.'); // nothing changed: no sync
+    return ctx.commit({ ...ctx.state, days }, 'period');
+  };
   openSheet({
     title: 'Log period',
     body: '<p>When did it start?</p><button class="btn block" data-act="today">Started today</button>' +
@@ -65,9 +69,17 @@ function logPeriodSheet(ctx) {
 function handlers(ctx, rerender) {
   const { state } = ctx;
   const answer = (start, value) => ctx.commit({ ...state, answers: { ...state.answers, [start]: value } }, 'answer');
+  // periodLen lets an open period end on day 4 or 5 even when only its start was logged.
+  const endOpts = { periodLen: ctx.model.prediction.periodLen, todayIso: ctx.todayIso };
+  const END_PROBLEMS = {
+    outside: "That's not within your current period.",
+    future: "That's in the future. Pick today or an earlier day.",
+    before_last_flow: 'Pick a day on or after your last logged period day.',
+  };
   const endOn = async (iso) => {
-    if (endDateProblem(state.days, iso) === 'outside') return toast("That's not within your current period.");
-    const days = endPeriod(state.days, iso);
+    const problem = endDateProblem(state.days, iso, endOpts);
+    if (problem) return toast(END_PROBLEMS[problem]);
+    const days = endPeriod(state.days, iso, endOpts);
     if (days === state.days) return; // already recorded: no toast, no sync
     toast('Period end saved.');
     await ctx.commit({ ...state, days }, 'period');
@@ -78,8 +90,7 @@ function handlers(ctx, rerender) {
     endOther: async () => {
       const iso = await pickDate({
         title: 'Period ended', text: 'Pick the last day you bled.', max: ctx.todayIso,
-        validate: (v) => (endDateProblem(state.days, v) === 'before_last_flow'
-          ? 'Pick a day on or after your last logged period day.' : null),
+        validate: (v) => END_PROBLEMS[endDateProblem(state.days, v, endOpts)] ?? null,
       });
       if (iso) endOn(iso);
     },

@@ -82,3 +82,11 @@ test('predictFromState: currentClosed reflects an explicit end marker on the lat
   s.days['2026-12-21'] = { ...s.days['2026-12-21'], periodEnd: true };
   assert.equal(predictFromState(s, TODAY).currentClosed, true);
 });
+
+test('retagAsSpotting drops the periodEnd marker on the days it turns to spotting', () => {
+  const s = mk();
+  s.days['2026-12-21'] = { ...s.days['2026-12-21'], periodEnd: true };
+  const days = retagAsSpotting(s.days, '2026-12-17');
+  assert.equal(days['2026-12-21'].flow, 'spotting');
+  assert.equal('periodEnd' in days['2026-12-21'], false);
+});

@@ -38,7 +38,7 @@ const yearsState = (years, perYear) => {
 };
 
 test('url prefix and payload with inclusive end dates', async () => {
-  const r = await buildSyncLink(mkState({ '2026-12-01': { symptoms: [], moods: [] } }), km, prediction(), toDay('2026-11-22'));
+  const r = await buildSyncLink(mkState({ '2026-12-01': { symptoms: [], moods: [] } }), km, prediction());
   assert.ok(r.url.startsWith(PREFIX));
   assert.equal(r.mode, 'full');
   assert.deepEqual(r.droppedYears, []);
@@ -56,12 +56,12 @@ test('url prefix and payload with inclusive end dates', async () => {
 test('events limited to settings.horizon', async () => {
   const s = mkState();
   s.settings.horizon = 2;
-  const p = decode((await buildSyncLink(s, km, prediction(5), 0)).url);
+  const p = decode((await buildSyncLink(s, km, prediction(5))).url);
   assert.equal(p.calendar.events.length, 2);
 });
 
 test('15-year state is trimmed oldest-first under the cap', async () => {
-  const r = await buildSyncLink(mkState(yearsState([2012, 2026], 60)), km, prediction(), 0);
+  const r = await buildSyncLink(mkState(yearsState([2012, 2026], 60)), km, prediction());
   assert.ok(r.url.length <= CAP);
   assert.equal(r.mode, 'full');
   assert.ok(r.droppedYears.length > 0);
@@ -72,7 +72,7 @@ test('15-year state is trimmed oldest-first under the cap', async () => {
 
 test('pathological single year falls back to calendar-only', async () => {
   const days = { '2026-03-01': { symptoms: [], moods: [], note: randomBytes(60000).toString('base64') } };
-  const r = await buildSyncLink(mkState(days), km, prediction(), 0);
+  const r = await buildSyncLink(mkState(days), km, prediction());
   assert.equal(r.mode, 'calendar-only');
   assert.ok(r.url.length <= CAP);
   const p = decode(r.url);
@@ -83,16 +83,16 @@ test('pathological single year falls back to calendar-only', async () => {
 test('horizon defaults to 3 when unset', async () => {
   const s = mkState();
   delete s.settings.horizon;
-  const p = decode((await buildSyncLink(s, km, prediction(5), 0)).url);
+  const p = decode((await buildSyncLink(s, km, prediction(5))).url);
   assert.equal(p.calendar.events.length, 3);
 });
 
 test('late: upcoming[0] is not sent', async () => {
-  const p = decode((await buildSyncLink(mkState(), km, { ...prediction(3), status: 'late' }, 0)).url);
+  const p = decode((await buildSyncLink(mkState(), km, { ...prediction(3), status: 'late' })).url);
   assert.deepEqual(p.calendar.events.map((e) => e.start), ['2027-01-17', '2027-02-14']);
 });
 
 test('empty upcoming gives events: []', async () => {
-  const p = decode((await buildSyncLink(mkState(), km, { status: 'very_late', upcoming: [], periodLen: 5 }, 0)).url);
+  const p = decode((await buildSyncLink(mkState(), km, { status: 'very_late', upcoming: [], periodLen: 5 })).url);
   assert.deepEqual(p.calendar.events, []);
 });

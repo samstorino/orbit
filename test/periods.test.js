@@ -146,3 +146,68 @@ test('endDateProblem: before the last logged flow day, outside the current perio
   assert.equal(endDateProblem(days, '2026-03-09'), 'outside', 'before the period started');
   assert.equal(endDateProblem({}, '2026-03-12'), 'outside', 'no period at all');
 });
+
+// Final review: "Period ended" on day 4 or 5 of a period logged with only its start.
+test('endDateProblem: a start-only open period accepts days up to its usual length + 2 slack', () => {
+  const days = startPeriod({}, '2026-03-10'); // day 1 only
+  const opts = { periodLen: 5, todayIso: '2026-03-20' };
+  for (const iso of ['2026-03-10', '2026-03-13', '2026-03-14', '2026-03-16']) {
+    assert.equal(endDateProblem(days, iso, opts), null, iso); // day 1, 4, 5, 7 (5 + 2 slack)
+  }
+  assert.equal(endDateProblem(days, '2026-03-17', opts), 'outside', 'day 8 is past the slack');
+  assert.equal(endDateProblem(days, '2026-03-09', opts), 'outside', 'before the start');
+  // Without periodLen, only the 2-day slack after the last flow day applies (old rule).
+  assert.equal(endDateProblem(days, '2026-03-12'), null);
+  assert.equal(endDateProblem(days, '2026-03-13'), 'outside');
+});
+
+test('endDateProblem: the open-period allowance is capped at PERIOD_MAX (10 days from the start)', () => {
+  const days = startPeriod({}, '2026-03-10');
+  const opts = { periodLen: 9, todayIso: '2026-03-30' };
+  assert.equal(endDateProblem(days, '2026-03-19', opts), null, 'day 10');
+  assert.equal(endDateProblem(days, '2026-03-20', opts), 'outside', 'day 11 is past PERIOD_MAX');
+});
+
+test('endDateProblem: long logged runs still get 2 days of slack after the last flow day', () => {
+  const spec = {};
+  for (let i = 10; i <= 21; i++) spec[`2026-03-${i}`] = 'light'; // 12 logged days
+  const days = build(spec);
+  const opts = { periodLen: 5, todayIso: '2026-03-30' };
+  assert.equal(endDateProblem(days, '2026-03-23', opts), null);
+  assert.equal(endDateProblem(days, '2026-03-24', opts), 'outside');
+  assert.equal(endDateProblem(days, '2026-03-20', opts), 'before_last_flow');
+});
+
+test('endDateProblem: future days are rejected; a closed period keeps the 2-day slack', () => {
+  const days = startPeriod({}, '2026-03-10');
+  assert.equal(endDateProblem(days, '2026-03-13', { periodLen: 5, todayIso: '2026-03-12' }), 'future');
+  const closed = endPeriod(days, '2026-03-11', { periodLen: 5 });
+  assert.equal(buildPeriods(closed).periods[0].closed, true);
+  assert.equal(endDateProblem(closed, '2026-03-13', { periodLen: 5, todayIso: '2026-03-20' }), null, 'end + 2');
+  assert.equal(endDateProblem(closed, '2026-03-14', { periodLen: 5, todayIso: '2026-03-20' }), 'outside', 'closed: no usual-length allowance');
+});
+
+test('endPeriod on day 4 and day 5 of a start-only period fills unspecified through the end day', () => {
+  for (const [iso, n] of [['2026-03-13', 4], ['2026-03-14', 5]]) {
+    const out = endPeriod(startPeriod({}, '2026-03-10'), iso, { periodLen: 5 });
+    const filled = Object.keys(out).filter((k) => out[k].flow === 'unspecified').sort();
+    assert.equal(filled.length, n, iso);
+    assert.equal(out[iso].periodEnd, true);
+    assert.deepEqual(buildPeriods(out).periods, [{ start: toDay('2026-03-10'), end: toDay(iso), closed: true }]);
+  }
+  // Past the allowance: unchanged.
+  const days = startPeriod({}, '2026-03-10');
+  assert.equal(endPeriod(days, '2026-03-17', { periodLen: 5 }), days);
+});
+
+test('startPeriod returns the same object when the day is already a period day (no commit, no sync)', () => {
+  const days = build({ '2026-03-10': 'heavy' });
+  assert.equal(startPeriod(days, '2026-03-10'), days);
+  const unspecified = startPeriod({}, '2026-03-10');
+  assert.equal(startPeriod(unspecified, '2026-03-10'), unspecified);
+});
+
+test('PERIOD_FLOWS is the one period-flow set: spotting is not a period day', async () => {
+  const { PERIOD_FLOWS } = await import('../src/core/periods.js');
+  assert.deepEqual([...PERIOD_FLOWS].sort(), ['heavy', 'light', 'medium', 'unspecified']);
+});

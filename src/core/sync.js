@@ -17,12 +17,22 @@ export const STALE_MS = 7 * 86400000;
 // never opens sync links; the user exports backup files instead.
 export const syncModeOf = (state) => (state?.settings?.syncMode === 'shortcut' ? 'shortcut' : 'manual');
 
-// Stale when changes are more than 7 days newer than the last backup (or there was none). The last
-// backup is the last sent sync in 'shortcut' mode and the last export in 'manual' mode.
 // Returns { since: ISO | null, mode } or null.
-export function staleBackup(sync = {}, mode = 'shortcut') {
+// 'shortcut': stale when changes are more than 7 days newer than the last sent sync (or none sent).
+// 'manual': stale whenever there are changes since the last export and that export is 7+ days old
+// (or there was none and the phone has data), so the prompt shows at any time, not only right after
+// an edit. EXPORT_STAMP_MS absorbs the export's own commit, which stamps lastChangeAt a moment after
+// lastExportAt. opts: { now: ms, hasData }.
+export const EXPORT_STAMP_MS = 5000;
+export function staleBackup(sync = {}, mode = 'shortcut', { now = Date.now(), hasData = false } = {}) {
+  if (mode === 'manual') {
+    const exp = sync.lastExportAt;
+    if (!exp) return hasData ? { since: null, mode } : null;
+    const changed = sync.lastChangeAt && Date.parse(sync.lastChangeAt) > Date.parse(exp) + EXPORT_STAMP_MS;
+    return changed && now - Date.parse(exp) >= STALE_MS ? { since: exp, mode } : null;
+  }
   if (!sync.lastChangeAt) return null;
-  const last = mode === 'manual' ? sync.lastExportAt : sync.lastSentAt;
+  const last = sync.lastSentAt;
   if (!last) return { since: null, mode };
   return Date.parse(sync.lastChangeAt) - Date.parse(last) > STALE_MS ? { since: last, mode } : null;
 }
@@ -53,11 +63,16 @@ export function trimNotice(sync = {}) {
   return years.length ? { mode: 'trimmed', years } : null;
 }
 
-// While late, upcoming[0] is today's rolling estimate; its original event already sits in the past
-// and the Shortcut only deletes from today on, so re-sending it would add a new event each day.
+// Once upcoming[0]'s window has begun (due, late, very_late: its predicted start is today or
+// earlier), it is a rolling estimate that moves forward each day. The event sent for it already
+// starts before today and the Shortcut only deletes events from today on, so re-sending it would
+// stack a moved copy on the earlier one. Predict gives at most 3 periods.
+export const MAX_HORIZON = 3;
+const WINDOW_BEGUN = new Set(['due', 'late', 'very_late']);
 export function calendarEvents(prediction, horizon) {
   const upcoming = prediction.upcoming ?? [];
-  return (prediction.status === 'late' ? upcoming.slice(1) : upcoming).slice(0, horizon ?? 3);
+  return (WINDOW_BEGUN.has(prediction.status) ? upcoming.slice(1) : upcoming)
+    .slice(0, Math.min(horizon ?? MAX_HORIZON, MAX_HORIZON));
 }
 
 export function applySyncResult(state, { mode, droppedYears }, nowIso) {
@@ -80,8 +95,7 @@ function buildCalendar(state, prediction) {
 
 const makeUrl = (payload) => URL_PREFIX + encodeURIComponent(JSON.stringify(payload));
 
-// lastStartDay is unused: upcoming[].start are absolute day numbers.
-export async function buildSyncLink(state, keyMaterial, prediction, lastStartDay) {
+export async function buildSyncLink(state, keyMaterial, prediction) {
   const calendar = buildCalendar(state, prediction);
   const base = { v: 1, sv: SHORTCUT_VERSION };
   const days = { ...state.days };

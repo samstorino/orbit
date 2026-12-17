@@ -1,7 +1,9 @@
 import { toDay, fromDay } from './dates.js';
+import { C } from './predict.js';
 
-// 'unspecified' = a period day with no intensity (filled in by endPeriod). Spotting is never a period day.
-const FLOW = new Set(['unspecified', 'light', 'medium', 'heavy']);
+// The flows that make a day a period day. 'unspecified' = a period day with no intensity (filled in
+// by startPeriod/endPeriod). Spotting is never a period day. The single source for every screen.
+export const PERIOD_FLOWS = new Set(['unspecified', 'light', 'medium', 'heavy']);
 const MIN_GAP_DAYS = 3; // flow days >= 3 apart have >= 2 non-flow days between them
 const MIN_CYCLE_DAYS = 10;
 const OPEN_PERIOD_SLACK = 2;
@@ -13,7 +15,7 @@ const emptyDay = () => ({ symptoms: [], moods: [] });
 // `closed: true`.
 export function buildPeriods(days) {
   const flowDays = Object.keys(days)
-    .filter((iso) => FLOW.has(days[iso]?.flow))
+    .filter((iso) => PERIOD_FLOWS.has(days[iso]?.flow))
     .map(toDay)
     .sort((a, b) => a - b);
   const ends = Object.keys(days).filter((iso) => days[iso]?.periodEnd).map(toDay).sort((a, b) => a - b);
@@ -52,30 +54,48 @@ export function startPeriod(days, iso) {
   return { ...days, [iso]: { ...emptyDay(), ...days[iso], flow: 'unspecified' } };
 }
 
-// Why iso can't end the latest period, or null if it can:
-//   'before_last_flow'  earlier than the last logged period day
-//   'outside'           no period, before it started, or more than 2 days after its last flow day
-export function endDateProblem(days, iso) {
-  const day = toDay(iso);
+// The latest period and the last day that may still end it. A closed period (the user already
+// ended it) allows its last flow day + 2. An open one also allows its usual length (periodLen, from
+// predict) + 2, so "Period ended" works on day 4 or 5 of a period logged with only its start;
+// capped at PERIOD_MAX days from the start, and never below last flow day + 2.
+function endWindow(days, periodLen) {
   const { periods } = buildPeriods(days);
   const open = periods[periods.length - 1];
-  if (!open || day < open.start || day - open.end > OPEN_PERIOD_SLACK) return 'outside';
-  if (day < open.end) return 'before_last_flow';
+  if (!open) return null;
+  let last = open.end + OPEN_PERIOD_SLACK;
+  if (!open.closed && periodLen > 0) {
+    const usual = open.start + Math.max(periodLen, open.end - open.start + 1) - 1 + OPEN_PERIOD_SLACK;
+    last = Math.max(last, Math.min(usual, open.start + C.PERIOD_MAX - 1));
+  }
+  return { open, last };
+}
+
+// Why iso can't end the latest period, or null if it can:
+//   'future'            after todayIso (when given)
+//   'before_last_flow'  earlier than the last logged period day
+//   'outside'           no period, before it started, or past the window (see endWindow)
+// opts: { periodLen?, todayIso? }
+export function endDateProblem(days, iso, { periodLen, todayIso } = {}) {
+  if (todayIso && iso > todayIso) return 'future';
+  const day = toDay(iso);
+  const w = endWindow(days, periodLen);
+  if (!w || day < w.open.start || day > w.last) return 'outside';
+  if (day < w.open.end) return 'before_last_flow';
   return null;
 }
 
 // Records iso as the last day of the latest period: fills unlogged days up to it with
 // 'unspecified' (never an invented intensity) and moves the periodEnd marker there.
-// Returns `days` itself when nothing would change.
-export function endPeriod(days, iso) {
+// Returns `days` itself when nothing would change. opts: { periodLen? } as in endDateProblem.
+export function endPeriod(days, iso, { periodLen } = {}) {
   const day = toDay(iso);
-  const { periods } = buildPeriods(days);
-  const open = periods[periods.length - 1];
-  if (!open || open.start > day || day - open.end > OPEN_PERIOD_SLACK) return days;
+  const w = endWindow(days, periodLen);
+  if (!w || w.open.start > day || day > w.last) return days;
+  const { open } = w;
 
   const out = { ...days };
   let changed = false;
-  for (let d = open.start; d <= open.end + OPEN_PERIOD_SLACK; d++) {
+  for (let d = open.start; d <= w.last; d++) {
     const key = fromDay(d);
     if (d !== day && out[key]?.periodEnd) {
       const { periodEnd, ...rest } = out[key];

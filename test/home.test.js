@@ -9,7 +9,7 @@ const TODAY = '2027-01-08';
 const NOW = new Date('2027-01-08T12:00:00');
 const view = (name, opts = {}) => {
   const state = seedState(name, TODAY, NOW);
-  return homeModel({ state, ...predictFromState(state, TODAY) }, opts);
+  return homeModel({ state, ...predictFromState(state, TODAY) }, { now: NOW.getTime(), ...opts });
 };
 const acts = (m) => m.circle.actions.map((a) => a.act);
 const text = (m) => JSON.stringify(m);
@@ -131,6 +131,17 @@ test('banners: stale backup, trim notice, install hint', () => {
   const i = view('on_track', { standalone: false });
   assert.equal(i.banners[0].kind, 'install');
   assert.equal(view('on_track', { standalone: undefined }).banners.length, 0);
+});
+
+test('manual stale banner: an edit right after an export prompts once the export is 7+ days old', () => {
+  const state = seedState('manual_stale', TODAY, NOW);
+  const exp = new Date(NOW.getTime() - 8 * 86400000).toISOString();
+  state.sync = { lastExportAt: exp, lastChangeAt: new Date(Date.parse(exp) + 60000).toISOString() };
+  const ctx = { state, ...predictFromState(state, TODAY) };
+  assert.equal(homeModel(ctx, { now: NOW.getTime() }).banners[0]?.kind, 'stale');
+  assert.equal(homeModel(ctx, { now: Date.parse(exp) + 86400000 }).banners.length, 0, 'export only a day old');
+  state.sync.lastChangeAt = new Date(Date.parse(exp) + 200).toISOString(); // just the export's own commit
+  assert.equal(homeModel(ctx, { now: NOW.getTime() }).banners.length, 0, 'nothing changed since the export');
 });
 
 test('calendar-only notice', () => {

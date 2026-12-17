@@ -216,3 +216,19 @@ test('changePassword: validates, checks the current one, stores new key material
   const r = await changePassword({ store: noKey, derive: async (pw) => ({ k: pw }), check: async () => false, current: '', next: 'newpass-2', confirm: 'newpass-2' });
   assert.deepEqual(r, { ok: true }, 'no stored key: nothing to check against');
 });
+
+test('restoring a backup from an older build clamps Periods ahead to 3', async () => {
+  const store = fakeStore();
+  const old = { ...incoming(), settings: { ...incoming().settings, horizon: 6 } };
+  const r = await restoreFromFile({
+    store, text: 'CT1...', password: 'pw', confirm: async () => true,
+    decrypt: async () => ({ state: old, years: [2026] }), derive: async () => ({ k: 1 }),
+  });
+  assert.equal(r.state.settings.horizon, 3);
+});
+
+test('replaceText on an empty phone: "Petal will load the backup\'s …" (no "with")', () => {
+  const t = replaceText(summarizeState({ days: {} }), summarizeState(incoming()));
+  assert.match(t, /Petal will load the backup's 3 days/);
+  assert.doesNotMatch(t, /load with/);
+});
