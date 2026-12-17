@@ -12,7 +12,9 @@ import { askPassword, esc, icon, openSheet, toast } from './dom.js';
 import './home.js';
 import './placeholders.js';
 // Task 9 screens go here, after placeholders.js, so they replace them:
-// import './calendar.js'; import './log.js'; import './settings.js'; import './onboarding.js';
+import './calendar.js';
+import './log.js';
+// import './settings.js'; import './onboarding.js';
 
 const DEV_HOSTS = new Set(['localhost', '127.0.0.1', '[::1]']);
 const isDev = DEV_HOSTS.has(location.hostname);
@@ -139,7 +141,8 @@ async function boot() {
   const navigate = (name, params) => { location.hash = routeHash(name, params); };
   const ctx = () => ({
     state, model, today: model.today, todayIso: today, commit, sync, navigate, dev, version: APP_VERSION,
-    back: () => navigate(lastTab),
+    // Closing a sheet returns to the tab as it was (e.g. the calendar's month and selected day).
+    back: () => navigate(lastTab, current?.name === lastTab ? current.params : {}),
     action: (name, ...args) => {
       const fn = getAction(name);
       return fn ? fn(ctx(), ...args) : toast('Not available yet.');
