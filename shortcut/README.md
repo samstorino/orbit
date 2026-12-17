@@ -34,9 +34,12 @@ Input: `{v: 1, sv, backup?, calendar: {name, alert, events: [{start, end}]}}`, d
    Remove Events if any. Then the same with Start Date is in the next 730 days. "Is today" is there
    because today's all-day event starts at midnight, before "now".
 4. Repeat with each event: Add New Event, all-day, title `calendar.name`, start/end from the item,
-   no prompt, default calendar. The alert can't come from a variable, so a nested If on
-   `calendar.alert` picks one of five Add New Event actions: `At time of event`, `1 day before`,
-   `2 days before`, `1 week before`, or no alert (`None` and any unknown value).
+   no prompt, default calendar. Preset alerts on all-day events fire at midnight, so the alert is
+   a custom absolute time instead: a Date action makes "Alert Time" = `<start> 09:00`. A nested
+   If on `calendar.alert` picks the Add New Event with `WFAlertTime: Custom` and
+   `WFAlertCustomTime` = Alert Time minus 0 (`At time of event`), 1 (`1 day before`),
+   2 (`2 days before`) or 7 (`1 week before`) days, through Adjust Date. `None` and any unknown
+   value add no alert.
 5. Count the events. If `sv` > the built-in version, notify `Update Cycle Sync: open the app's
    Settings`; otherwise notify `Synced ✓ v<version> · <n> events`.
 
@@ -61,7 +64,9 @@ The on-device check must target these:
 | Find Calendar Events (`filter.calendarevents`) | Bounded Start Date row: `is today` (1002) and `is in the next 730 days` (1000, Unit 16). Title row: `is` (4) with the name as a variable in `Values.String`. Shows as two conditions with "All". Finds events in every calendar, including Google. |
 | Remove Events (`removeevents`) | Removes without a prompt once "Allow Deleting Without Confirmation" is on (Settings > Apps > Shortcuts > Advanced). If it still asks every run, that is the main blocker. |
 | Repeat with Each (`repeat.each`) | Iterates the `events` array; `Repeat Item` is a dictionary. |
-| Add New Event | `WFAlertTime` literal values; all-day event spans `start` through `end` inclusive (not one day short); `YYYY-MM-DD` text parses as a local date. |
+| Add New Event | All-day span and `YYYY-MM-DD` parsing passed in round 2. New in build 3: `WFAlertTime: Custom` + `WFAlertCustomTime` gives an alert at 9:00 AM local on the right day. |
+| Date (`date`) | `Specified Date` parses `YYYY-MM-DD 09:00` as 9 AM local. |
+| Adjust Date (`adjustdate`) | `WFDate` text + `WFAdjustOperation: Subtract` + `WFDuration` {Magnitude, Unit `days`}. |
 | Count (`count`) | `Input` key gives the number of events; `events: []` gives 0. |
 | Notification text | Variable inside text (`Synced ✓ v1 · 3 events`). |
 
@@ -77,13 +82,14 @@ Safari on the phone (serve it from the dev server or AirDrop it) and check:
 1. **Three events + backup**, first run: Files app shows `iCloud Drive/Shortcuts/Cycle/backup.enc`
    containing `TEST-BACKUP <time>`; no `backup-prev.enc` yet (or the old one is untouched); no error
    about a missing file. Calendar shows three all-day 🌸 events: today–+4 days, +28–+32, +56–+60,
-   each covering five days (end day included), with a 1 day before alert. Notification:
+   each covering five days (end day included), with an alert at 9:00 AM the day before. Notification:
    `Synced ✓ v1 · 3 events`.
 2. **Same button again**: still exactly three 🌸 events (today's was removed and re-added, no
    duplicates); `backup-prev.enc` holds the first run's text and `backup.enc` the new one; **no
    prompts of any kind** (calendar access, file access, delete confirmation).
 3. Repeat button 1 with each alert in the dropdown (`At time of event`, `2 days before`,
-   `1 week before`): the events carry that alert.
+   `1 week before`): the alert is 9:00 AM on the event's first day, two days before, or a week
+   before.
 4. **No events**: all today/future 🌸 events are gone; notification says `0 events`.
 5. **Alert None**: three events with no alert.
 6. **Calendar only**: events replaced; `backup.enc` and `backup-prev.enc` unchanged.
@@ -108,3 +114,10 @@ Round 2 to check: no red Ifs; each alert If shows its value (e.g. `is 1 day befo
 shows `is greater than 1`. If the Ifs are still red, try the diagnostic build
 `python3 shortcut/build_shortcut.py --variant-b "<path>/Cycle Sync B.shortcut"`, which wraps the same
 conditions in the iOS 18+ `WFConditions` table, and report which one renders cleanly.
+
+**Round 2 (build 2):** Items 1 and 2 passed. Three all-day 🌸 events, each five days with the end
+day included (Dec 17–21, Jan 14–18, Feb 11–15), landed in the Google calendar, and a rerun
+replaced them with no duplicates. Remove Events asked for confirmation while "Allow Deleting
+Without Confirmation" was off, so turning it on is a required onboarding step. Preset "1 day
+before" fired at midnight; build 3 switches to 9 AM custom alerts (recheck item 1's alert and
+item 3).
