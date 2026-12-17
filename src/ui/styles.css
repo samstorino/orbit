@@ -8,9 +8,9 @@
   --pink-ring: #e44d85;
   --teal: #00796b;        /* AA text on white */
   --teal-l: #d7f2ee;
-  --grey: #5f6368;
-  --grey-d: #3c4043;
-  --grey-l: #e8eaed;
+  --gray: #5f6368;
+  --gray-d: #3c4043;
+  --gray-l: #e8eaed;
   --ink: #1d1b20;
   --ink-2: #3d3a41;
   --muted: #5c5862;
@@ -71,7 +71,7 @@ a.btn { display: flex; align-items: center; justify-content: center; text-decora
 .dk.fert, .dk.ov { color: var(--teal); font-weight: 700; background: var(--teal-l); }
 .dk.poss { color: var(--teal); }
 .dk.ov { border: 2px dotted var(--teal); }
-.dk.late { border: 2px dotted #9aa0a6; color: var(--grey); }
+.dk.late { border: 2px dotted #9aa0a6; color: var(--gray); }
 .dk.now { box-shadow: 0 0 0 2px var(--ink) inset; }
 
 /* ---------- countdown circle ---------- */
@@ -79,12 +79,12 @@ a.btn { display: flex; align-items: center; justify-content: center; text-decora
   box-shadow: 0 10px 40px rgba(216, 27, 96, .16), inset 0 0 0 10px var(--pink-l);
   display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; padding: 0 34px; }
 .circ.mens { background: var(--pink); box-shadow: 0 10px 40px rgba(216, 27, 96, .3), inset 0 0 0 10px var(--pink-ring); color: #fff; }
-.circ.late { box-shadow: 0 10px 40px rgba(60, 64, 67, .14), inset 0 0 0 10px var(--grey-l); }
+.circ.late { box-shadow: 0 10px 40px rgba(60, 64, 67, .14), inset 0 0 0 10px var(--gray-l); }
 .circ .k { font-size: 17px; font-weight: 600; }
-.circ.late .k { color: var(--grey); }
+.circ.late .k { color: var(--gray); }
 .circ .n { font-size: 56px; line-height: 1.05; font-weight: 700; letter-spacing: -.02em; margin: 2px 0 4px; }
 .circ .n.md { font-size: 44px; }
-.circ.late .n { color: var(--grey-d); }
+.circ.late .n { color: var(--gray-d); }
 .circ .s { font-size: 15px; line-height: 1.35; }
 .circ .s b { font-weight: 600; }
 .nw { white-space: nowrap; }
@@ -154,10 +154,12 @@ button.card { width: 100%; text-align: left; border: 0; font: inherit; color: in
   border-top: 1px solid #f0edf2; background: none; font: 16px var(--font); color: var(--ink); text-align: left; text-decoration: none; }
 .grp .r:first-child { border-top: 0; }
 .grp button.r:active, .grp a.r:active { background: #f7f4f9; }
-.r .tx { flex: 1; min-width: 0; }
-.r .sub2 { display: block; font-size: 13px; color: var(--muted); margin-top: 1px; }
-.r .v { margin-left: auto; color: var(--label); font-size: 15px; text-align: right; }
-.r .v.okv { color: var(--teal); font-weight: 600; }
+.r .tx { flex: 1 1 auto; min-width: 0; white-space: nowrap; } /* the label never wraps under a long value */
+.r .sub2 { display: block; font-size: 13px; color: var(--muted); margin-top: 1px; white-space: normal; }
+/* The value gives way first (flex-shrink 1000) and ends in an ellipsis, e.g. a 40-character event name. */
+.r .v { margin-left: auto; color: var(--label); font-size: 15px; text-align: right; flex: 0 1000 auto; min-width: 0;
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.r .v.okv { color: var(--teal); font-weight: 600; flex-shrink: 0; }
 .r .a { color: var(--pink-d); font-weight: 600; }
 .r .chev { color: #b9b4bf; flex: none; display: grid; margin-right: -4px; }
 .tg { margin-left: auto; width: 51px; height: 31px; border-radius: 16px; background: #e2dfe5; position: relative; flex: none; transition: background .2s; }
@@ -244,7 +246,15 @@ select.field { -webkit-appearance: none; appearance: none; }
 .dpanel p { font-size: 14px; color: #4a4650; margin-top: 2px; }
 .dpanel .dp-note { font-style: italic; }
 .dpanel .row2 { justify-content: flex-start; margin-top: 12px; flex-wrap: nowrap; }
-.dpanel .row2 .btn { padding: 0 20px; }
+.dpanel .row2 .btn { padding: 0 18px; white-space: nowrap; flex: none; }
+/* Short screens (Safari on an iPhone 13, any iPhone SE): a sticky panel would cover the last week,
+   the legend and the fertile-days note, so it follows them instead (calendar.js scrolls it into
+   view when a day is picked). */
+@media (max-height: 740px) {
+  .dpanel { position: static; border-radius: 22px; box-shadow: 0 1px 3px rgba(0, 0, 0, .08), 0 4px 14px rgba(0, 0, 0, .06); margin: auto 8px 0; }
+  .cal-note { padding-bottom: 14px; }
+}
+.dpanel { scroll-margin-bottom: calc(var(--tab-h) + var(--safe-bottom) + 8px); }
 .dpanel.edit .row2 { margin-top: 0; }
 .dpanel.edit .row2 .btn { flex: 1; }
 .dk.off { box-shadow: inset 0 0 0 2px #d4d0d8; }

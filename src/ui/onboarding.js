@@ -54,7 +54,7 @@ function stepView(o, ctx) {
       icon: 'phone', title: 'Add Petal to your Home Screen',
       lead: 'Petal works offline and keeps everything on this phone. Install it first: Safari and the Home Screen app keep separate data.',
       body: steps([
-        `Tap the Share button <span class="kbd">${icon('share', 16)}</span> in Safari's toolbar.`,
+        `In Safari, tap <b>⋯</b> and then <b>Share</b>. On older iOS, tap the Share button <span class="kbd">${icon('share', 16)}</span>.`,
         'Scroll down and tap <b>Add to Home Screen</b>, then <b>Add</b>.',
         'Open <b>Petal</b> from your Home Screen to continue there.',
       ]) + '<p class="ob-note">Moving from another phone? Install first, then choose <b>Restore from backup</b>.</p>',

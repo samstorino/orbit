@@ -13,6 +13,9 @@ import { esc, icon, openSheet } from './dom.js';
 // Edit mode's working copy of state.days. Only used while the hash also says edit=1, so leaving
 // through the tab bar (#/calendar) ends edit mode.
 let editDays = null;
+// Set by a tap that selects a day: on short screens the panel isn't sticky, so the re-render
+// scrolls it into view (after the router's scroll to the top).
+let revealPanel = false;
 
 const LABEL = {
   logged: 'period', spot: 'spotting', pred: 'predicted period', 'pred-ml': 'period most likely starts',
@@ -100,6 +103,13 @@ registerRoute('calendar', {
     root.className = `screen cal${editing ? ' editing' : ''}`;
     const paint = () => { root.innerHTML = draw(ctx, m, selected, editing); };
     paint();
+    if (revealPanel) {
+      revealPanel = false;
+      setTimeout(() => {
+        const panel = root.querySelector('.dpanel');
+        if (panel && getComputedStyle(panel).position !== 'sticky') panel.scrollIntoView({ block: 'nearest' });
+      }, 0);
+    }
 
     const go = (next) => location.replace(routeHash('calendar', next));
     const at = (d, extra = {}) => go({ m: m.month, d, ...(editing ? { edit: '1' } : {}), ...extra });
@@ -138,6 +148,7 @@ registerRoute('calendar', {
         if (editing) return tapEdit(iso);
         // First tap selects; tapping the selected day again opens its log (today and earlier).
         if (iso === selected) return toDay(iso) <= ctx.today && ctx.navigate('log', { date: iso });
+        revealPanel = true;
         return at(iso);
       }
       const b = e.target.closest('[data-act]');

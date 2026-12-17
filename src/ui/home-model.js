@@ -82,7 +82,7 @@ function banners(state, opts) {
     out.push({ kind: 'trim', text, action: btn('export', 'Export') });
   }
   if (opts.standalone === false) {
-    out.push({ kind: 'install', text: 'Install Petal: tap Share, then Add to Home Screen. Safari and the installed app keep separate data, so log from the Home Screen app.' });
+    out.push({ kind: 'install', text: 'Install Petal: in Safari, tap ⋯ › Share (or the Share button), then Add to Home Screen. Safari and the installed app keep separate data, so log from the Home Screen app.' });
   }
   return out;
 }

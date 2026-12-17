@@ -130,6 +130,7 @@ test('banners: stale backup, trim notice, install hint', () => {
   assert.equal(t.banners[0].action.act, 'export');
   const i = view('on_track', { standalone: false });
   assert.equal(i.banners[0].kind, 'install');
+  assert.match(i.banners[0].text, /tap ⋯ › Share \(or the Share button\), then Add to Home Screen/, 'iOS 26 Safari hides Share under ⋯');
   assert.equal(view('on_track', { standalone: undefined }).banners.length, 0);
 });
 
