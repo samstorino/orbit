@@ -9,10 +9,10 @@ export function createSyncTrigger({
 }) {
   // Resolves to { outcome: 'sent', state } or { outcome: <gate result> } when nothing was sent.
   // A missing key is never re-derived here: the caller offers restore / setup (see rederiveKey).
-  return async function triggerSync(change, prediction) {
+  return async function triggerSync(change, prediction, { forceShortcut = false } = {}) {
     const state = getState();
     const key = await store.loadKey();
-    const gate = syncGate({ change, mode: syncModeOf(state), hasKey: !!key });
+    const gate = syncGate({ change, mode: syncModeOf(state), hasKey: !!key, forceShortcut });
     if (gate !== 'send') return { outcome: gate };
 
     const result = await build(state, key, prediction);

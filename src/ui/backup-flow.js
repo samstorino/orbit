@@ -53,10 +53,13 @@ export function verifyText(backup, phone) {
   return head + behind;
 }
 
-// Fill in anything an older backup lacks. The backup's settings come back as they were, sync mode
-// included. Its sync history described the old phone, so only restoredAt is kept (the data now
-// matches a backup, so the first sync from here needs no overwrite confirm).
-function normalize(incoming, nowIso) {
+export const ICLOUD_BACKUP_NAME = 'backup.enc';
+
+// Fill in anything an older backup lacks. The backup's settings come back, except that a restore
+// never turns on Shortcut mode: this phone needs its own Petal Sync setup (install, Allow Deleting,
+// test sync). The old phone's sync history is dropped; restoredFromICloud records whether the data
+// came from the iCloud backup.enc itself (then the first sync needs no overwrite confirm).
+function normalize(incoming, nowIso, fileName) {
   const d = defaultState();
   return {
     ...d,
@@ -64,25 +67,26 @@ function normalize(incoming, nowIso) {
     v: 1,
     days: incoming.days ?? {},
     answers: incoming.answers ?? {},
-    settings: { ...d.settings, ...incoming.settings, factors: incoming.settings?.factors ?? [], syncMode: syncModeOf(incoming) },
-    sync: { restoredAt: nowIso },
+    settings: { ...d.settings, ...incoming.settings, factors: incoming.settings?.factors ?? [], syncMode: 'manual' },
+    sync: { restoredAt: nowIso, restoredFromICloud: fileName === ICLOUD_BACKUP_NAME },
   };
 }
 
 // Restore handler. Nothing is written unless the password opens the file and confirm() says yes.
-// → { state, years } | { error, message } | { canceled: true }
+// → { state, years, hadShortcut } | { error, message } | { canceled: true }
 export async function restoreFromFile({
-  store, text, password, confirm, decrypt = decryptBackup, derive = newKeyMaterial, now = () => new Date(),
+  store, text, password, fileName, confirm, decrypt = decryptBackup, derive = newKeyMaterial, now = () => new Date(),
 }) {
   const opened = await openBackup(text, password, { decrypt });
   if (!opened.ok) return { error: opened.error, message: opened.message };
   const phone = await store.loadState();
   if (!(await confirm(replaceText(summarizeState(phone), opened.summary), opened))) return { canceled: true };
   const key = await derive(password); // slow; do it before writing anything
-  const state = normalize(opened.state, now().toISOString());
-  await store.saveState(state);
+  const state = normalize(opened.state, now().toISOString(), fileName);
+  // Key first: restored data saved next to the old key would sync under the old password.
   await store.saveKey(key);
-  return { state, years: opened.years };
+  await store.saveState(state);
+  return { state, years: opened.years, hadShortcut: syncModeOf(opened.state) === 'shortcut' };
 }
 
 async function ensureKey({ store, askPassword, derive }) {

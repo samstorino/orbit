@@ -1,9 +1,9 @@
 // Backup file UI shared by Settings and onboarding: export, verify, restore, change password.
 // The logic lives in backup-flow.js; this file only draws sheets and forms around it.
 import { registerAction } from './registry.js';
-import { askPassword, esc, openSheet, toast } from './dom.js';
+import { esc, openSheet, toast } from './dom.js';
 import { exportBackup, deliverFile, browserDownload, openBackup, restoreFromFile, summarizeState, verifyText, changePassword } from './backup-flow.js';
-import { syncModeOf, yearsText, needsFirstSyncConfirm, FIRST_SYNC_WARNING } from './settings-model.js';
+import { syncModeOf, yearsText, needsFirstSyncConfirm, FIRST_SYNC_WARNING, validatePassword } from './settings-model.js';
 
 const FILE_HINT = 'Pick <b>backup.enc</b> (iCloud Drive › Shortcuts › Petal) or an exported <b>petal-backup</b> file.';
 
@@ -23,22 +23,46 @@ const showErr = (el, text) => {
 
 // ---------- export ----------
 
-const recordExport = (ctx) => ctx.commit({ ...ctx.state, sync: { ...ctx.state.sync, lastExportAt: new Date().toISOString() } }, 'export');
+// Changes to state.sync made after slow or async work go through this action: ctx.action() hands it
+// a fresh ctx, so the commit applies to the current state, not the snapshot a screen rendered with.
+registerAction('updateSync', (fresh, update, change) => fresh.commit({ ...fresh.state, sync: update({ ...fresh.state.sync }) }, change));
+const recordExport = (ctx) => ctx.action('updateSync', (s) => ({ ...s, lastExportAt: new Date().toISOString() }), 'export');
+
+// No stored key: the typed password becomes the key, so it follows the same policy as setup
+// (validatePassword: 8+ characters, typed twice). Resolves to the password or null.
+function askExportPassword() {
+  return new Promise((resolve) => {
+    let value = null;
+    openSheet({
+      title: 'Backup password',
+      body: "<p>Enter your backup password to encrypt the file. It's in your Passwords app if you followed setup.</p>" +
+        '<input class="field" id="xp1" type="password" autocomplete="current-password" placeholder="Password">' +
+        '<input class="field" id="xp2" type="password" autocomplete="off" placeholder="Type it again" style="margin-top:8px">' +
+        '<p class="err" role="alert" hidden></p><button class="btn block" data-act="ok">Continue</button>',
+      onAction: (act, _b, { el, close }) => {
+        if (act !== 'ok') return;
+        const r = validatePassword(el.querySelector('#xp1').value, el.querySelector('#xp2').value);
+        if (r.error) return showErr(el, r.error);
+        value = r.value;
+        close();
+      },
+      onClose: () => resolve(value),
+    });
+  });
+}
 const doneText = (how) => (how === 'downloaded' ? 'Backup downloaded. Keep it somewhere safe, like iCloud Drive.' : 'Backup exported.');
 
 export async function exportFlow(ctx) {
   let r;
   try {
-    // No stored key: the typed password becomes the key, so it is entered twice.
-    const ask = () => askPassword({ confirm: true, text: 'Enter your backup password to encrypt the file. Type it twice so a typo can\'t lock the file.' });
-    r = await exportBackup({ store: ctx.store, state: ctx.state, todayIso: ctx.todayIso, askPassword: ask });
+    r = await exportBackup({ store: ctx.store, state: ctx.state, todayIso: ctx.todayIso, askPassword: askExportPassword });
   } catch (e) {
     console.error(e);
     return toast("Couldn't make the backup file. Try again.");
   }
   if (!r) return;
   if (r.how !== 'needs_tap') {
-    await ctx.commit(r.state, 'export');
+    await recordExport(ctx);
     return toast(doneText(r.how));
   }
   // The share sheet needs a fresh tap after the slow encryption step.
@@ -47,7 +71,13 @@ export async function exportFlow(ctx) {
     body: `<p>Your encrypted backup <b>${esc(r.name)}</b> is ready. Save it to Files or iCloud Drive.</p>` +
       '<button class="btn block" data-act="share">Share backup file</button>',
     onAction: async (_act, _b, { close }) => {
-      let how = await deliverFile(r.text, r.name);
+      let how;
+      try {
+        how = await deliverFile(r.text, r.name);
+      } catch (e) {
+        console.error(e);
+        return toast("Couldn't share the file. Try again.");
+      }
       if (how === 'needs_tap') { // still refused: save it as a download instead
         browserDownload(new File([r.text], r.name, { type: 'application/octet-stream' }));
         how = 'downloaded';
@@ -77,7 +107,7 @@ async function readForm(el) {
   const password = el.querySelector('#bk-pw').value;
   if (!file) return { error: 'Choose your backup file first.' };
   if (!password) return { error: 'Enter your backup password.' };
-  return { text: await file.text(), password };
+  return { text: await file.text(), password, fileName: file.name };
 }
 
 export function verifySheet(ctx) {
@@ -118,12 +148,27 @@ export function confirmReplace(text, opened) {
 
 // Wires a file + password form inside `el` (a sheet or the onboarding restore step).
 // onRestored(result) runs after the data and key are saved.
+// After a restore this phone is always in manual mode. If the backup came from a phone using
+// Petal Sync, offer to set it up here (install, Allow Deleting, test sync).
+function offerShortcutSetup(ctx, restoredYears) {
+  openSheet({
+    title: 'Turn automatic backup back on?',
+    body: `<p><b>Restored ${esc(restoredYears)}.</b></p>` + '<p>This backup came from a phone that used Petal Sync for calendar events and iCloud backups. ' +
+      'Set it up on this phone to turn automatic backup back on. Until then, back up by exporting a file.</p>' +
+      '<button class="btn block" data-act="setup">Turn automatic backup back on</button><button class="btn o block" data-act="later">Not now</button>',
+    onAction: (act, _b, { close }) => {
+      close();
+      if (act === 'setup') ctx.navigate('onboarding', { flow: 'shortcut' });
+    },
+  });
+}
+
 export async function runRestore(ctx, el, button, { beforeConfirm = () => {}, onRestored }) {
   const input = await readForm(el);
   if (input.error) return showErr(el, input.error);
   showErr(el, null);
   const r = await busy(button, 'Opening…', () => restoreFromFile({
-    store: ctx.store, text: input.text, password: input.password,
+    store: ctx.store, text: input.text, password: input.password, fileName: input.fileName,
     confirm: (text, opened) => { beforeConfirm(); return confirmReplace(text, opened); },
   }));
   if (r.error) return showErr(el, r.message);
@@ -149,7 +194,7 @@ export function confirmFirstSync(state) {
   });
 }
 
-export function restoreSheet(ctx) {
+export function restoreSheet(ctx, { offerShortcut = true } = {}) {
   const s = openSheet({
     title: 'Restore from backup',
     body: '<p>Load a backup onto this phone. You\'ll see what it holds before anything is replaced.</p>' + filePasswordForm('Open backup'),
@@ -157,7 +202,11 @@ export function restoreSheet(ctx) {
       if (act === 'open') {
         runRestore(ctx, el, b, {
           beforeConfirm: () => { el.style.visibility = 'hidden'; },
-          onRestored: (r) => { close(); toast(`Restored ${yearsText(r.years)}.`); },
+          onRestored: (r) => {
+            close();
+            if (offerShortcut && r.hadShortcut) offerShortcutSetup(ctx, yearsText(r.years));
+            else toast(`Restored ${yearsText(r.years)}.`);
+          },
         }).finally(() => { el.style.visibility = ''; });
       }
     },
@@ -188,6 +237,8 @@ export async function passwordSheet(ctx) {
       if (r.error) return showErr(el, r.error);
       close();
       if (manual) {
+        // Older files use the old password: clear the export date so the stale banner asks for a new one.
+        await ctx.action('updateSync', ({ lastExportAt, ...rest }) => rest, 'settings');
         toast('Password changed. Export a new backup so it uses the new password.');
       } else {
         toast('Password changed. Sending a new backup…');

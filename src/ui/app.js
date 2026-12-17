@@ -114,10 +114,11 @@ async function boot() {
       (change === 'backupNow' ? 'entering your password instead replaces the backup in iCloud with what is on this phone.' : 'nothing was sent.'), buttons);
   }
 
-  async function sync(change = 'backupNow') {
+  // opts.forceShortcut: the Petal Sync setup's test sync (sent while still in manual mode).
+  async function sync(change = 'backupNow', opts = {}) {
     let r;
     try {
-      r = await triggerSync(change, model.prediction);
+      r = await triggerSync(change, model.prediction, opts);
     } catch (e) {
       console.error(e);
       toast("Couldn't start the backup. Try again from Settings.");

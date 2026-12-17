@@ -136,7 +136,10 @@ test('backup status, manual mode: last export', () => {
 test('first Shortcut sync from this phone needs a confirm (it overwrites the iCloud backup)', () => {
   assert.equal(needsFirstSyncConfirm(base()), true);
   assert.equal(needsFirstSyncConfirm({ ...base(), sync: { lastSentAt: '2026-12-01T09:00:00Z' } }), false);
-  assert.equal(needsFirstSyncConfirm({ ...base(), sync: { restoredAt: '2026-12-01T09:00:00Z' } }), false, 'data came from the backup');
+  assert.equal(needsFirstSyncConfirm({ ...base(), sync: { restoredAt: '2026-12-01T09:00:00Z', restoredFromICloud: true } }), false,
+    'data came from the iCloud backup.enc itself');
+  assert.equal(needsFirstSyncConfirm({ ...base(), sync: { restoredAt: '2026-12-01T09:00:00Z', restoredFromICloud: false } }), true,
+    'an exported file may be older than the iCloud copy');
 });
 
 test('export file name and year ranges', () => {

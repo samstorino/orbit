@@ -112,13 +112,14 @@ test('confirmed restore saves the backup state and a key from the password', asy
     derive: async (pw) => ({ derivedFrom: pw }),
   });
   assert.deepEqual(r.years, [2024, 2025, 2026]);
-  assert.deepEqual(store.log, ['saveState', 'saveKey']);
+  assert.deepEqual(store.log, ['saveKey', 'saveState'], 'key first: a state without its key would sync with the old password');
   assert.deepEqual(store.key, { derivedFrom: 'pw-1234' });
   assert.deepEqual(store.state.days, incoming().days);
   assert.deepEqual(store.state.answers, incoming().answers);
   assert.equal(store.state.settings.birthYear, 1990);
-  assert.equal(store.state.settings.syncMode, 'manual', "the backup's settings, sync mode included");
-  assert.deepEqual(Object.keys(store.state.sync), ['restoredAt'], 'old phone sync history dropped');
+  assert.equal(store.state.settings.syncMode, 'manual');
+  assert.deepEqual(Object.keys(store.state.sync).sort(), ['restoredAt', 'restoredFromICloud'], 'old phone sync history dropped');
+  assert.equal(r.hadShortcut, false);
 });
 
 test('restored state gets defaults for missing fields', async () => {
@@ -133,12 +134,25 @@ test('restored state gets defaults for missing fields', async () => {
   assert.equal(store.state.settings.syncMode, 'manual');
 });
 
-test('a backup made in Shortcut mode restores Shortcut mode', async () => {
+test('restore never turns on Shortcut mode; reports that the backup had it so the UI can offer setup', async () => {
   const store = fakeStore({ v: 1, days: {}, answers: {}, settings: {}, sync: {} }, null);
   const inc = incoming();
   inc.settings.syncMode = 'shortcut';
-  await restoreFromFile({ store, text: 't', password: 'pw', confirm: async () => true, decrypt: async () => ({ state: inc, years: [] }), derive: async () => ({}) });
-  assert.equal(store.state.settings.syncMode, 'shortcut');
+  const r = await restoreFromFile({ store, text: 't', password: 'pw', confirm: async () => true, decrypt: async () => ({ state: inc, years: [] }), derive: async () => ({}) });
+  assert.equal(store.state.settings.syncMode, 'manual');
+  assert.equal(r.hadShortcut, true);
+});
+
+test('only a file named exactly backup.enc counts as the iCloud copy (skips the first-sync confirm)', async () => {
+  const run = async (fileName) => {
+    const store = fakeStore();
+    await restoreFromFile({ store, text: 't', password: 'pw', fileName, confirm: async () => true, decrypt: async () => ({ state: incoming(), years: [] }), derive: async () => ({}) });
+    return store.state.sync.restoredFromICloud;
+  };
+  assert.equal(await run('backup.enc'), true);
+  assert.equal(await run('petal-backup-2026-03-01.enc'), false);
+  assert.equal(await run('backup 2.enc'), false);
+  assert.equal(await run(undefined), false);
 });
 
 test('exportBackup: encrypts with the stored key, delivers the named file, records lastExportAt', async () => {

@@ -52,6 +52,14 @@ test('missing key: never derives a key or sends; reports no_key', async () => {
   assert.deepEqual(log, []);
 });
 
+test('forceShortcut: the setup test sync sends from manual mode without changing the mode', async () => {
+  const { deps, log } = fakes({ state: mkState({ settings: {} }) });
+  const out = await createSyncTrigger(deps)('backupNow', { status: 'on_track' }, { forceShortcut: true });
+  assert.equal(out.outcome, 'sent');
+  assert.equal(out.state.settings.syncMode, undefined, 'still manual');
+  assert.deepEqual(log.map((x) => x[0]), ['build', 'saveState', 'open']);
+});
+
 test('manual mode and tag edits send nothing', async () => {
   const m = fakes({ state: mkState({ settings: {} }) });
   assert.deepEqual(await createSyncTrigger(m.deps)('backupNow', { status: 'on_track' }), { outcome: 'manual' });

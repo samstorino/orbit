@@ -35,9 +35,11 @@ export function staleBackup(sync = {}, mode = 'shortcut') {
 //   'send'
 // There is deliberately no "fewer periods than last time" guard: a wipe loses that counter too,
 // and deliberate edits (spotting retag, deleting periods) must sync normally.
-export function syncGate({ change, mode, hasKey }) {
+// forceShortcut: the Petal Sync setup's test sync, sent before the user confirms "It worked" (the
+// mode only becomes 'shortcut' then). It applies to an explicit backupNow only.
+export function syncGate({ change, mode, hasKey, forceShortcut = false }) {
   if (!shouldSync(change)) return 'skip';
-  if (mode !== 'shortcut') return 'manual';
+  if (mode !== 'shortcut' && !(forceShortcut && change === 'backupNow')) return 'manual';
   if (!hasKey) return 'no_key';
   return 'send';
 }

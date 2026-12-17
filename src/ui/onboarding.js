@@ -128,7 +128,7 @@ function stepView(o, ctx) {
         ? '<div class="card ob-card"><h3>Did you see “Synced ✓”?</h3><p>If iPhone asked to confirm deleting events, turn on Allow Deleting Without Confirmation and run it again. If nothing happened, check the Shortcut is named exactly <b>Petal Sync</b>.</p></div>'
         : ''),
       foot: draft.testRan
-        ? '<button class="btn block" data-act="next">It worked</button><button class="btn o block" data-act="test">Run it again</button>'
+        ? '<button class="btn block" data-act="worked">It worked</button><button class="btn o block" data-act="test">Run it again</button>'
         : '<button class="btn block" data-act="test">Run test sync</button>',
     };
     case 'calendar': return {
@@ -207,7 +207,7 @@ function handlers(o, ctx, root) {
         showErr(root, "Couldn't save. Try again.");
       }
     },
-    open: (b) => runRestore(ctx, root, b, {
+    open: (b) => runRestore(ctx, root, b, { // the mode step that follows offers Petal Sync again
       onRestored: (r) => { toast(`Restored ${yearsText(r.years)}.`); go(); },
     }),
     chooseShortcut: () => go({ mode: 'shortcut' }),
@@ -215,15 +215,21 @@ function handlers(o, ctx, root) {
       if (syncModeOf(ctx.state) !== 'manual') await ctx.commit(setSyncMode(ctx.state, 'manual'), 'settings');
       go({ mode: 'manual' });
     },
-    restoreNow: () => restoreSheet(ctx), // after a restore this step drops out (data no longer empty)
-    // Switch to shortcut mode and send in one commit: 'backupNow' saves first, then opens Petal Sync.
-    // The very first sync from this phone overwrites the iCloud backup, so it is confirmed first.
+    restoreNow: () => restoreSheet(ctx, { offerShortcut: false }), // this step drops out once data exists
+    // The test sync goes out while this phone is still in manual mode (forceShortcut); the mode only
+    // becomes 'shortcut' on "It worked". The very first sync overwrites the iCloud backup, so it is
+    // confirmed first.
     test: async () => {
       const c = await confirmFirstSync(ctx.state);
-      if (c === 'restore') return restoreSheet(ctx);
+      if (c === 'restore') return restoreSheet(ctx, { offerShortcut: false });
       if (c !== 'send') return;
       draft.testRan = true;
-      await ctx.commit(setSyncMode(ctx.state, 'shortcut'), 'backupNow');
+      await ctx.sync('backupNow', { forceShortcut: true }); // a sent sync re-renders this step with the follow-up card
+    },
+    worked: async () => {
+      const p = nextParams(o);
+      ctx.navigate('onboarding', p);
+      if (syncModeOf(ctx.state) !== 'shortcut') await ctx.commit(setSyncMode(ctx.state, 'shortcut'), 'settings');
     },
     calendar: async () => {
       let state = ctx.state;

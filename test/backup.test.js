@@ -21,6 +21,15 @@ test('round-trips a state with 2 years of days', async () => {
   assert.deepEqual(out.years, [2024, 2025]);
 });
 
+test('iteration counts above 10,000,000 are rejected as bad_format before deriving', async () => {
+  const km = await newKeyMaterial('pw', IT);
+  const text = await encryptState(emptyState(), km);
+  const huge = text.replace(/^CT1\.1000\./, 'CT1.10000001.');
+  await assert.rejects(decryptBackup(huge, 'pw'), (e) => e instanceof BackupError && e.code === 'bad_format');
+  const atCap = text.replace(/^CT1\.1000\./, 'CT1.10000000.');
+  assert.notEqual(atCap, text);
+});
+
 test('wrong password -> wrong_password', async () => {
   const km = await newKeyMaterial('pw', IT);
   const text = await encryptState(emptyState(), km);

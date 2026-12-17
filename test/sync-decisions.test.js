@@ -49,6 +49,13 @@ test('syncGate: skip, manual, no key, send (no period-count guard)', () => {
   assert.equal(syncGate({ ...base, change: 'backupNow' }), 'send');
 });
 
+test('syncGate: forceShortcut sends a backupNow from manual mode (setup test sync) and nothing else', () => {
+  const base = { change: 'backupNow', mode: 'manual', hasKey: true, forceShortcut: true };
+  assert.equal(syncGate(base), 'send');
+  assert.equal(syncGate({ ...base, change: 'period' }), 'manual', 'only the explicit test sync');
+  assert.equal(syncGate({ ...base, hasKey: false }), 'no_key');
+});
+
 test('trimNotice: calendar-only wins; dropped years listed; none otherwise', () => {
   assert.equal(trimNotice({}), null);
   assert.equal(trimNotice({ lastTrim: { mode: 'full', droppedYears: [] } }), null);

@@ -1,6 +1,7 @@
 const subtle = globalThis.crypto.subtle;
 const DEFAULT_ITERATIONS = 600000;
 const B64URL = /^[A-Za-z0-9_-]*$/;
+const MAX_ITERATIONS = 10000000; // a hostile file can't make PBKDF2 run for minutes
 
 export class BackupError extends Error {
   constructor(code) {
@@ -56,6 +57,7 @@ export async function decryptBackup(text, password) {
   const parts = String(text).trim().split('.');
   if (parts.length !== 5 || parts[0] !== 'CT1' || !/^[1-9]\d*$/.test(parts[1])) throw new BackupError('bad_format');
   const iterations = Number(parts[1]);
+  if (iterations > MAX_ITERATIONS) throw new BackupError('bad_format');
   const [salt, iv, ct] = parts.slice(2).map(unb64url);
   if (!salt.length || iv.length !== 12 || ct.length < 16) throw new BackupError('bad_format');
 
