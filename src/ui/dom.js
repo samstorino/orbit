@@ -50,7 +50,7 @@ export function openSheet({ title, body, full = false, onAction = () => {}, onCl
     if (b) onAction(b.dataset.act, b, { el, close });
   });
   document.body.append(dim, el);
-  el.querySelector('input')?.focus();
+  el.querySelector('input:not(.vh)')?.focus(); // .vh: a visually hidden username field for iOS autofill
   return { el, close };
 }
 
@@ -87,7 +87,7 @@ export function askPassword({ confirm = false, text } = {}) {
     let value = null;
     openSheet({
       title: 'Backup password',
-      body: `<p>${esc(text ?? "Enter your backup password. It's saved in your Passwords app if you followed setup.")}</p>` +
+      body: `<p>${esc(text ?? 'Enter your backup password.')}</p>` +
         '<input class="field" type="password" name="pw" autocomplete="current-password" placeholder="Password">' +
         (confirm ? '<input class="field" type="password" name="pw2" autocomplete="off" placeholder="Type it again" style="margin-top:8px">' : '') +
         '<p class="err" role="alert"></p><button class="btn block" data-act="ok">Continue</button>',

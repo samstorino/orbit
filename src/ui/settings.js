@@ -6,10 +6,12 @@ import { SHORTCUT_VERSION } from '../version.js';
 import { backupsSupported, UNSUPPORTED_TEXT } from '../core/backup.js';
 import {
   ALERTS, HORIZONS, FACTORS, syncModeOf, setSyncMode, editSetting, activeFactor, startFactor, endFactor,
-  factorSummary, backupStatus,
+  factorSummary, backupStatus, backupFoot, protectionOf,
 } from './settings-model.js';
 import { startShortcutSetup } from './onboarding-model.js';
-import { exportFlow, verifySheet, restoreSheet, passwordSheet, confirmFirstSync } from './backup-sheets.js';
+import {
+  exportFlow, verifySheet, restoreSheet, passwordSheet, confirmFirstSync, togglePasswordSheet, csvFlow,
+} from './backup-sheets.js';
 
 export const SHORTCUT_URL = 'shortcut/Petal%20Sync.shortcut';
 export const DEFAULT_CALENDAR_HELP = 'Petal Sync adds events to your default calendar. To choose it, open the Settings app, ' +
@@ -29,17 +31,16 @@ function draw(ctx) {
   const mode = syncModeOf(state);
   const b = backupStatus(state);
   const shortcut = mode === 'shortcut';
+  const passwordOn = protectionOf(state) === 'password';
+  const protectRow = row('protect', 'Backup password', passwordOn ? 'On' : 'Off');
 
   const backup = shortcut
     ? `<div class="r">${ico('cloud', '#1a73e8')}<span class="tx">${b.title}<span class="sub2">${esc(b.detail)}</span></span><span class="v okv">On</span></div>` +
-      link('backupNow', 'Back up now') + link('verify', 'Verify backup…') +
+      protectRow + link('backupNow', 'Back up now') + link('verify', 'Verify backup…') +
       `<div class="r"><span class="tx">Petal Sync Shortcut</span><span class="v">v${SHORTCUT_VERSION}</span></div>` +
       `<a class="r" href="${SHORTCUT_URL}" target="_blank" rel="noopener"><span class="a">Install or update Petal Sync</span></a>`
     : `<div class="r">${ico('share', 'var(--teal)')}<span class="tx">${b.title}<span class="sub2">${esc(b.detail)}</span></span></div>` +
-      link('export', 'Export backup file') + link('verify', 'Verify backup…');
-  const backupFoot = shortcut
-    ? 'Petal Sync keeps one encrypted copy in iCloud Drive › Shortcuts › Petal › backup.enc each time you log a period.'
-    : 'Backup files are encrypted with your backup password. Save them to Files or iCloud Drive.';
+      protectRow + link('export', 'Export backup file') + link('verify', 'Verify backup…');
 
   const calendar = shortcut
     ? `<div class="gh">Calendar</div><div class="grp">${row('calHelp', 'Calendar', 'Default calendar')}` +
@@ -60,7 +61,7 @@ function draw(ctx) {
 
   return `<div class="bg"></div><div class="in"><div class="lt">Settings</div>
 ${b.warning ? `<div class="banner set-warn"><span>${esc(b.warning)}</span><button class="btn" data-act="export">Export</button></div>` : ''}
-<div class="gh">Backup</div><div class="grp">${backup}</div><div class="gf">${backupFoot}</div>
+<div class="gh">Backup</div><div class="grp">${backup}</div><div class="gf">${esc(backupFoot(state))}</div>
 ${calendar}
 <div class="gh">Your cycle</div><div class="grp">
 ${row('typicalLength', 'Usual cycle length', s.typicalLength ? `${s.typicalLength} days` : 'Not set')}
@@ -70,7 +71,7 @@ ${row('birthYear', 'Birth year', s.birthYear ? String(s.birthYear) : 'Not set')}
 <div class="gh">Cycle factors</div><div class="grp">${factors}</div>
 <div class="gf">Factors pause predictions and fertile days while they apply.</div>
 <div class="gh">Your data</div><div class="grp">
-${shortcut ? link('export', 'Export backup file') : ''}${link('restore', 'Restore from backup…')}${link('password', 'Change backup password…')}</div>
+${shortcut ? link('export', 'Export backup file') : ''}${link('restore', 'Restore from backup…')}${passwordOn ? link('password', 'Change backup password…') : ''}${link('csv', 'Export as spreadsheet (CSV)')}</div>
 <div class="gf">Estimates only. Don't use Petal to prevent pregnancy. Petal v${esc(ctx.version)}</div></div>`;
 }
 
@@ -180,6 +181,8 @@ function handlers(ctx) {
     export: () => exportFlow(ctx),
     restore: () => restoreSheet(ctx),
     password: () => passwordSheet(ctx),
+    protect: () => togglePasswordSheet(ctx),
+    csv: () => csvFlow(ctx),
     setup: () => (backupsSupported() ? startShortcutSetup(ctx.navigate) : toast(UNSUPPORTED_TEXT)),
     manual: () => manualSheet(ctx),
     calHelp: () => openSheet({ title: 'Calendar', body: `<p>${esc(DEFAULT_CALENDAR_HELP)}</p>` }),

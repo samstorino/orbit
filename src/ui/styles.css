@@ -301,3 +301,9 @@ select.field { -webkit-appearance: none; appearance: none; }
   font: 16px/1.4 var(--font); color: var(--ink); min-height: 64px; resize: vertical; }
 .apply { position: sticky; bottom: 0; padding: 14px 16px 4px; background: linear-gradient(rgba(255, 255, 255, 0), #fff 30%); }
 .apply .btn { margin-top: 0; }
+
+/* Visually hidden but present for iOS autofill (Save Password / Strong Password). Not display:none. */
+.vh { position: absolute; opacity: 0; height: 0; width: 0; padding: 0; border: 0; pointer-events: none; }
+.pp-form, .pw-form { position: relative; }
+.pp-copy { margin-top: 10px; }
+.pp-choices .card.choice p { margin: 4px 0 0; }

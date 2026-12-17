@@ -2,7 +2,7 @@
 // Screens plug in through registry.js; see the ctx shape documented there.
 import { todayIso } from '../core/dates.js';
 import { shouldSync } from '../core/sync.js';
-import { newKeyMaterial, backupsSupported, UNSUPPORTED_TEXT } from '../core/backup.js';
+import { newKeyMaterial, backupsSupported, protectionOf, UNSUPPORTED_TEXT } from '../core/backup.js';
 import * as db from '../store/db.js';
 import { APP_VERSION } from '../version.js';
 import { predictFromState, pruneAnswers } from './model.js';
@@ -15,7 +15,8 @@ import './log.js';
 import './settings.js';
 import './onboarding.js';
 import { isFirstRun, startShortcutSetup } from './onboarding-model.js';
-import { normalizeLoaded } from './settings-model.js';
+import { migrateProtection, normalizeLoaded } from './settings-model.js';
+import { protectSheet } from './backup-sheets.js';
 
 const DEV_HOSTS = new Set(['localhost', '127.0.0.1', '[::1]']);
 const isDev = DEV_HOSTS.has(location.hostname);
@@ -50,6 +51,9 @@ async function pickStore() {
 async function boot() {
   const { store, dev } = await pickStore();
   let state = normalizeLoaded(await store.loadState()); // older builds allowed 4-6 periods ahead
+  // Phones set up with a password before it became optional keep it, with no prompt (in memory;
+  // saved with the next change).
+  state = migrateProtection(state, Boolean(await store.loadKey()));
   let today = todayIso();
   let model = predictFromState(state, today);
   let lastTab = 'home';
@@ -97,8 +101,9 @@ async function boot() {
     onAction: (act, _b, { close }) => { close(); buttons[Number(act)]?.run(); },
   });
 
-  // No stored key ≈ this phone's storage was wiped (key and data share one store). Never derive a
-  // key behind an automatic sync: that would overwrite the only backup with an empty history.
+  // No protection decision, or a password with no stored key ≈ this phone's storage was wiped (key
+  // and data share one store). Never derive a key behind an automatic sync: that would overwrite
+  // the only backup with an empty history.
   // opts are the original sync's (forceShortcut for the setup's test sync), so "Use my backup
   // password" sends that same sync. "Set up backups" never restarts first-run onboarding on a phone
   // with data: it goes to the Petal Sync setup (not offered from inside it).
@@ -108,14 +113,19 @@ async function boot() {
     if (!opts.forceShortcut) {
       buttons.push({ label: 'Set up backups', run: () => (hasData ? startShortcutSetup(navigate) : navigate('onboarding')) });
     }
-    if (change === 'backupNow') {
+    if (change === 'backupNow' && protectionOf(state) === 'password') {
       buttons.push({
         label: 'Use my backup password',
         run: async () => { if (await rederiveKey({ store, askPassword })) await sync('backupNow', opts); },
       });
+    } else if (change === 'backupNow') { // not decided yet: ask, then send
+      buttons.push({
+        label: 'Choose backup protection',
+        run: async () => { if (await protectSheet(ctx())) await sync('backupNow', opts); },
+      });
     }
     choice('Restore or set up', "Backups aren't set up on this phone. If you've used Petal before, restore your backup first; " +
-      (change === 'backupNow' ? 'entering your password instead replaces the backup in iCloud with what is on this phone.' : 'nothing was sent.'), buttons);
+      (change === 'backupNow' ? 'backing up instead replaces the backup in iCloud with what is on this phone.' : 'nothing was sent.'), buttons);
   }
 
   // opts.forceShortcut: the Petal Sync setup's test sync (sent while still in manual mode).

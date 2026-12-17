@@ -1,8 +1,9 @@
 # Petal Sync Shortcut
 
 `Petal Sync.shortcut` is the Apple Shortcut the app runs through
-`shortcuts://run-shortcut?name=Petal%20Sync&input=text&text=<JSON>`. It saves the encrypted backup
-to iCloud Drive and replaces the predicted periods in the calendar.
+`shortcuts://run-shortcut?name=Petal%20Sync&input=text&text=<JSON>`. It saves the backup to iCloud
+Drive and replaces the predicted periods in the calendar. The backup text is opaque to the Shortcut:
+`CT1.…` when the user set a backup password, `CT0.…` (compressed, unencrypted) when they chose none.
 
 **Renamed:** the app is now Petal. The Shortcut was "Cycle Sync" (builds 1–6, the device rounds
 below) and saved to `Shortcuts/Cycle/`. It is now "Petal Sync" and saves to `Shortcuts/Petal/`. Only

@@ -14,7 +14,7 @@
 //     navigate(name, params), back(), action(name, ...args), dev /* seed mode */,
 //     version, store /* db.js API or the dev in-memory store: loadKey/saveKey for backup files */ }
 // Routes: home.js, calendar.js, log.js (sheet), settings.js, onboarding.js. Actions (backup-sheets.js):
-// 'export' (sets state.sync.lastExportAt), 'restore', 'updateSync'.
+// 'export' (sets state.sync.lastExportAt), 'restore', 'updateSync', 'applyProtection' (backup password or none).
 
 const routes = new Map();
 const actions = new Map();
