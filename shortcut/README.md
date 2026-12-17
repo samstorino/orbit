@@ -28,7 +28,9 @@ Input: `{v: 1, sv, backup?, calendar: {name, alert, events: [{start, end}]}}`, d
    (Backup, App Shortcut Version, Calendar Payload, Event Name, Alert, Events, Event Start,
    Event End) so bindings are readable.
 2. If `backup` has a value: Get File `Shortcuts/Cycle/backup.enc` (no error if missing). If found,
-   save it as `Shortcuts/Cycle/backup-prev.enc`. Then save `backup` as `Shortcuts/Cycle/backup.enc`.
+   Get Text reads its contents into a Text item, which is saved as `Shortcuts/Cycle/backup-prev.enc`.
+   Then save `backup` as `Shortcuts/Cycle/backup.enc`. Saving the file item itself kept its own
+   name and ignored `backup-prev.enc` (round 3); saving text to a path is what works.
    Both saves overwrite without asking.
 3. Find Calendar Events (all calendars) with Title is `calendar.name` and Start Date is today;
    Remove Events if any. Then the same with Start Date is in the next 730 days. "Is today" is there
@@ -58,9 +60,9 @@ The on-device check must target these:
 | Get Dictionary from Input (`detect.dictionary`) | Parses the JSON text from Shortcut Input. |
 | Get Dictionary Value (`getvalueforkey`) | Keys read off a nested dictionary and off Repeat Item. |
 | If (`conditional`) | `has any value` (100) on the backup text and on Get File output; `is` (4) on Alert read as Text; `is greater than` (2) with `WFNumberValue` on App Shortcut Version read as Number. Round 1 showed these red without the Text/Number coercion. |
-| Get File (`documentpicker.open`) | `WFGetFilePath: /Cycle/backup.enc` with `WFShowFilePicker: false`, `WFFileErrorIfNotFound: false`: returns nothing (no error) on the first run. |
-| Save File of a file (`documentpicker.save`) | Re-saving the fetched file under a new name gives `backup-prev.enc` with the old contents. |
-| Save File of text | The file is named exactly `backup.enc`, not `backup.enc.txt`. |
+| Get File (`documentpicker.open`) | `WFGetFilePath: Cycle/backup.enc` (no leading slash, as in Apple exports) with `WFShowFilePicker: false`, `WFFileErrorIfNotFound: false`: finds the file, and returns nothing (no error) on the first run. |
+| Get Text (`gettext`) | `WFTextActionText` = the file read as Text gives the file's contents. |
+| Save File of text | Passed in round 3: the file is named exactly `backup.enc`. Build 4 saves `backup-prev.enc` the same way. |
 | Find Calendar Events (`filter.calendarevents`) | Bounded Start Date row: `is today` (1002) and `is in the next 730 days` (1000, Unit 16). Title row: `is` (4) with the name as a variable in `Values.String`. Shows as two conditions with "All". Finds events in every calendar, including Google. |
 | Remove Events (`removeevents`) | Removes without a prompt once "Allow Deleting Without Confirmation" is on (Settings > Apps > Shortcuts > Advanced). If it still asks every run, that is the main blocker. |
 | Repeat with Each (`repeat.each`) | Iterates the `events` array; `Repeat Item` is a dictionary. |
@@ -121,3 +123,12 @@ replaced them with no duplicates. Remove Events asked for confirmation while "Al
 Without Confirmation" was off, so turning it on is a required onboarding step. Preset "1 day
 before" fired at midnight; build 3 switches to 9 AM custom alerts (recheck item 1's alert and
 item 3).
+
+**Round 3 (build 3):** After several runs, `Shortcuts/Cycle/` held only `backup.enc`, with no
+`backup-prev.enc`. The rotation failed silently: either Save File kept the fetched file's own name
+(overwriting backup.enc with itself) or Get File returned nothing. Build 4 fixes both suspects: Get
+File uses the Apple-export path form `Cycle/backup.enc`, and the old contents go through Get Text so
+`backup-prev.enc` is saved as text to a path, the same as the working `backup.enc` save. Recheck:
+after two runs with a backup, both files exist, and `backup-prev.enc` holds the earlier
+`TEST-BACKUP` time. Also recheck that the first run, with no files at all, is silent (delete the
+`Cycle` folder first). Still pending from build 3: 9 AM custom alerts.

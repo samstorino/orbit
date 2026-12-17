@@ -27,6 +27,8 @@ UNSIGNED = os.path.join(HERE, "Cycle Sync.unsigned.shortcut")
 # Paths are relative to iCloud Drive/Shortcuts/.
 BACKUP_PATH = "/Cycle/backup.enc"
 BACKUP_PREV_PATH = "/Cycle/backup-prev.enc"
+# Get File takes the path without the leading slash (as in Apple-built exports).
+BACKUP_GET_PATH = BACKUP_PATH.lstrip("/")
 
 # Values the app may send in calendar.alert -> days before the event's first day. The alert
 # fires at ALERT_TIME on that day (a preset "1 day before" on an all-day event fires at
@@ -249,15 +251,22 @@ def build_actions(version):
     # 2. Backup rotation: backup.enc -> backup-prev.enc, then write the new backup.
     has_backup = If(coerced(backup_ref, TEXT), HAS_ANY_VALUE)
     old_file = action("documentpicker.open", {"WFShowFilePicker": False,
-                                              "WFGetFilePath": BACKUP_PATH,
-                                              "WFFileErrorIfNotFound": False}, with_uuid=True)
-    old_file_ref = output_ref(old_file, "File")
+                                              "WFGetFilePath": BACKUP_GET_PATH,
+                                              "WFFileErrorIfNotFound": False,
+                                              "CustomOutputName": "Old Backup File"}, with_uuid=True)
+    old_file_ref = output_ref(old_file)
     has_old = If(old_file_ref, HAS_ANY_VALUE)
+    # Saving the fetched file keeps its own name (backup.enc) and ignores the path's file
+    # name, so backup-prev.enc never appeared (device round 3). Read its contents into a
+    # Text item first: saving text to a path is the case that works (the new backup).
+    old_text = action("gettext", {"WFTextActionText": text(coerced(old_file_ref, TEXT)),
+                                  "CustomOutputName": "Old Backup"}, with_uuid=True)
     actions += [
         has_backup.start,
         old_file,
         has_old.start,
-        action("documentpicker.save", {"WFInput": attachment(old_file_ref),
+        old_text,
+        action("documentpicker.save", {"WFInput": attachment(output_ref(old_text)),
                                        "WFAskWhereToSave": False,
                                        "WFFileDestinationPath": BACKUP_PREV_PATH,
                                        "WFSaveFileOverwrite": True}),
@@ -415,9 +424,18 @@ def check(path, version):
     expect(all(s["WFAskWhereToSave"] is False and s["WFSaveFileOverwrite"] is True for s in saves),
            "saves overwrite without asking")
     opens = [p for i, p in acts if i == "documentpicker.open"]
-    expect(len(opens) == 1 and opens[0]["WFGetFilePath"] == BACKUP_PATH
+    expect(len(opens) == 1 and opens[0]["WFGetFilePath"] == "Cycle/backup.enc"
            and opens[0]["WFShowFilePicker"] is False and opens[0]["WFFileErrorIfNotFound"] is False,
            "Get File reads backup.enc silently")
+    # backup-prev.enc is saved from a Text item holding the old file's contents, like the new backup.
+    texts = {p["UUID"]: p for i, p in acts if i == "gettext"}
+    prev_src = saves[0]["WFInput"]["Value"]["OutputUUID"]
+    expect(prev_src in texts, "backup-prev.enc is saved from Get Text, not the file item")
+    token = texts[prev_src]["WFTextActionText"]["Value"]
+    expect(token["string"] == OBJ and token["attachmentsByRange"]["{0, 1}"]["OutputUUID"] == opens[0]["UUID"]
+           and token["attachmentsByRange"]["{0, 1}"]["Aggrandizements"][0]["CoercionItemClass"] == TEXT,
+           "Get Text holds the old backup file's contents as text")
+    expect(saves[1]["WFInput"]["Value"]["OutputUUID"] == uuid_of["Backup"], "backup.enc is the payload backup")
 
     finds = [p for i, p in acts if i == "filter.calendarevents"]
     expect(len(finds) == 2, "two Find Calendar Events")
