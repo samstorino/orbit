@@ -91,3 +91,12 @@ test('rederiveKey: asks (with confirmation), derives, stores; canceled → false
   assert.equal(await rederiveKey({ store, askPassword: async () => null, derive: async () => 1 }), false);
   assert.equal(saved.length, 1);
 });
+
+test('build gets the local date of the sync (decides whether an earlier calendar event is kept)', async () => {
+  const { todayIso } = await import('../src/core/dates.js');
+  const { deps } = fakes();
+  let opts;
+  deps.build = async (_s, _k, _p, o) => { opts = o; return { url: 'u', mode: 'full', droppedYears: [] }; };
+  await createSyncTrigger(deps)('period', { status: 'due' });
+  assert.deepEqual(opts, { todayIso: todayIso(deps.now()) });
+});

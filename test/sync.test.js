@@ -96,3 +96,41 @@ test('empty upcoming gives events: []', async () => {
   const p = decode((await buildSyncLink(mkState(), km, { status: 'very_late', upcoming: [], periodLen: 5 })).url);
   assert.deepEqual(p.calendar.events, []);
 });
+
+// Final review item 5 (QA #1). Emulates Petal Sync, which deletes only events starting today or
+// later and then adds the payload's events, over syncs every 1-5 days from on_track through due
+// into late. No two events may overlap, and until the period is late the current cycle keeps an
+// event (dropping upcoming[0] as soon as status is 'due' would delete it on the first due-day sync).
+test('Shortcut emulation: no stacked events and the due period keeps its event, any sync cadence', async () => {
+  const { seedState } = await import('../src/ui/dev-seed.js');
+  const { predictFromState } = await import('../src/ui/model.js');
+  const { applySyncResult } = await import('../src/core/sync.js');
+  const { addDays, fromDay } = await import('../src/core/dates.js');
+  const T0 = '2026-12-17';
+  for (const every of [1, 2, 3, 5]) {
+    let state = seedState('on_track', T0);
+    state.sync = {};
+    let cal = [];
+    const seen = new Set();
+    for (let k = 0; k <= 30; k += every) {
+      const t = addDays(T0, k);
+      const m = predictFromState(state, t);
+      const r = await buildSyncLink(state, km, m.prediction, { todayIso: t });
+      cal = cal.filter((e) => e.start < t).concat(decode(r.url).calendar.events);
+      state = applySyncResult(state, r, `${t}T09:00:00.000Z`);
+      const sorted = [...cal].sort((a, b) => (a.start < b.start ? -1 : 1));
+      for (let i = 1; i < sorted.length; i++) {
+        assert.ok(sorted[i].start > sorted[i - 1].end, `every ${every}d, ${t} (${m.prediction.status}): ${JSON.stringify(sorted)}`);
+      }
+      const s = m.prediction.status;
+      seen.add(s);
+      if (s === 'on_track' || s === 'due') {
+        const lastStart = m.periods.at(-1).start;
+        const u0 = m.prediction.upcoming[0];
+        assert.ok(cal.some((e) => e.start > fromDay(lastStart + 10) && e.start <= fromDay(u0.latest)),
+          `every ${every}d, ${t} (${s}): current cycle has no event: ${JSON.stringify(cal)}`);
+      }
+    }
+    assert.ok(seen.has('due') && seen.has('late'), [...seen].join(','));
+  }
+});

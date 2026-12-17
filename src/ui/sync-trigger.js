@@ -3,6 +3,7 @@
 // so the flow is unit-tested without IndexedDB or navigation.
 import { buildSyncLink, applySyncResult, syncGate, syncModeOf } from '../core/sync.js';
 import { newKeyMaterial } from '../core/backup.js';
+import { todayIso } from '../core/dates.js';
 
 export function createSyncTrigger({
   store, getState, open = (url) => { location.href = url; }, now = () => new Date(), build = buildSyncLink,
@@ -15,7 +16,7 @@ export function createSyncTrigger({
     const gate = syncGate({ change, mode: syncModeOf(state), hasKey: !!key, forceShortcut });
     if (gate !== 'send') return { outcome: gate };
 
-    const result = await build(state, key, prediction);
+    const result = await build(state, key, prediction, { todayIso: todayIso(now()) });
     // Merge only the sync record into the latest state, so edits made meanwhile survive.
     const next = applySyncResult(getState(), result, now().toISOString());
     await store.saveState(next);

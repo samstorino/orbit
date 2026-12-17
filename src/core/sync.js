@@ -1,5 +1,6 @@
 import { encryptState } from './backup.js';
 import { fromDay } from './dates.js';
+import { buildPeriods } from './periods.js';
 import { SHORTCUT_VERSION } from '../version.js';
 
 const URL_PREFIX = 'shortcuts://run-shortcut?name=Petal%20Sync&input=text&text=';
@@ -63,40 +64,65 @@ export function trimNotice(sync = {}) {
   return years.length ? { mode: 'trimmed', years } : null;
 }
 
-// Once upcoming[0]'s window has begun (due, late, very_late: its predicted start is today or
-// earlier), it is a rolling estimate that moves forward each day. The event sent for it already
-// starts before today and the Shortcut only deletes events from today on, so re-sending it would
-// stack a moved copy on the earlier one. Predict gives at most 3 periods.
+// Petal Sync deletes only events starting today or later, then adds the payload's events. Once
+// upcoming[0]'s window has begun (due, late, very_late), it is a rolling estimate that moves forward
+// each day, so re-sending it can stack a moved copy on the event sent earlier. That only happens
+// while the earlier event survives, i.e. starts before today: `kept` (see keptEvent). While late
+// (and very_late) upcoming[0] is never re-sent; while due it is omitted only when kept, so a sync
+// on a due day before the sent event's start (which Petal Sync deletes) still re-adds it.
+// Predict gives at most 3 periods.
 export const MAX_HORIZON = 3;
-const WINDOW_BEGUN = new Set(['due', 'late', 'very_late']);
-export function calendarEvents(prediction, horizon) {
+const PAST_DUE = new Set(['late', 'very_late']);
+export function omitsFirst(status, kept) {
+  return PAST_DUE.has(status) || (status === 'due' && kept);
+}
+export function calendarEvents(prediction, horizon, kept = false) {
   const upcoming = prediction.upcoming ?? [];
-  return (WINDOW_BEGUN.has(prediction.status) ? upcoming.slice(1) : upcoming)
+  return (omitsFirst(prediction.status, kept) ? upcoming.slice(1) : upcoming)
     .slice(0, Math.min(horizon ?? MAX_HORIZON, MAX_HORIZON));
 }
 
-export function applySyncResult(state, { mode, droppedYears }, nowIso) {
+// state.sync.calendarFirst = { start, cycle }: the first event of the current cycle's period that
+// is in the calendar (start ISO) and the period start it was predicted from (cycle ISO). It is
+// still there after today's sync when it starts before today and the cycle hasn't changed.
+export function keptEvent(sync = {}, cycleIso, todayIso) {
+  const f = sync.calendarFirst;
+  return Boolean(f && cycleIso && todayIso && f.cycle === cycleIso && f.start < todayIso);
+}
+
+export function applySyncResult(state, { mode, droppedYears, calendarFirst }, nowIso) {
   const sync = { ...state.sync, lastSentAt: nowIso };
   delete sync.lastTrim;
+  delete sync.calendarFirst;
+  if (calendarFirst) sync.calendarFirst = calendarFirst;
   if (mode === 'calendar-only' || droppedYears.length) sync.lastTrim = { mode, droppedYears: [...droppedYears] };
   return { ...state, sync };
 }
 
 // ---------- link ----------
 
-function buildCalendar(state, prediction) {
+// → { calendar, calendarFirst } (calendarFirst: see keptEvent; recorded by applySyncResult).
+function buildCalendar(state, prediction, todayIso) {
   const { eventName, alert, horizon } = state.settings;
-  const events = calendarEvents(prediction, horizon).map((u) => ({
+  const last = buildPeriods(state.days ?? {}).periods.at(-1);
+  const cycle = last ? fromDay(last.start) : null;
+  const kept = keptEvent(state.sync, cycle, todayIso);
+  const omitted = omitsFirst(prediction.status, kept);
+  const events = calendarEvents(prediction, horizon, kept).map((u) => ({
     start: fromDay(u.start),
     end: fromDay(u.start + prediction.periodLen - 1),
   }));
-  return { name: eventName, alert, events };
+  let calendarFirst;
+  if (omitted) calendarFirst = kept ? state.sync.calendarFirst : undefined;
+  else if (events.length && cycle) calendarFirst = { start: events[0].start, cycle };
+  return { calendar: { name: eventName, alert, events }, calendarFirst };
 }
 
 const makeUrl = (payload) => URL_PREFIX + encodeURIComponent(JSON.stringify(payload));
 
-export async function buildSyncLink(state, keyMaterial, prediction) {
-  const calendar = buildCalendar(state, prediction);
+// opts.todayIso: the local date of this sync (decides whether an earlier event is kept).
+export async function buildSyncLink(state, keyMaterial, prediction, { todayIso } = {}) {
+  const { calendar, calendarFirst } = buildCalendar(state, prediction, todayIso);
   const base = { v: 1, sv: SHORTCUT_VERSION };
   const days = { ...state.days };
   const droppedYears = [];
@@ -106,7 +132,7 @@ export async function buildSyncLink(state, keyMaterial, prediction) {
     const backup = await encryptState({ ...state, days }, keyMaterial);
     const url = makeUrl({ ...base, backup, calendar });
     if (url.length <= URL_CAP) {
-      return { url, payloadBytes: url.length - URL_PREFIX.length, mode: 'full', droppedYears };
+      return { url, payloadBytes: url.length - URL_PREFIX.length, mode: 'full', droppedYears, calendarFirst };
     }
     if (years.length <= 1) break;
     const oldest = years.shift();
@@ -115,5 +141,5 @@ export async function buildSyncLink(state, keyMaterial, prediction) {
   }
 
   const url = makeUrl({ ...base, calendar });
-  return { url, payloadBytes: url.length - URL_PREFIX.length, mode: 'calendar-only', droppedYears };
+  return { url, payloadBytes: url.length - URL_PREFIX.length, mode: 'calendar-only', droppedYears, calendarFirst };
 }

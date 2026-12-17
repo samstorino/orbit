@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  shouldSync, staleBackup, trimNotice, calendarEvents, applySyncResult, STALE_MS, syncGate, syncModeOf,
+  shouldSync, staleBackup, trimNotice, calendarEvents, applySyncResult, STALE_MS, syncGate, syncModeOf, keptEvent,
 } from '../src/core/sync.js';
 
 test('shouldSync: period, calendar/cycle settings, answers and Back up now sync; tags never do', () => {
@@ -93,21 +93,29 @@ const up = (n) => Array.from({ length: n }, (_, i) => ({ start: 100 + i * 28, ea
 test('calendarEvents: horizon defaults to 3 and caps the list', () => {
   assert.deepEqual(calendarEvents({ status: 'on_track', upcoming: up(3) }, undefined).map((u) => u.start), [100, 128, 156]);
   assert.deepEqual(calendarEvents({ status: 'on_track', upcoming: up(3) }, 2).map((u) => u.start), [100, 128]);
-  assert.deepEqual(calendarEvents({ status: 'due', upcoming: up(3) }, 3).length, 2, 'due: upcoming[0] omitted');
+  assert.deepEqual(calendarEvents({ status: 'due', upcoming: up(3) }, 3).length, 3, 'due, nothing kept');
+  assert.deepEqual(calendarEvents({ status: 'due', upcoming: up(3) }, 3, true).length, 2, 'due, earlier event kept');
 });
 
-// Final review item 5 (QA #1): once the predicted window has begun (due, late, very_late), the event
-// already sent for upcoming[0] starts before today, so the Shortcut (which deletes only events from
-// today on) keeps it. Re-sending a rolled-forward upcoming[0] would stack a second event on it.
-test('calendarEvents: during a simulated due window, upcoming[0] is never re-sent', () => {
-  // Day 100 predicted; the rolling estimate moves forward each day once due.
+// Final review item 5 (QA #1): once the predicted window has begun, an event sent earlier that
+// starts before today survives the Shortcut (it deletes only events from today on); re-sending the
+// rolled-forward upcoming[0] would stack a second event on it. See also test/sync.test.js.
+test('calendarEvents: while due, upcoming[0] is omitted when an earlier event for it is kept', () => {
   for (let today = 100; today <= 104; today++) {
     const upcoming = [{ start: today + 1, earliest: 98, latest: today + 3 }, { start: 128 }, { start: 156 }];
-    const sent = calendarEvents({ status: 'due', upcoming }, 3).map((u) => u.start);
-    assert.deepEqual(sent, [128, 156], `day ${today}`);
-    assert.ok(sent.every((s) => s > today + 3), 'nothing overlaps the event sent before the window began');
+    assert.deepEqual(calendarEvents({ status: 'due', upcoming }, 3, true).map((u) => u.start), [128, 156], `day ${today}`);
+    assert.deepEqual(calendarEvents({ status: 'due', upcoming }, 3, false).map((u) => u.start), [today + 1, 128, 156],
+      'nothing kept (the earlier event starts today or later and is deleted): re-send it');
   }
-  assert.deepEqual(calendarEvents({ status: 'on_track', upcoming: up(3) }, 3).map((u) => u.start), [100, 128, 156]);
+  assert.deepEqual(calendarEvents({ status: 'on_track', upcoming: up(3) }, 3, true).map((u) => u.start), [100, 128, 156]);
+});
+
+test('keptEvent: the first event sent for this cycle starts before today', () => {
+  const sync = { calendarFirst: { start: '2026-12-24', cycle: '2026-11-24' } };
+  assert.equal(keptEvent(sync, '2026-11-24', '2026-12-25'), true);
+  assert.equal(keptEvent(sync, '2026-11-24', '2026-12-24'), false, 'starts today: Petal Sync deletes it');
+  assert.equal(keptEvent(sync, '2026-12-26', '2026-12-30'), false, 'a new period was logged since');
+  assert.equal(keptEvent({}, '2026-11-24', '2026-12-30'), false);
 });
 
 test('calendarEvents: horizon above 3 is capped at 3', () => {
@@ -127,6 +135,9 @@ test('applySyncResult: records lastSentAt and the trim, without mutating the inp
   assert.deepEqual(a.sync, { lastChangeAt: 'x', lastSentAt: now });
   const b = applySyncResult(state, { mode: 'calendar-only', droppedYears: [] }, now);
   assert.deepEqual(b.sync.lastTrim, { mode: 'calendar-only', droppedYears: [] });
+  const first = { start: '2026-12-24', cycle: '2026-11-24' };
+  assert.deepEqual(applySyncResult(state, { mode: 'full', droppedYears: [], calendarFirst: first }, now).sync.calendarFirst, first);
+  assert.equal('calendarFirst' in applySyncResult({ ...state, sync: { calendarFirst: first } }, { mode: 'full', droppedYears: [] }, now).sync, false);
   const c = applySyncResult(state, { mode: 'full', droppedYears: [2012] }, now);
   assert.deepEqual(c.sync.lastTrim, { mode: 'full', droppedYears: [2012] });
   assert.deepEqual(state.sync.lastTrim, { mode: 'full', droppedYears: [2010] });
