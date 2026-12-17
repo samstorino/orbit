@@ -3,7 +3,8 @@
 import { addDays } from '../core/dates.js';
 import { defaultState } from '../store/db.js';
 
-export const SEEDS = ['on_track', 'period', 'late', 'very_late', 'paused', 'awaiting', 'no_data', 'stale', 'trim'];
+export const SEEDS = ['on_track', 'period', 'due', 'late', 'very_late', 'long_gap', 'no_prediction', 'paused', 'awaiting',
+  'no_data', 'stale', 'manual_stale', 'trim'];
 
 const LENGTHS = [28, 27, 29, 28, 30, 28]; // oldest → newest completed cycles
 
@@ -21,18 +22,25 @@ export function seedState(name, todayIso, now = new Date()) {
   const state = defaultState();
   const hoursAgo = (h) => new Date(now.getTime() - h * 3600000).toISOString();
   state.sync = { lastSentAt: hoursAgo(20), lastChangeAt: hoursAgo(2) };
+  state.settings.syncMode = 'shortcut';
   const T = (n) => addDays(todayIso, n);
 
   switch (name) {
     case 'no_data':
       state.sync = {};
+      delete state.settings.syncMode;
       break;
     case 'on_track':
     case 'stale':
+    case 'manual_stale':
     case 'trim':
       state.days = history(T(-22));
       state.days[todayIso] = { symptoms: ['Bloating', 'Tender breasts'], moods: ['Calm'] };
       if (name === 'stale') state.sync.lastSentAt = hoursAgo(24 * 20);
+      if (name === 'manual_stale') {
+        delete state.settings.syncMode;
+        state.sync = { lastExportAt: hoursAgo(24 * 12), lastChangeAt: hoursAgo(2) };
+      }
       if (name === 'trim') state.sync.lastTrim = { mode: 'full', droppedYears: [2014, 2015] };
       break;
     case 'period':
@@ -40,11 +48,20 @@ export function seedState(name, todayIso, now = new Date()) {
       for (const n of [1, 2, 3]) delete state.days[T(n)];
       state.days[todayIso] = { flow: 'heavy', symptoms: ['Cramps', 'Tired'], moods: [] };
       break;
+    case 'due':
+      state.days = history(T(-29));
+      break;
     case 'late':
       state.days = history(T(-35));
       break;
     case 'very_late':
       state.days = history(T(-50));
+      break;
+    case 'long_gap':
+      state.days = history(T(-65));
+      break;
+    case 'no_prediction':
+      state.days = history(T(-95));
       break;
     case 'paused':
       state.days = history(T(-40));

@@ -3,12 +3,13 @@
 import { todayIso } from '../core/dates.js';
 import { shouldSync } from '../core/sync.js';
 import { newKeyMaterial } from '../core/backup.js';
+import { buildPeriods } from '../core/periods.js';
 import * as db from '../store/db.js';
 import { APP_VERSION } from '../version.js';
 import { predictFromState, pruneAnswers } from './model.js';
-import { createSyncTrigger } from './sync-trigger.js';
+import { createSyncTrigger, rederiveKey } from './sync-trigger.js';
 import { getRoute, getAction, parseRoute, routeHash, TABS } from './registry.js';
-import { askPassword, icon, toast } from './dom.js';
+import { askPassword, esc, icon, openSheet, toast } from './dom.js';
 import './home.js';
 import './placeholders.js';
 // Task 9 screens go here, after placeholders.js, so they replace them:
@@ -21,13 +22,14 @@ const DEV_HOSTS = new Set(['localhost', '127.0.0.1', '[::1]']);
 const isDev = DEV_HOSTS.has(location.hostname);
 
 // In-memory store for ?seed= (dev only): nothing is persisted, sync links are not opened.
-function memoryStore(initial) {
-  let state = initial, key = null;
+// &nokey=1 simulates a phone without a stored backup key.
+function memoryStore(initial, { noKey = false } = {}) {
+  let state = initial, key = null, keyless = noKey;
   return {
     loadState: async () => structuredClone(state),
     saveState: async (s) => { s.sync = { ...s.sync, lastChangeAt: new Date().toISOString() }; state = structuredClone(s); },
-    loadKey: async () => (key ??= await newKeyMaterial('dev', 1000)),
-    saveKey: async (k) => { key = k; },
+    loadKey: async () => (keyless ? key : (key ??= await newKeyMaterial('dev', 1000))),
+    saveKey: async (k) => { key = k; keyless = false; },
   };
 }
 
@@ -37,7 +39,11 @@ async function pickStore() {
   if (seed && isDev) {
     const { seedState } = await import('./dev-seed.js');
     const s = seedState(seed, todayIso());
-    if (s) return { store: memoryStore(s), dev: seed };
+    if (s) {
+      // &lastsent=N: pretend the last sent backup held N periods (exercises the fewer-periods guard).
+      if (url.searchParams.has('lastsent')) s.sync.lastSentPeriodCount = Number(url.searchParams.get('lastsent'));
+      return { store: memoryStore(s, { noKey: url.searchParams.has('nokey') }), dev: seed };
+    }
   } else if (url.searchParams.has('seed')) {
     url.searchParams.delete('seed'); // ignored outside localhost
     history.replaceState(null, '', url);
@@ -60,19 +66,77 @@ async function boot() {
   nav.setAttribute('aria-label', 'Tabs');
   document.getElementById('app').replaceChildren(screen, nav);
 
+  // iOS can refuse a shortcuts:// navigation that doesn't come straight from a tap (we get here
+  // after several awaits). If the page is still showing 1.5 s later, offer a real button.
+  function openSyncLink(url) {
+    location.href = url;
+    setTimeout(() => {
+      if (document.visibilityState !== 'visible') return;
+      openSheet({
+        title: 'Send to Petal Sync',
+        body: '<p>Tap to open Petal Sync and finish the backup.</p>' +
+          `<a class="btn block" href="${esc(url)}" data-act="go">Send to Petal Sync</a>`,
+        onAction: (_act, _b, { close }) => setTimeout(close, 300),
+      });
+    }, 1500);
+  }
+
   const triggerSync = createSyncTrigger({
     store,
-    askPassword,
-    open: dev ? (url) => toast(`Dev seed: sync link built (${Math.round(url.length / 1024)} KB), not opened.`) : undefined,
+    getState: () => state,
+    open: dev ? (url) => toast(`Dev seed: sync link built (${Math.round(url.length / 1024)} KB), not opened.`) : openSyncLink,
   });
 
-  async function sync() {
+  const choice = (title, text, buttons) => openSheet({
+    title,
+    body: `<p>${esc(text)}</p>${buttons.map((b, i) => `<button class="btn block ${i ? 'o' : ''}" data-act="${i}">${esc(b.label)}</button>`).join('')}`,
+    onAction: (act, _b, { close }) => { close(); buttons[Number(act)]?.run(); },
+  });
+
+  // No stored key ≈ this phone's storage was wiped (key and data share one store). Never derive a
+  // key behind an automatic sync: that would overwrite the only backup with an empty history.
+  function restoreOrSetup(change) {
+    const buttons = [
+      { label: 'Restore from backup', run: () => ctx().action('restore') },
+      { label: 'Set up backups', run: () => navigate('onboarding') },
+    ];
+    if (change === 'backupNow') {
+      buttons.push({
+        label: 'Use my backup password',
+        run: async () => { if (await rederiveKey({ store, askPassword })) sync('backupNow'); },
+      });
+    }
+    choice('Restore or set up', "Backups aren't set up on this phone. If you've used Petal before, restore your backup first; " +
+      (change === 'backupNow' ? 'entering your password instead replaces the backup in iCloud with what is on this phone.' : 'nothing was sent.'), buttons);
+  }
+
+  const periodCounts = () => [buildPeriods(state.days ?? {}).periods.length, state.sync?.lastSentPeriodCount];
+
+  async function sync(change = 'backupNow', opts = {}) {
+    let r;
     try {
-      const saved = await triggerSync(state, model.prediction);
-      if (saved) { state = saved; refresh(); }
+      r = await triggerSync(change, model.prediction, opts);
     } catch (e) {
       console.error(e);
       toast("Couldn't start the backup. Try again from Settings.");
+      return;
+    }
+    const [now, last] = periodCounts();
+    switch (r.outcome) {
+      case 'sent': state = r.state; refresh(); break;
+      case 'no_key': restoreOrSetup(change); break;
+      case 'fewer_periods':
+        choice('Backup not sent', `This phone has ${now} periods but your last backup had ${last}, so Petal didn't replace it. ` +
+          'If data is missing, restore your backup. If you deleted periods on purpose, use Back up now in Settings.',
+        [{ label: 'Restore from backup', run: () => ctx().action('restore') }, { label: 'Export backup', run: () => ctx().action('export') }]);
+        break;
+      case 'confirm_fewer':
+        choice('Send a smaller backup?', `Your last backup had ${last} periods; this phone has ${now}. Sending replaces that backup.`,
+          [{ label: 'Send anyway', run: () => sync('backupNow', { confirmed: true }) },
+            { label: 'Restore from backup', run: () => ctx().action('restore') }]);
+        break;
+      case 'manual': if (change === 'backupNow') ctx().action('export'); break;
+      default: break;
     }
   }
 
@@ -82,7 +146,7 @@ async function boot() {
     await store.saveState(next);
     state = next;
     refresh();
-    if (shouldSync(change)) await sync();
+    if (shouldSync(change)) await sync(change);
   }
 
   const navigate = (name, params) => { location.hash = routeHash(name, params); };
@@ -143,7 +207,16 @@ async function boot() {
   route();
 
   if ('serviceWorker' in navigator && (!isDev || new URLSearchParams(location.search).has('sw'))) {
-    navigator.serviceWorker.register(`./sw.js?v=${encodeURIComponent(APP_VERSION)}`).catch((e) => console.warn('SW', e));
+    // A release changes sw.js (its VERSION); the new worker takes over and we reload onto it once.
+    const hadController = !!navigator.serviceWorker.controller;
+    let reloaded = false;
+    navigator.serviceWorker.addEventListener('controllerchange', () => {
+      if (!hadController || reloaded) return;
+      reloaded = true;
+      toast('Petal was updated.');
+      setTimeout(() => location.reload(), 600);
+    });
+    navigator.serviceWorker.register('./sw.js').catch((e) => console.warn('SW', e));
   }
 }
 

@@ -8,7 +8,8 @@ import {
   parseOnboarding, nextParams, backParams, progress, validatePeriodStarts, applyPeriodStarts,
 } from './onboarding-model.js';
 import { ALERTS, HORIZONS, editSetting, setSyncMode, syncModeOf, validatePassword, yearsText } from './settings-model.js';
-import { filePasswordForm, runRestore } from './backup-sheets.js';
+import { filePasswordForm, runRestore, confirmFirstSync, restoreSheet } from './backup-sheets.js';
+import { buildPeriods } from '../core/periods.js';
 import { SHORTCUT_URL, DEFAULT_CALENDAR_HELP } from './settings.js';
 
 // Unsaved answers kept across re-renders until the password step saves them with the key.
@@ -88,6 +89,12 @@ function stepView(o, ctx) {
         '<button class="card choice" data-act="chooseManual"><h3>Just track in the app</h3>' +
         '<p>No Shortcut and no calendar. Export an encrypted backup file from Settings now and then.</p></button>',
       foot: '',
+    };
+    case 'restoreOffer': return {
+      icon: 'cloud', title: 'Used Petal before?',
+      lead: 'This phone has no periods logged. If you have a Petal backup, restore it first: the first sync replaces the backup in iCloud with what\'s on this phone.',
+      body: '',
+      foot: '<button class="btn block" data-act="restoreNow">Restore from backup</button><button class="btn o block" data-act="next">Start fresh</button>',
     };
     case 'shortcut': return {
       icon: 'bolt', title: 'Install Petal Sync',
@@ -208,8 +215,13 @@ function handlers(o, ctx, root) {
       if (syncModeOf(ctx.state) !== 'manual') await ctx.commit(setSyncMode(ctx.state, 'manual'), 'settings');
       go({ mode: 'manual' });
     },
+    restoreNow: () => restoreSheet(ctx), // after a restore this step drops out (data no longer empty)
     // Switch to shortcut mode and send in one commit: 'backupNow' saves first, then opens Petal Sync.
+    // The very first sync from this phone overwrites the iCloud backup, so it is confirmed first.
     test: async () => {
+      const c = await confirmFirstSync(ctx.state);
+      if (c === 'restore') return restoreSheet(ctx);
+      if (c !== 'send') return;
       draft.testRan = true;
       await ctx.commit(setSyncMode(ctx.state, 'shortcut'), 'backupNow');
     },
@@ -238,7 +250,9 @@ function handlers(o, ctx, root) {
 
 registerRoute('onboarding', {
   render(root, ctx, params) {
-    const o = parseOnboarding(params, navigator.standalone === true || matchMedia('(display-mode: standalone)').matches);
+    const standalone = navigator.standalone === true || matchMedia('(display-mode: standalone)').matches;
+    const empty = buildPeriods(ctx.state.days ?? {}).periods.length === 0;
+    const o = parseOnboarding(params, standalone, { empty });
     root.className = 'screen ob';
     root.innerHTML = draw(o, ctx);
     const h = handlers(o, ctx, root);

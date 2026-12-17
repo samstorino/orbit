@@ -54,35 +54,47 @@ export function openSheet({ title, body, full = false, onAction = () => {}, onCl
   return { el, close };
 }
 
-// Resolves to the chosen ISO date, or null.
+const showErr = (el, msg) => { el.querySelector('.err').textContent = msg; };
+
+// Resolves to the chosen ISO date, or null. iOS's date wheel ignores `max`, so it is checked here.
 export function pickDate({ title, text, max, label = 'Save' }) {
   return new Promise((resolve) => {
     let value = null;
     openSheet({
       title,
       body: `${text ? `<p>${esc(text)}</p>` : ''}<input class="field" type="date" ${max ? `max="${esc(max)}"` : ''} value="${esc(max ?? '')}">` +
-        `<button class="btn block" data-act="ok">${esc(label)}</button>`,
+        `<p class="err" role="alert"></p><button class="btn block" data-act="ok">${esc(label)}</button>`,
       onAction: (act, _b, { el, close }) => {
         const v = el.querySelector('input').value;
-        if (act === 'ok' && v) { value = v; close(); }
+        if (act !== 'ok') return;
+        if (!v) return showErr(el, 'Pick a date.');
+        if (max && v > max) return showErr(el, "That's in the future. Pick today or an earlier day.");
+        value = v;
+        close();
       },
       onClose: () => resolve(value),
     });
   });
 }
 
-// Resolves to the password, or null if canceled.
-export function askPassword() {
+// Resolves to the password, or null if canceled. With confirm: true (any time a new key is derived
+// from it) the password must be typed twice, so a typo can't silently change the backup password.
+export function askPassword({ confirm = false, text } = {}) {
   return new Promise((resolve) => {
     let value = null;
     openSheet({
       title: 'Backup password',
-      body: '<p>Petal needs your backup password again to encrypt backups on this phone. It\'s saved in your Passwords app if you followed setup.</p>' +
-        '<input class="field" type="password" autocomplete="current-password" placeholder="Password">' +
-        '<button class="btn block" data-act="ok">Continue</button>',
+      body: `<p>${esc(text ?? "Enter your backup password. It's saved in your Passwords app if you followed setup.")}</p>` +
+        '<input class="field" type="password" name="pw" autocomplete="current-password" placeholder="Password">' +
+        (confirm ? '<input class="field" type="password" name="pw2" autocomplete="off" placeholder="Type it again" style="margin-top:8px">' : '') +
+        '<p class="err" role="alert"></p><button class="btn block" data-act="ok">Continue</button>',
       onAction: (act, _b, { el, close }) => {
-        const v = el.querySelector('input').value;
-        if (act === 'ok' && v) { value = v; close(); }
+        if (act !== 'ok') return;
+        const v = el.querySelector('[name=pw]').value;
+        if (!v) return showErr(el, 'Enter your password.');
+        if (confirm && v !== el.querySelector('[name=pw2]').value) return showErr(el, "The passwords don't match.");
+        value = v;
+        close();
       },
       onClose: () => resolve(value),
     });

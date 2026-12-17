@@ -7,7 +7,7 @@ import {
   ALERTS, HORIZONS, FACTORS, syncModeOf, setSyncMode, editSetting, activeFactor, startFactor, endFactor,
   factorSummary, backupStatus,
 } from './settings-model.js';
-import { exportFlow, verifySheet, restoreSheet, passwordSheet } from './backup-sheets.js';
+import { exportFlow, verifySheet, restoreSheet, passwordSheet, confirmFirstSync } from './backup-sheets.js';
 
 export const SHORTCUT_URL = 'shortcut/Petal%20Sync.shortcut';
 export const DEFAULT_CALENDAR_HELP = 'Petal Sync adds events to your default calendar. To choose it, open the Settings app, ' +
@@ -163,7 +163,11 @@ function manualSheet(ctx) {
 
 function handlers(ctx) {
   return {
-    backupNow: () => ctx.sync(),
+    backupNow: async () => {
+      const c = await confirmFirstSync(ctx.state);
+      if (c === 'send') ctx.sync('backupNow');
+      else if (c === 'restore') restoreSheet(ctx);
+    },
     verify: () => verifySheet(ctx),
     export: () => exportFlow(ctx),
     restore: () => restoreSheet(ctx),

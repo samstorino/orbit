@@ -90,5 +90,5 @@ test('period starts: 1 to 3 past dates, at least 10 days apart; blanks ignored; 
 test('applyPeriodStarts marks each start as a period day', () => {
   const days = applyPeriodStarts({}, ['2026-10-22', '2026-11-20']);
   assert.deepEqual(buildPeriods(days).periods.length, 2);
-  assert.equal(days['2026-10-22'].flow, 'medium');
+  assert.equal(days['2026-10-22'].flow, 'unspecified');
 });

@@ -1,7 +1,7 @@
 // Pure settings logic: allowed values, validation, reducers and status copy for the Settings
 // screen (settings.js) and onboarding. Every reducer returns a new state and never mutates.
 import { toDay } from '../core/dates.js';
-import { trimNotice } from '../core/sync.js';
+import { trimNotice, syncModeOf } from '../core/sync.js';
 import { fmtShort } from './format.js';
 
 // The Shortcut maps exactly these strings to a 9 AM alert (shortcut/README.md).
@@ -17,7 +17,7 @@ const ISO = /^\d{4}-\d{2}-\d{2}$/;
 const MIN_PASSWORD = 8;
 
 // 'shortcut' only after the Petal Sync setup finished; anything else is manual (export files).
-export const syncModeOf = (state) => (state?.settings?.syncMode === 'shortcut' ? 'shortcut' : 'manual');
+export { syncModeOf };
 
 const withSettings = (state, patch) => {
   const settings = { ...state.settings, ...patch };

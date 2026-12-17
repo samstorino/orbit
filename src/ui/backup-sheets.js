@@ -3,7 +3,7 @@
 import { registerAction } from './registry.js';
 import { askPassword, esc, openSheet, toast } from './dom.js';
 import { exportBackup, deliverFile, browserDownload, openBackup, restoreFromFile, summarizeState, verifyText, changePassword } from './backup-flow.js';
-import { syncModeOf, yearsText } from './settings-model.js';
+import { syncModeOf, yearsText, needsFirstSyncConfirm, FIRST_SYNC_WARNING } from './settings-model.js';
 
 const FILE_HINT = 'Pick <b>backup.enc</b> (iCloud Drive › Shortcuts › Petal) or an exported <b>petal-backup</b> file.';
 
@@ -29,7 +29,9 @@ const doneText = (how) => (how === 'downloaded' ? 'Backup downloaded. Keep it so
 export async function exportFlow(ctx) {
   let r;
   try {
-    r = await exportBackup({ store: ctx.store, state: ctx.state, todayIso: ctx.todayIso, askPassword });
+    // No stored key: the typed password becomes the key, so it is entered twice.
+    const ask = () => askPassword({ confirm: true, text: 'Enter your backup password to encrypt the file. Type it twice so a typo can\'t lock the file.' });
+    r = await exportBackup({ store: ctx.store, state: ctx.state, todayIso: ctx.todayIso, askPassword: ask });
   } catch (e) {
     console.error(e);
     return toast("Couldn't make the backup file. Try again.");
@@ -59,6 +61,7 @@ export async function exportFlow(ctx) {
 }
 
 registerAction('export', (ctx) => exportFlow(ctx));
+registerAction('restore', (ctx) => restoreSheet(ctx));
 
 // ---------- file + password form (verify and restore) ----------
 
@@ -127,6 +130,23 @@ export async function runRestore(ctx, el, button, { beforeConfirm = () => {}, on
   if (r.canceled) return;
   await ctx.commit(r.state, 'restore');
   onRestored(r);
+}
+
+// Before the first Petal Sync from this phone: it overwrites whatever backup.enc is in iCloud.
+// Resolves 'send', 'restore' or null (canceled). Resolves 'send' at once when no confirm is needed.
+export function confirmFirstSync(state) {
+  if (!needsFirstSyncConfirm(state)) return Promise.resolve('send');
+  return new Promise((resolve) => {
+    let choice = null;
+    openSheet({
+      title: 'Replace iCloud backup?',
+      body: `<p>${esc(FIRST_SYNC_WARNING)}</p><p class="hint">Used Petal before on another phone? Restore that backup first.</p>` +
+        '<button class="btn block danger" data-act="send">Replace iCloud backup</button>' +
+        '<button class="btn o block" data-act="restore">Restore from backup instead</button>',
+      onAction: (act, _b, { close }) => { choice = act; close(); },
+      onClose: () => resolve(choice),
+    });
+  });
 }
 
 export function restoreSheet(ctx) {

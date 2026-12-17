@@ -1,7 +1,8 @@
 // Petal service worker: cache-first for every app file, so the app works offline.
-// Registered as sw.js?v=<APP_VERSION>; a new APP_VERSION is a new worker and a new cache.
-// Keep APP_FILES in sync with the repo (test/sw.test.js checks it). dev-seed.js is never cached.
-const VERSION = new URL(self.location.href).searchParams.get('v') || 'dev';
+// VERSION must equal APP_VERSION in src/version.js (test/sw.test.js checks it): bumping it changes
+// this file's bytes, which is how an installed app notices a release. Keep APP_FILES in sync with
+// the repo (also checked). dev-seed.js is never cached.
+const VERSION = '0.1.0';
 const CACHE = `petal-${VERSION}`;
 const APP_FILES = [
   './',
@@ -38,7 +39,10 @@ const APP_FILES = [
 ];
 
 self.addEventListener('install', (e) => {
-  e.waitUntil(caches.open(CACHE).then((c) => c.addAll(APP_FILES.map((f) => encodeURI(f)))).then(() => self.skipWaiting()));
+  // cache: 'reload' skips the browser's HTTP cache so a new version never stores stale files.
+  e.waitUntil(caches.open(CACHE)
+    .then((c) => c.addAll(APP_FILES.map((f) => new Request(encodeURI(f), { cache: 'reload' }))))
+    .then(() => self.skipWaiting()));
 });
 
 self.addEventListener('activate', (e) => {
@@ -47,10 +51,16 @@ self.addEventListener('activate', (e) => {
     .then(() => self.clients.claim()));
 });
 
+const scope = new URL(self.registration.scope);
+// The app page itself: the scope root or index.html, with any query (?seed=…) or hash.
+const isShell = (url) => url.pathname === scope.pathname || url.pathname === `${scope.pathname}index.html`;
+
 self.addEventListener('fetch', (e) => {
   const req = e.request;
-  if (req.method !== 'GET' || new URL(req.url).origin !== self.location.origin) return;
-  // Navigations (any query or hash) get the cached shell.
-  const lookup = req.mode === 'navigate' ? caches.match('./', { cacheName: CACHE, ignoreSearch: true }) : caches.match(req, { cacheName: CACHE });
+  const url = new URL(req.url);
+  if (req.method !== 'GET' || url.origin !== self.location.origin) return;
+  const lookup = req.mode === 'navigate' && isShell(url)
+    ? caches.match('./', { cacheName: CACHE })
+    : caches.match(req, { cacheName: CACHE });
   e.respondWith(lookup.then((hit) => hit || fetch(req)));
 });
