@@ -1,0 +1,230 @@
+// Pure view model for the Today screen (variant 1, Flo-style). Wording: research §2.10 and §6.
+// Input ctx: { state, today, todayIso, periods, prediction } (see model.js predictFromState).
+// Strings may hold <b> markup; everything user-entered is escaped by the renderer.
+import { fromDay, toDay, todayIso as isoOf } from '../core/dates.js';
+import { activeFactor } from '../core/predict.js';
+import { staleBackup, trimNotice } from '../core/sync.js';
+import { fmtShort, fmtWeekday, fmtLong, fmtRange, plural, weekdayOf } from './format.js';
+
+const BLEED = new Set(['light', 'medium', 'heavy']);
+const FLOW_LABEL = { spotting: 'Spotting', light: 'Light flow', medium: 'Medium flow', heavy: 'Heavy flow' };
+
+export const PHASES = {
+  menstrual: { title: 'Period', text: 'Cramps and tiredness are common in the first two days. Most periods last 3 to 7 days.' },
+  follicular: { title: 'Follicular phase', text: 'In the days after a period, many people notice their energy and mood lifting. It varies a lot from person to person.' },
+  ovulation: { title: 'Around ovulation', text: 'Some people notice clearer, stretchy discharge or a mild one-sided ache around ovulation. It can\'t be confirmed from period dates.' },
+  luteal: { title: 'Luteal phase', text: 'In the week or so before a period, many people notice bloating, tender breasts, skin changes or lower energy. It varies a lot from person to person.' },
+};
+
+const FERTILE_NOTE = 'Teal dates are estimated fertile days, not birth control.';
+
+// ---------- day classification (shared with the calendar) ----------
+
+export function dayKind(day, { state, today, periods, prediction: p }) {
+  if (BLEED.has(state.days?.[fromDay(day)]?.flow)) return 'logged';
+  const last = periods[periods.length - 1];
+  if (p.phase === 'menstrual' && last && day > today && day < last.start + p.periodLen) return 'pred';
+  const up = p.upcoming ?? [];
+  for (let k = 0; k < up.length; k++) {
+    const u = up[k];
+    if (k === 0 && p.status === 'late') {
+      if (day >= today && day >= u.earliest && day <= u.latest) return 'late';
+      continue;
+    }
+    if (k === 0) {
+      if (day === u.start) return 'pred-ml';
+      if (day >= u.earliest && day <= u.latest) return 'pred';
+    } else if (day >= u.start && day < u.start + p.periodLen) return 'pred';
+  }
+  const f = p.fertility;
+  if (f) {
+    if (day === f.ovulation) return 'ov';
+    if (day >= f.likely[0] && day <= f.likely[1]) return 'fert';
+    if (day >= f.possible[0] && day <= f.possible[1]) return 'poss';
+  }
+  return '';
+}
+
+export function weekStrip(ctx) {
+  const start = ctx.today - weekdayOf(ctx.today);
+  return Array.from({ length: 7 }, (_, i) => {
+    const day = start + i;
+    return { day, label: 'SMTWTFS'[i], num: Number(fromDay(day).slice(8)), kind: dayKind(day, ctx), today: day === ctx.today };
+  });
+}
+
+// ---------- pieces ----------
+
+const btn = (act, label, style = '', data) => ({ act, label, style, ...(data ? { data } : {}) });
+const LOG = btn('logPeriod', 'Log period');
+
+function yearsText(years) {
+  if (years.length === 1) return String(years[0]);
+  const contiguous = years.every((y, i) => i === 0 || y === years[i - 1] + 1);
+  return contiguous ? `${years[0]}–${years[years.length - 1]}` : years.join(', ');
+}
+
+function banners(state, opts) {
+  const out = [];
+  const stale = staleBackup(state.sync);
+  if (stale) {
+    const since = stale.lastSentAt ? `Not backed up since ${fmtShort(toDay(isoOf(new Date(stale.lastSentAt))))}.` : 'Not backed up yet.';
+    out.push({ kind: 'stale', text: since, action: btn('backup', 'Back up') });
+  }
+  const trim = trimNotice(state.sync);
+  if (trim) {
+    const text = trim.mode === 'calendar-only'
+      ? 'Your history is too big to send, so the last sync updated the calendar only. Export a backup file to keep it safe.'
+      : `Your iCloud backup leaves out ${yearsText(trim.years)} so it stays small enough to send. Those years are still on this phone; export a backup file to keep them.`;
+    out.push({ kind: 'trim', text, action: btn('export', 'Export') });
+  }
+  if (opts.standalone === false) {
+    out.push({ kind: 'install', text: 'Install Petal: tap Share, then Add to Home Screen. Safari and the installed app keep separate data, so log from the Home Screen app.' });
+  }
+  return out;
+}
+
+function nextPeriodText(p) {
+  const u = p.upcoming[0];
+  return `Most likely <b>${fmtWeekday(u.start)}</b> (${fmtRange(u.earliest, u.latest)}). Estimate.`;
+}
+
+const PAUSED_TEXT = {
+  contraception: 'On hormonal contraception. You can still log bleeding and symptoms.',
+  pregnancy: 'Pregnancy is turned on. You can still log symptoms.',
+  postpartum: 'Postpartum. Predictions start again after your first period.',
+};
+
+function circle(ctx) {
+  const { state, today, periods, prediction: p } = ctx;
+  const last = periods[periods.length - 1];
+  const d = last ? today - last.start : 0;
+  const tilde = p.label === 'variable' ? '~' : '';
+  const est = (prefix = 'Estimate') => `${prefix} · cycle day ${p.cycleDay}`;
+
+  if (p.phase === 'menstrual' && p.status !== 'paused') {
+    return { tone: 'mens', kicker: 'Period', big: `Day ${p.cycleDay}`, lines: [`Usually lasts about ${plural(p.periodLen, 'day')}`],
+      actions: [btn('endToday', 'Period ended today', 'w'), btn('endOther', 'Ended another day', 'link')] };
+  }
+  switch (p.status) {
+    case 'on_track': {
+      const u = p.upcoming[0], n = u.start - today;
+      return { tone: '', kicker: 'Period in', big: n > 0 ? `${tilde}${plural(n, 'day')}` : 'Any day',
+        lines: [`Most likely <b>${fmtWeekday(u.start)}</b>`, `Could be ${fmtRange(u.earliest, u.latest)}`],
+        estimate: est(p.cyclesUsed === 0 ? 'Based on typical cycles' : 'Estimate'), actions: [LOG] };
+    }
+    case 'due':
+      return { tone: '', kicker: 'Period expected', big: 'Any day', size: 'md',
+        lines: ['Your period could start any day now.',
+          `Still within your usual range (${fmtRange(last.start + p.rangeDays[0], last.start + p.rangeDays[1])}).`],
+        estimate: est(), actions: [LOG] };
+    case 'late':
+      return { tone: 'late', kicker: `Cycle day ${p.cycleDay}`, big: `${plural(p.lateBy, 'day')} late`, size: 'md',
+        lines: [`Expected ${fmtWeekday(last.start + p.typicalCycle)}. It could still start any day; stress, illness and travel can delay a period.`],
+        actions: [LOG] };
+    case 'very_late':
+    case 'long_gap':
+    case 'no_prediction': {
+      const lines = p.status === 'no_prediction'
+        ? ["It's been 90+ days since your last logged period. This app can't diagnose anything; a doctor can help."]
+        : [`It's been ${d} days since your last logged period.`];
+      if (p.status === 'long_gap') {
+        lines.push("No dates shown for now. If this isn't expected (pregnancy, birth control, breastfeeding), it's worth mentioning to a doctor.");
+        const age = state.settings?.birthYear ? Number(fromDay(today).slice(0, 4)) - state.settings.birthYear : null;
+        if (age != null && age >= 40) lines.push('After 40, perimenopause is a common cause.');
+      }
+      return { tone: 'late', kicker: 'Cycle day', big: `Day ${p.cycleDay}`, lines, actions: [LOG] };
+    }
+    case 'paused': {
+      const f = activeFactor((state.settings?.factors ?? []).map((x) => ({ ...x, from: toDay(x.from), to: x.to ? toDay(x.to) : undefined })), today);
+      return { tone: 'late', kicker: 'Predictions', big: 'Paused', lines: [PAUSED_TEXT[f?.type] ?? PAUSED_TEXT.contraception],
+        actions: [btn('settings', 'Change in Settings', 'o'), btn('logPeriod', 'Log period', 'link')] };
+    }
+    case 'awaiting_first_period':
+      return { tone: '', kicker: 'Waiting for', big: 'First period', size: 'md',
+        lines: ['Log your period when it starts and predictions will begin.'], estimate: 'Cycles can take a few months to settle.', actions: [LOG] };
+    default: // no_data
+      return { tone: '', kicker: 'No periods yet', big: 'Welcome', size: 'md',
+        lines: ['Log your last period and Petal will estimate the next one.'],
+        actions: [LOG, btn('onboarding', 'Set up Petal', 'link')] };
+  }
+}
+
+function prompts({ periods, prediction: p }) {
+  const nextAfter = (start) => periods.find((x) => x.start > start);
+  const last = periods[periods.length - 1];
+  return p.prompts.map((q) => {
+    const cycleStart = fromDay(q.cycleStart);
+    const next = nextAfter(q.cycleStart);
+    if (q.type === 'short_cycle?') {
+      return { type: q.type, cycleStart, nextStart: fromDay(next.start),
+        text: `Your cycle starting ${fmtShort(q.cycleStart)} was only ${next.start - q.cycleStart} days. Was the bleeding on ${fmtShort(next.start)} a period or spotting between periods?`,
+        actions: [btn('shortPeriod', 'A period', 'o'), btn('shortSpotting', 'Spotting', 'o')] };
+    }
+    const open = q.cycleStart === last.start;
+    return { type: q.type, cycleStart, guessIso: fromDay(q.cycleStart + p.typicalCycle),
+      text: open ? "Did you have a period you didn't log?"
+        : `Your cycle starting ${fmtShort(q.cycleStart)} was ${next.start - q.cycleStart} days. Did you have a period you didn't log?`,
+      actions: [btn('missedYes', 'Yes, I missed one'), btn('missedNo', 'No, it really was that long', 'o'), btn('missedSkip', 'Skip this cycle', 'link')] };
+  });
+}
+
+function cards(ctx, opts) {
+  const { today, periods, prediction: p } = ctx;
+  const out = [];
+  const last = periods[periods.length - 1];
+  const fertileShown = p.fertility && p.status !== 'paused';
+
+  if (p.phase === 'menstrual' && p.upcoming[0] && p.status !== 'paused') {
+    out.push({ title: 'Next period', text: nextPeriodText(p) });
+  }
+  if (p.status === 'on_track' && p.cyclesUsed === 0 && p.phase !== 'menstrual') {
+    out.push({ title: 'Getting started', text: 'Based on typical cycles. This gets more personal as you log.' });
+  }
+  if (p.status === 'late') {
+    out.push({ title: 'If pregnancy is possible', text: 'A home test is reliable from the first day of a missed period.' });
+    out.push({ title: 'Ovulation this cycle', text: "Unknown. It was probably later than estimated, or didn't happen." });
+  }
+  if (fertileShown && p.fertility.likely[1] >= today) {
+    const f = p.fertility;
+    out.push({ title: 'Fertile days <span class="sub">(estimated)</span>',
+      text: `Estimated fertile days ${fmtRange(f.likely[0], f.likely[1])}. From dates alone this can be off by several days (possible range ${fmtRange(f.possible[0], f.possible[1])}).`,
+      foot: 'Estimates only. Do not use this app to prevent pregnancy.' });
+  }
+  if (p.phase && p.phase !== 'menstrual') {
+    const ph = PHASES[p.phase];
+    out.push({ title: `${ph.title} <span class="sub">(estimated)</span>`, text: ph.text, foot: fertileShown ? FERTILE_NOTE : undefined });
+  }
+  for (const f of p.flags ?? []) {
+    if (f.id === 'variable') {
+      out.push({ title: 'Your cycles vary', text: "Your cycles vary more than average, so we show a wider range and don't estimate ovulation." });
+      continue;
+    }
+    if (f.id === 'gap_90' && p.status === 'no_prediction') continue; // the circle already says it
+    const dismissKey = `${f.id}:${last ? fromDay(last.start) : ''}`;
+    if (opts.dismissed?.has(dismissKey)) continue;
+    out.push({ title: 'Worth knowing', text: f.text, flag: f.id, dismissKey });
+  }
+  return out;
+}
+
+function todayLog({ state, todayIso, prediction: p }) {
+  if (p.status === 'no_data') return null;
+  const day = state.days?.[todayIso];
+  const chips = day ? [...(day.flow ? [FLOW_LABEL[day.flow]] : []), ...(day.symptoms ?? []), ...(day.moods ?? [])] : [];
+  return { chips };
+}
+
+export function homeModel(ctx, opts = {}) {
+  const c = circle(ctx);
+  return {
+    title: fmtLong(ctx.today),
+    tone: c.tone,
+    circle: c,
+    week: weekStrip(ctx),
+    banners: banners(ctx.state, opts),
+    prompts: ctx.prediction.status === 'no_data' ? [] : prompts(ctx),
+    cards: cards(ctx, opts),
+    todayLog: todayLog(ctx),
+  };
+}

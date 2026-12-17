@@ -1,0 +1,168 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { homeModel, dayKind, weekStrip } from '../src/ui/home-model.js';
+import { predictFromState } from '../src/ui/model.js';
+import { seedState, SEEDS } from '../src/ui/dev-seed.js';
+import { toDay, addDays } from '../src/core/dates.js';
+
+const TODAY = '2027-01-08';
+const NOW = new Date('2027-01-08T12:00:00');
+const view = (name, opts = {}) => {
+  const state = seedState(name, TODAY, NOW);
+  return homeModel({ state, ...predictFromState(state, TODAY) }, opts);
+};
+const acts = (m) => m.circle.actions.map((a) => a.act);
+const text = (m) => JSON.stringify(m);
+
+test('every seed produces the status it is named for', () => {
+  const want = { on_track: 'on_track', period: 'on_track', late: 'late', very_late: 'very_late', paused: 'paused',
+    awaiting: 'awaiting_first_period', no_data: 'no_data', stale: 'on_track', trim: 'on_track' };
+  for (const name of SEEDS) {
+    const s = seedState(name, TODAY, NOW);
+    assert.equal(predictFromState(s, TODAY).prediction.status, want[name], name);
+  }
+  assert.equal(seedState('nope', TODAY, NOW), null);
+});
+
+test('on track: countdown, most likely date, range, estimate line, Log period', () => {
+  const m = view('on_track');
+  assert.equal(m.title, 'Friday, January 8');
+  assert.equal(m.tone, '');
+  assert.equal(m.circle.kicker, 'Period in');
+  assert.match(m.circle.big, /^\d+ days$/);
+  assert.match(m.circle.lines[0], /^Most likely <b>\w{3}, \w{3} \d+<\/b>$/);
+  assert.match(m.circle.lines[1], /^Could be /);
+  assert.equal(m.circle.estimate, 'Estimate · cycle day 23');
+  assert.deepEqual(acts(m), ['logPeriod']);
+  assert.deepEqual(m.todayLog.chips, ['Bloating', 'Tender breasts', 'Calm']);
+  assert.equal(m.banners.length, 0);
+});
+
+test('during a period: pink circle, Day N, end buttons, next period card', () => {
+  const m = view('period');
+  assert.equal(m.tone, 'mens');
+  assert.equal(m.circle.kicker, 'Period');
+  assert.equal(m.circle.big, 'Day 2');
+  assert.match(m.circle.lines[0], /^Usually lasts about \d+ days$/);
+  assert.deepEqual(acts(m), ['endToday', 'endOther']);
+  assert.ok(m.cards.some((c) => c.title === 'Next period' && /Most likely <b>/.test(c.text)));
+});
+
+test('late: grey, N days late, expected date, pregnancy-test card', () => {
+  const m = view('late');
+  assert.equal(m.tone, 'late');
+  assert.equal(m.circle.kicker, 'Cycle day 36');
+  assert.equal(m.circle.big, '7 days late');
+  assert.match(m.circle.lines[0], /^Expected \w{3}, \w{3} \d+\. It could still start any day; stress, illness and travel can delay a period\.$/);
+  assert.ok(m.cards.some((c) => c.title === 'If pregnancy is possible'));
+});
+
+test('very late: asks about a missed log with the three addendum answers', () => {
+  const m = view('very_late');
+  assert.equal(m.tone, 'late');
+  assert.equal(m.circle.big, 'Day 51');
+  assert.equal(m.circle.lines[0], "It's been 50 days since your last logged period.");
+  const p = m.prompts.find((x) => x.type === 'missed_log?');
+  assert.equal(p.text, "Did you have a period you didn't log?");
+  assert.deepEqual(p.actions.map((a) => a.label), ['Yes, I missed one', 'No, it really was that long', 'Skip this cycle']);
+  assert.equal(p.cycleStart, addDays(TODAY, -50));
+});
+
+test('paused and awaiting', () => {
+  const p = view('paused');
+  assert.equal(p.circle.big, 'Paused');
+  assert.match(p.circle.lines[0], /hormonal contraception/);
+  assert.deepEqual(acts(p), ['settings', 'logPeriod']);
+  const a = view('awaiting');
+  assert.equal(a.circle.kicker, 'Waiting for');
+  assert.equal(a.circle.lines[0], 'Log your period when it starts and predictions will begin.');
+  assert.deepEqual(acts(a), ['logPeriod']);
+});
+
+test('no data offers Log period and setup', () => {
+  const m = view('no_data');
+  assert.deepEqual(acts(m), ['logPeriod', 'onboarding']);
+  assert.equal(m.todayLog, null);
+});
+
+test('banners: stale backup, trim notice, install hint', () => {
+  const s = view('stale');
+  assert.equal(s.banners[0].kind, 'stale');
+  assert.match(s.banners[0].text, /^Not backed up since \w{3} \d+\.$/);
+  assert.equal(s.banners[0].action.act, 'backup');
+  const t = view('trim');
+  assert.equal(t.banners[0].kind, 'trim');
+  assert.match(t.banners[0].text, /2014–2015/);
+  assert.equal(t.banners[0].action.act, 'export');
+  const i = view('on_track', { standalone: false });
+  assert.equal(i.banners[0].kind, 'install');
+  assert.equal(view('on_track', { standalone: undefined }).banners.length, 0);
+});
+
+test('calendar-only notice', () => {
+  const state = seedState('on_track', TODAY, NOW);
+  state.sync.lastTrim = { mode: 'calendar-only', droppedYears: [] };
+  const m = homeModel({ state, ...predictFromState(state, TODAY) });
+  assert.equal(m.banners[0].kind, 'trim');
+  assert.match(m.banners[0].text, /calendar only/);
+});
+
+test('short-cycle and past missed-log prompts', () => {
+  const flow = { flow: 'medium', symptoms: [], moods: [] };
+  const days = {};
+  const starts = ['2026-05-01', '2026-05-29', '2026-06-26', '2026-07-24', '2026-08-21', '2026-09-06', '2026-10-04', '2026-12-28'];
+  for (const s of starts) for (let i = 0; i < 4; i++) days[addDays(s, i)] = flow;
+  const state = { ...seedState('no_data', TODAY, NOW), days };
+  const m = homeModel({ state, ...predictFromState(state, TODAY) });
+  const short = m.prompts.find((p) => p.type === 'short_cycle?');
+  assert.equal(short.text, 'Your cycle starting Aug 21 was only 16 days. Was the bleeding on Sep 6 a period or spotting between periods?');
+  assert.deepEqual(short.actions.map((a) => a.act), ['shortPeriod', 'shortSpotting']);
+  assert.equal(short.nextStart, '2026-09-06');
+  const missed = m.prompts.find((p) => p.type === 'missed_log?');
+  assert.equal(missed.text, "Your cycle starting Oct 4 was 85 days. Did you have a period you didn't log?");
+});
+
+test('nudges are dismissible per cycle; the variable label is an info card', () => {
+  const state = seedState('very_late', TODAY, NOW);
+  const r = predictFromState(state, TODAY);
+  r.prediction.flags = [{ id: 'gap_90', severity: 'nudge', text: 'N' }, { id: 'variable', severity: 'info', text: 'V' }];
+  const m = homeModel({ state, ...r });
+  const nudge = m.cards.find((c) => c.flag === 'gap_90');
+  assert.equal(nudge.dismissKey, `gap_90:${addDays(TODAY, -50)}`);
+  assert.ok(m.cards.some((c) => c.title === 'Your cycles vary' && !c.dismissKey));
+  const m2 = homeModel({ state, ...r }, { dismissed: new Set([nudge.dismissKey]) });
+  assert.ok(!m2.cards.some((c) => c.flag === 'gap_90'));
+});
+
+test('dayKind: logged, predicted range with most-likely day, fertile, late', () => {
+  const state = seedState('on_track', TODAY, NOW);
+  const ctx = { state, ...predictFromState(state, TODAY) };
+  const { prediction: p, today } = ctx;
+  const u = p.upcoming[0];
+  assert.equal(dayKind(toDay(addDays(TODAY, -22)), ctx), 'logged');
+  assert.equal(dayKind(u.start, ctx), 'pred-ml');
+  assert.equal(dayKind(u.earliest, ctx), 'pred');
+  assert.equal(dayKind(p.fertility.ovulation, ctx), 'ov');
+  assert.equal(dayKind(p.fertility.likely[0], ctx), 'fert');
+  assert.equal(dayKind(p.upcoming[1].start + 1, ctx), 'pred');
+  assert.equal(dayKind(today, ctx), '');
+
+  const late = seedState('late', TODAY, NOW);
+  const lctx = { state: late, ...predictFromState(late, TODAY) };
+  assert.equal(dayKind(lctx.today, lctx), 'late');
+  assert.equal(dayKind(lctx.today - 1, lctx), '');
+
+  const per = seedState('period', TODAY, NOW);
+  const pctx = { state: per, ...predictFromState(per, TODAY) };
+  assert.equal(dayKind(pctx.today + 1, pctx), 'pred', 'rest of the current period');
+});
+
+test('weekStrip: Sunday-first week containing today, today marked', () => {
+  const state = seedState('on_track', TODAY, NOW);
+  const w = weekStrip({ state, ...predictFromState(state, TODAY) });
+  assert.equal(w.length, 7);
+  assert.equal(w[0].label, 'S');
+  assert.equal(w[0].num, 3);
+  assert.equal(w[5].today, true);
+  assert.equal(w.filter((x) => x.today).length, 1);
+});

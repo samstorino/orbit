@@ -1,0 +1,59 @@
+// Dev-only fixture states for `?seed=<name>` on localhost. Never persisted, never cached by the
+// service worker, never loaded in production (app.js imports this file only on localhost).
+import { addDays } from '../core/dates.js';
+import { defaultState } from '../store/db.js';
+
+export const SEEDS = ['on_track', 'period', 'late', 'very_late', 'paused', 'awaiting', 'no_data', 'stale', 'trim'];
+
+const LENGTHS = [28, 27, 29, 28, 30, 28]; // oldest → newest completed cycles
+
+function history(lastStartIso, periodLen = 5) {
+  const starts = [lastStartIso];
+  for (const len of [...LENGTHS].reverse()) starts.unshift(addDays(starts[0], -len));
+  const days = {};
+  const heavy = ['medium', 'heavy', 'medium', 'light', 'light'];
+  for (const s of starts) for (let i = 0; i < periodLen; i++) days[addDays(s, i)] = { flow: heavy[i] ?? 'light', symptoms: [], moods: [] };
+  return days;
+}
+
+export function seedState(name, todayIso, now = new Date()) {
+  if (!SEEDS.includes(name)) return null;
+  const state = defaultState();
+  const hoursAgo = (h) => new Date(now.getTime() - h * 3600000).toISOString();
+  state.sync = { lastSentAt: hoursAgo(20), lastChangeAt: hoursAgo(2) };
+  const T = (n) => addDays(todayIso, n);
+
+  switch (name) {
+    case 'no_data':
+      state.sync = {};
+      break;
+    case 'on_track':
+    case 'stale':
+    case 'trim':
+      state.days = history(T(-22));
+      state.days[todayIso] = { symptoms: ['Bloating', 'Tender breasts'], moods: ['Calm'] };
+      if (name === 'stale') state.sync.lastSentAt = hoursAgo(24 * 20);
+      if (name === 'trim') state.sync.lastTrim = { mode: 'full', droppedYears: [2014, 2015] };
+      break;
+    case 'period':
+      state.days = history(T(-1));
+      for (const n of [1, 2, 3]) delete state.days[T(n)];
+      state.days[todayIso] = { flow: 'heavy', symptoms: ['Cramps', 'Tired'], moods: [] };
+      break;
+    case 'late':
+      state.days = history(T(-35));
+      break;
+    case 'very_late':
+      state.days = history(T(-50));
+      break;
+    case 'paused':
+      state.days = history(T(-40));
+      state.settings.factors = [{ type: 'contraception', from: T(-20) }];
+      break;
+    case 'awaiting':
+      state.days = history(T(-120));
+      state.settings.factors = [{ type: 'contraception', from: T(-110), to: T(-14) }];
+      break;
+  }
+  return state;
+}
