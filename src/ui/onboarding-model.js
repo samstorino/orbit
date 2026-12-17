@@ -2,28 +2,34 @@
 // params (#/onboarding?step=…&path=…&mode=…&flow=…), so a re-render or a trip to Shortcuts and back
 // lands on the same step.
 //
-//   flow 'first'    (first run):   [install] → welcome → (periods → password | restore) → mode
+//   flow 'first'    (first run):   [install] → welcome → (last → cycle → period → [history] → password
+//                                   | restore) → mode
 //                                   → [shortcut → allowDelete → testSync → calendar] → done
 //   flow 'shortcut' (from Settings): shortcut → allowDelete → testSync → calendar → done
-import { toDay } from '../core/dates.js';
+import { toDay, fromDay } from '../core/dates.js';
 import { startPeriod } from '../core/periods.js';
+import { fmtShort } from './format.js';
 
 export const SHORTCUT_STEPS = ['shortcut', 'allowDelete', 'testSync', 'calendar'];
 const ISO = /^\d{4}-\d{2}-\d{2}$/;
 const MIN_APART = 10; // closer starts merge into one period (core/periods.js MIN_CYCLE_DAYS)
-const MAX_STARTS = 3;
+export const MAX_EARLIER = 6; // earlier starts on the history screen (and the Today card's sheet)
+const MAX_STARTS = MAX_EARLIER + 1; // with the last period's start
 
 export const isFirstRun = (state, key) => !key && Object.keys(state?.days ?? {}).length === 0;
 
 // empty: this phone has no logged periods (new or wiped phone). Shortcut setup then offers a
 // restore first, before the first sync can overwrite the iCloud backup.
-export function onboardingSteps({ flow = 'first', standalone, path = 'new', mode, empty = false } = {}) {
+// noHistory: the last-period question was skipped, so there is nothing to count earlier periods from.
+const NEW_STEPS = ({ noHistory }) => ['last', 'cycle', 'period', ...(noHistory ? [] : ['history']), 'password'];
+
+export function onboardingSteps({ flow = 'first', standalone, path = 'new', mode, empty = false, noHistory = false } = {}) {
   const shortcut = mode === 'shortcut' ? SHORTCUT_STEPS : [];
   if (flow === 'shortcut') return [...(empty ? ['restoreOffer'] : []), ...SHORTCUT_STEPS, 'done'];
   return [
     ...(standalone ? [] : ['install']),
     'welcome',
-    ...(path === 'restore' ? ['restore'] : ['periods', 'password']),
+    ...(path === 'restore' ? ['restore'] : NEW_STEPS({ noHistory })),
     'mode',
     ...shortcut,
     'done',
@@ -36,6 +42,7 @@ export function parseOnboarding(params = {}, standalone = false, { empty = false
     flow: params.flow === 'shortcut' ? 'shortcut' : 'first',
     path: params.path === 'restore' ? 'restore' : 'new',
     mode: params.mode === 'shortcut' || params.mode === 'manual' ? params.mode : undefined,
+    noHistory: params.hist === 'no',
     standalone: Boolean(standalone),
   };
   const steps = onboardingSteps(o);
@@ -48,10 +55,11 @@ function toParams(o, step) {
     ...(o.flow === 'shortcut' ? { flow: 'shortcut' } : {}),
     ...(o.path === 'restore' ? { path: 'restore' } : {}),
     ...(o.mode ? { mode: o.mode } : {}),
+    ...(o.noHistory && o.path !== 'restore' ? { hist: 'no' } : {}),
   };
 }
 
-// Params for the step after this one, applying choices made on this step ({path} or {mode}).
+// Params for the step after this one, applying choices made on this step ({path}, {mode} or {noHistory}).
 // null at the end.
 export function nextParams(o, choice = {}) {
   const n = { ...o, ...choice };
@@ -72,7 +80,21 @@ export function progress(o) {
   return { n: real.indexOf(o.step) + 1, of: real.length };
 }
 
-// 1–3 past period start dates, far enough apart to be separate periods. Blanks are ignored.
+// ---------- period questions ----------
+
+export const CYCLE_RANGE = { min: 21, max: 45, def: 28 };
+export const PERIOD_RANGE = { min: 2, max: 10, def: 5 };
+export const stepValue = (v, delta, r) => Math.min(r.max, Math.max(r.min, (v ?? r.def) + delta));
+
+export function validateLastStart(value, todayIso) {
+  const v = String(value ?? '').trim();
+  if (!v) return { error: 'Pick a date, or tap “I\'m not sure”.' };
+  if (!ISO.test(v)) return { error: 'That date isn\'t valid.' };
+  if (v > todayIso) return { error: "Start dates can't be in the future." };
+  return { value: v };
+}
+
+// 1–7 past period start dates, far enough apart to be separate periods. Blanks are ignored.
 export function validatePeriodStarts(values, todayIso) {
   if (values.length > MAX_STARTS) return { error: `Enter up to ${MAX_STARTS} dates.` };
   const dates = values.map((v) => String(v ?? '').trim()).filter(Boolean);
@@ -89,7 +111,61 @@ export function validatePeriodStarts(values, todayIso) {
   return { value: sorted };
 }
 
-export const applyPeriodStarts = (days, isos) => isos.reduce((acc, iso) => startPeriod(acc, iso), days);
+// Earlier starts typed under a reference start (the last period's, or the earliest logged one), top
+// to bottom, each earlier than the one above it. Blanks are skipped and all may be blank. Returns
+// the entered dates, oldest first.
+export function validateEarlierStarts(refIso, values, todayIso) {
+  if (values.length > MAX_EARLIER) return { error: `Enter up to ${MAX_EARLIER} dates.` };
+  const dates = values.map((v) => String(v ?? '').trim()).filter(Boolean);
+  if (!dates.length) return { value: [] };
+  if (dates.some((d) => !ISO.test(d))) return { error: 'One of the dates isn\'t valid.' };
+  let prev = refIso;
+  for (const d of dates) {
+    if (d >= prev) return { error: 'Each date needs to be earlier than the one above it.' };
+    prev = d;
+  }
+  const r = validatePeriodStarts([refIso, ...dates], todayIso);
+  return r.error ? r : { value: r.value.filter((d) => d !== refIso) };
+}
+
+// "Around …" hints under the earlier-start inputs: the start above (entered, or its own hint)
+// minus the usual cycle length. null where a date is already entered. Never prefilled.
+export function historyHints(refIso, values, cycleLen) {
+  const len = cycleLen ?? CYCLE_RANGE.def;
+  let prev = toDay(refIso);
+  return values.map((v) => {
+    const entered = ISO.test(String(v ?? '').trim());
+    const guess = prev - len;
+    prev = entered ? toDay(v) : guess;
+    return entered ? null : fromDay(guess);
+  });
+}
+
+export const hintText = (iso, todayIso) =>
+  `Around ${fmtShort(toDay(iso))}${iso.slice(0, 4) === todayIso.slice(0, 4) ? '' : `, ${iso.slice(0, 4)}`}`;
+
+export const historyLabel = (i) => ['The one before', 'And before that'][i] ?? 'Before that';
+
+// Marks each start as a period day. With the usual period length (periodLen), a period that is
+// over also gets its days, unlogged ones as 'unspecified', and an end marker on its last day; one
+// that started within the last periodLen days is still running and keeps only its start.
+export function applyPeriodStarts(days, isos, { periodLen, todayIso } = {}) {
+  let out = days;
+  for (const iso of isos) {
+    out = startPeriod(out, iso);
+    if (!periodLen || !todayIso) continue;
+    const start = toDay(iso), end = start + periodLen - 1;
+    if (end >= toDay(todayIso)) continue;
+    out = { ...out };
+    for (let d = start; d <= end; d++) {
+      const key = fromDay(d);
+      if (!out[key]?.flow) out[key] = { symptoms: [], moods: [], ...out[key], flow: 'unspecified' };
+    }
+    const last = fromDay(end);
+    out[last] = { ...out[last], periodEnd: true };
+  }
+  return out;
+}
 
 // ---------- Petal Sync test step ----------
 

@@ -17,6 +17,7 @@ export const PHASES = {
   luteal: { title: 'Luteal phase', text: 'In the week or so before a period, many people notice bloating, tender breasts, skin changes or lower energy. It varies a lot from person to person.' },
 };
 
+const ADD_HISTORY = 'addHistory';
 const FERTILE_NOTE = 'Teal dates are estimated fertile days, not birth control.';
 const FERTILE_KINDS = new Set(['fert', 'poss', 'ov']);
 
@@ -172,6 +173,14 @@ function cards(ctx, opts) {
   const last = periods[periods.length - 1];
   const fertileShown = p.fertility && p.status !== 'paused';
   const phase = p.phase === 'menstrual' && !inPeriod(ctx) ? null : p.phase;
+
+  // Few periods logged: earlier start dates make the first predictions much better (opens the
+  // same form as onboarding's history step, not the calendar).
+  if (periods.length > 0 && periods.length < 3 && !opts.dismissed?.has(ADD_HISTORY)) {
+    out.push({ title: 'Add past periods for better predictions',
+      text: 'Enter the start dates of a few earlier periods. Even two or three make a big difference.',
+      dismissKey: ADD_HISTORY, action: btn('addHistory', 'Add past periods', 'o') });
+  }
 
   if (inPeriod(ctx) && p.upcoming[0]) {
     out.push({ title: 'Next period', text: nextPeriodText(p) });

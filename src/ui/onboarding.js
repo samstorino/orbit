@@ -6,15 +6,19 @@ import { esc, icon, toast } from './dom.js';
 import { newKeyMaterial, backupsSupported, UNSUPPORTED_TEXT } from '../core/backup.js';
 import {
   parseOnboarding, nextParams, backParams, progress, validatePeriodStarts, applyPeriodStarts, testSyncDone, resetsTestOnBack, setupStart,
+  validateLastStart, validateEarlierStarts, stepValue, CYCLE_RANGE, PERIOD_RANGE,
 } from './onboarding-model.js';
+import { historyFormHtml, wireHistoryForm } from './history-form.js';
 import { ALERTS, HORIZONS, editSetting, setSyncMode, syncModeOf, validatePassword, yearsText } from './settings-model.js';
 import { filePasswordForm, runRestore, confirmFirstSync, restoreSheet } from './backup-sheets.js';
 import { buildPeriods } from '../core/periods.js';
 import { SHORTCUT_URL, DEFAULT_CALENDAR_HELP } from './settings.js';
 
 // Unsaved answers kept across re-renders until the password step saves them with the key.
+// cycleLen / periodLen: undefined = not answered yet (stepper shows the default), null = "Not sure".
 // testRan is set only after a test sync was actually sent.
-const draft = { starts: [], testRan: false };
+const draft = { last: '', cycleLen: undefined, periodLen: undefined, history: [], testRan: false };
+const clearAnswers = () => Object.assign(draft, { last: '', cycleLen: undefined, periodLen: undefined, history: [] });
 
 const testDone = (ctx) => testSyncDone({
   testRan: draft.testRan, lastSentAt: ctx.state.sync?.lastSentAt, setupStartedAt: setupStart.get(),
@@ -32,11 +36,20 @@ const glyph = (name, size = 40) => (LOCAL_ICONS[name]
   ? `<svg width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${LOCAL_ICONS[name]}</svg>`
   : icon(name, size, 1.6));
 
+// − 28 days + : value is the current answer (undefined → the range's default).
+const stepper = (value, r, what) => {
+  const v = value ?? r.def;
+  return `<div class="stepper" role="group" aria-label="${what}">` +
+    `<button type="button" class="st-btn" data-act="dec" aria-label="One day less"${v <= r.min ? ' disabled' : ''}>−</button>` +
+    `<div class="st-val"><output id="st-v" aria-live="polite">${v}</output><span>days</span></div>` +
+    `<button type="button" class="st-btn" data-act="inc" aria-label="One day more"${v >= r.max ? ' disabled' : ''}>+</button></div>`;
+};
+
 const steps = (items) => `<ol class="ob-steps">${items.map((t) => `<li>${t}</li>`).join('')}</ol>`;
 const err = '<p class="err" role="alert" hidden></p>';
 const showErr = (root, text) => { const e = root.querySelector('.err'); e.textContent = text ?? ''; e.hidden = !text; };
 
-// Each step: { icon, title, lead, body, foot } (trusted app HTML).
+// Each step: { icon, title, lead, body, foot } (trusted app HTML). icon null: no hero circle.
 function stepView(o, ctx) {
   const s = ctx.state.settings;
   const shortcutFlow = o.flow === 'shortcut';
@@ -58,16 +71,31 @@ function stepView(o, ctx) {
       foot: '<button class="btn block" data-act="next">Get started</button>' +
         '<button class="btn o block" data-act="restore">Restore from backup</button><p class="ob-sub">New phone? Use your Petal backup file.</p>',
     };
-    case 'periods': {
-      const labels = ['Most recent', 'The one before', 'And before that'];
-      return {
-        icon: 'drop', title: 'When did your last periods start?',
-        lead: 'Add up to three start dates. Rough dates are fine, and you can fix them later in the calendar.',
-        body: labels.map((l, i) => `<label class="lbl" for="st${i}">${l}</label>` +
-          `<input class="field" id="st${i}" type="date" max="${ctx.todayIso}" value="${esc(draft.starts[i] ?? '')}">`).join('') + err,
-        foot: '<button class="btn block" data-act="periods">Continue</button><button class="btn link" data-act="skipPeriods">Skip, I\'ll log my next one</button>',
-      };
-    }
+    case 'last': return {
+      icon: 'drop', title: 'When did your last period start?',
+      lead: 'A rough date is fine. You can change it later.',
+      body: `<label class="lbl" for="last">First day of your last period</label>` +
+        `<input class="field" id="last" type="date" max="${ctx.todayIso}" value="${esc(draft.last)}">` + err,
+      foot: '<button class="btn block" data-act="last">Continue</button><button class="btn link" data-act="skipLast">I\'m not sure / skip</button>',
+    };
+    case 'cycle': return {
+      icon: 'cal', title: 'How long is your cycle usually?',
+      lead: 'Count from the first day of one period to the first day of the next. Coming from Flo? It shows your average cycle length.',
+      body: stepper(draft.cycleLen, CYCLE_RANGE, 'cycle length'),
+      foot: '<button class="btn block" data-act="cycle">Continue</button><button class="btn link" data-act="cycleUnsure">Not sure</button>',
+    };
+    case 'period': return {
+      icon: 'drop', title: 'How long does your period usually last?',
+      lead: 'Count the days you bleed. Petal adjusts as you log.',
+      body: stepper(draft.periodLen, PERIOD_RANGE, 'period length'),
+      foot: '<button class="btn block" data-act="period">Continue</button><button class="btn link" data-act="periodUnsure">Not sure</button>',
+    };
+    case 'history': return {
+      icon: null, title: 'More accurate from day one', // no hero: room for the dates and both buttons
+      lead: 'Add the start dates of your previous periods. Even two or three make a big difference.',
+      body: `<div class="ob-form">${historyFormHtml(draft.history, ctx.todayIso)}</div>` + err,
+      foot: '<button class="btn block" data-act="history">Continue</button><button class="btn link" data-act="skipHistory">Skip for now</button>',
+    };
     case 'password': return {
       icon: 'lock', title: 'Create a backup password',
       lead: 'Petal encrypts every backup with this password, whether it saves to iCloud for you or you export a file.',
@@ -170,12 +198,25 @@ function draw(o, ctx) {
     ` aria-label="Step ${p.n} of ${p.of}"><i style="width:${Math.round((p.n / p.of) * 100)}%"></i></div>`;
   return `<div class="bg"></div><div class="in">
 <div class="top ob-top">${back ? `<button class="ib" data-act="back" aria-label="Back">${icon('chevl')}</button>` : '<span class="side"></span>'}${bar}<span class="side"></span></div>
-<div class="ob-hero">${glyph(v.icon)}</div><h1 class="ob-h">${v.title}</h1><p class="ob-lead">${v.lead}</p>
+${v.icon ? `<div class="ob-hero">${glyph(v.icon)}</div>` : ''}<h1 class="ob-h${v.icon ? '' : ' nohero'}">${v.title}</h1><p class="ob-lead">${v.lead}</p>
 <div class="ob-body">${v.body}</div><div class="ob-foot">${v.foot}</div></div>`;
 }
 
 function handlers(o, ctx, root) {
   const go = (choice) => { const p = nextParams(o, choice); if (p) ctx.navigate('onboarding', p); };
+  const range = o.step === 'cycle' ? CYCLE_RANGE : PERIOD_RANGE;
+  const stepperValue = () => Number(root.querySelector('#st-v')?.textContent) || range.def;
+  const bump = (delta) => {
+    const v = stepValue(stepperValue(), delta, range);
+    draft[o.step === 'cycle' ? 'cycleLen' : 'periodLen'] = v; // kept if the user goes Back
+    root.querySelector('#st-v').textContent = String(v);
+    root.querySelector('[data-act="dec"]').disabled = v <= range.min;
+    root.querySelector('[data-act="inc"]').disabled = v >= range.max;
+  };
+  // History step: entries are kept in the draft as they are typed, so Back and forth keeps them.
+  const form = o.step === 'history' && draft.last
+    ? wireHistoryForm(root, { refIso: draft.last, cycleLen: draft.cycleLen, todayIso: ctx.todayIso, onChange: (v) => { draft.history = v; } })
+    : null;
   return {
     next: () => go(),
     back: () => {
@@ -187,14 +228,27 @@ function handlers(o, ctx, root) {
       return p ? ctx.navigate('onboarding', p) : ctx.navigate('settings');
     },
     restore: () => go({ path: 'restore' }),
-    periods: () => {
-      const values = [0, 1, 2].map((i) => root.querySelector(`#st${i}`).value);
-      const r = validatePeriodStarts(values, ctx.todayIso);
+    last: () => {
+      const r = validateLastStart(root.querySelector('#last').value, ctx.todayIso);
       if (r.error) return showErr(root, r.error);
-      draft.starts = values;
+      draft.last = r.value;
+      go({ noHistory: false });
+    },
+    skipLast: () => { draft.last = ''; draft.history = []; go({ noHistory: true }); },
+    dec: () => bump(-1),
+    inc: () => bump(1),
+    cycle: () => { draft.cycleLen = stepperValue(); go(); },
+    cycleUnsure: () => { draft.cycleLen = null; go(); },
+    period: () => { draft.periodLen = stepperValue(); go(); },
+    periodUnsure: () => { draft.periodLen = null; go(); },
+    history: () => {
+      const values = form.values();
+      const r = validateEarlierStarts(draft.last, values, ctx.todayIso);
+      if (r.error) return showErr(root, r.error);
+      draft.history = values;
       go();
     },
-    skipPeriods: () => { draft.starts = []; go(); },
+    skipHistory: () => { draft.history = []; go(); },
     password: async (b) => {
       const r = validatePassword(root.querySelector('#pw1').value, root.querySelector('#pw2').value);
       if (r.error) return showErr(root, r.error);
@@ -205,11 +259,15 @@ function handlers(o, ctx, root) {
       try {
         const key = await newKeyMaterial(r.value);
         await ctx.store.saveKey(key);
-        const starts = validatePeriodStarts(draft.starts, ctx.todayIso).value ?? [];
-        if (!(await ctx.commit({ ...ctx.state, days: applyPeriodStarts(ctx.state.days, starts) }, 'onboarding'))) {
+        const starts = draft.last ? validatePeriodStarts([draft.last, ...draft.history], ctx.todayIso).value ?? [] : [];
+        const days = applyPeriodStarts(ctx.state.days, starts, { periodLen: draft.periodLen ?? undefined, todayIso: ctx.todayIso });
+        const settings = { ...ctx.state.settings };
+        if (draft.cycleLen != null) settings.typicalLength = draft.cycleLen;
+        if (draft.periodLen != null) settings.typicalPeriodLength = draft.periodLen;
+        if (!(await ctx.commit({ ...ctx.state, days, settings }, 'onboarding'))) {
           throw new Error('save failed'); // commit already said "Couldn't save. Try again."
         }
-        draft.starts = [];
+        clearAnswers();
         go();
       } catch (e) {
         console.error(e);
@@ -277,6 +335,9 @@ registerRoute('onboarding', {
     const standalone = navigator.standalone === true || matchMedia('(display-mode: standalone)').matches;
     const empty = buildPeriods(ctx.state.days ?? {}).periods.length === 0;
     const o = parseOnboarding(params, standalone, { empty });
+    // The answers live in memory only: after a reload, the history step has no last period to count
+    // back from, so it asks for that again.
+    if (o.step === 'history' && !draft.last) return void ctx.navigate('onboarding', { ...params, step: 'last' });
     // The Install step starts (or restarts) a setup; a deep link straight to the test starts it there.
     if (o.step === 'shortcut' || (o.step === 'testSync' && !setupStart.get())) {
       if (o.step === 'shortcut') draft.testRan = false;
@@ -289,7 +350,9 @@ registerRoute('onboarding', {
       const b = e.target.closest('[data-act]');
       if (b && root.contains(b)) h[b.dataset.act]?.(b);
     };
+    const onInput = () => showErr(root, null); // a fix in progress hides the last error
     root.addEventListener('click', onClick);
-    return () => root.removeEventListener('click', onClick);
+    root.addEventListener('input', onInput);
+    return () => { root.removeEventListener('click', onClick); root.removeEventListener('input', onInput); };
   },
 });

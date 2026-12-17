@@ -237,3 +237,23 @@ test('week strip with fertile days carries the disclaimer; fertile card says ovu
   assert.ok(fertile, 'fertile card in follicular phase');
   assert.match(fertile.text, /Ovulation can't be confirmed from period dates\./);
 });
+
+test('fewer than 3 periods: a dismissible card offers to add past periods; gone at 3 or once dismissed', () => {
+  const withStarts = (starts) => {
+    const days = {};
+    for (const s of starts) days[s] = { flow: 'unspecified', symptoms: [], moods: [] };
+    const state = { ...seedState('no_data', TODAY, NOW), days };
+    return (opts) => homeModel({ state, ...predictFromState(state, TODAY) }, opts);
+  };
+  const card = (m) => m.cards.find((c) => c.dismissKey === 'addHistory');
+  const one = withStarts([addDays(TODAY, -5)]);
+  const c = card(one());
+  assert.equal(c.title, 'Add past periods for better predictions');
+  assert.deepEqual(c.action, { act: 'addHistory', label: 'Add past periods', style: 'o' });
+  assert.ok(m0Index(one()) === 0, 'first card');
+  assert.ok(!card(one({ dismissed: new Set(['addHistory']) })), 'dismissed');
+  assert.ok(card(withStarts([addDays(TODAY, -33), addDays(TODAY, -5)])()), 'two periods');
+  assert.ok(!card(withStarts([addDays(TODAY, -61), addDays(TODAY, -33), addDays(TODAY, -5)])()), 'three periods');
+  assert.ok(!card(view('no_data')), 'nothing logged: the circle offers setup instead');
+});
+function m0Index(m) { return m.cards.findIndex((c) => c.dismissKey === 'addHistory'); }

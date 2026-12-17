@@ -5,6 +5,7 @@ import { registerRoute } from './registry.js';
 import { homeModel } from './home-model.js';
 import { retagAsSpotting } from './model.js';
 import { esc, icon, openSheet, pickDate, toast } from './dom.js';
+import { historySheet } from './history-form.js';
 
 const DISMISS_KEY = 'petal.dismissed';
 const loadDismissed = () => {
@@ -36,7 +37,8 @@ function draw(m) {
   // Card titles/texts are app copy (may contain <b>/<span class="sub">); flag texts come from predict.js.
   const cards = m.cards.map((k) => `<div class="card">${k.dismissKey
     ? `<button class="ib x" data-act="dismiss" data-arg="${esc(k.dismissKey)}" aria-label="Dismiss">${icon('x', 20)}</button>` : ''}` +
-    `<h3>${k.title}</h3><p>${k.text}</p>${k.foot ? `<p class="foot">${k.foot}</p>` : ''}</div>`).join('');
+    `<h3>${k.title}</h3><p>${k.text}</p>${k.foot ? `<p class="foot">${k.foot}</p>` : ''}` +
+    `${k.action ? `<div class="q">${btnHtml(k.action, 'sm')}</div>` : ''}</div>`).join('');
 
   return `<div class="bg"></div><div class="in">
 <div class="top"><span class="side"></span><h1>${esc(m.title)}</h1><span class="side"></span></div>
@@ -99,6 +101,7 @@ function handlers(ctx, rerender) {
     backup: () => ctx.sync(),
     export: () => ctx.action('export'),
     openLog: () => ctx.navigate('log', { date: ctx.todayIso }),
+    addHistory: () => historySheet(ctx),
     // "Yes" writes no answer: the user logs the missed period and the long cycle splits in two.
     missedYes: (card) => ctx.navigate('log', { date: card.dataset.guess }),
     missedNo: (card) => answer(card.dataset.start, 'confirmedReal'),

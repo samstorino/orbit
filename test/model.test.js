@@ -90,3 +90,12 @@ test('retagAsSpotting drops the periodEnd marker on the days it turns to spottin
   assert.equal(days['2026-12-21'].flow, 'spotting');
   assert.equal('periodEnd' in days['2026-12-21'], false);
 });
+
+test('predictFromState: usual cycle and period length from onboarding shape the first prediction', () => {
+  const state = mk({ days: { '2027-01-05': flow('unspecified') } });
+  state.settings.typicalLength = 32;
+  state.settings.typicalPeriodLength = 7;
+  const r = predictFromState(state, TODAY);
+  assert.equal(r.prediction.upcoming[0].start - toDay('2027-01-05'), 32);
+  assert.equal(r.prediction.periodLen, 7);
+});

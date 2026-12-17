@@ -63,9 +63,10 @@ ${b.warning ? `<div class="banner set-warn"><span>${esc(b.warning)}</span><butto
 <div class="gh">Backup</div><div class="grp">${backup}</div><div class="gf">${backupFoot}</div>
 ${calendar}
 <div class="gh">Your cycle</div><div class="grp">
-${row('typicalLength', 'Typical cycle length', s.typicalLength ? `${s.typicalLength} days` : 'Not set')}
+${row('typicalLength', 'Usual cycle length', s.typicalLength ? `${s.typicalLength} days` : 'Not set')}
+${row('typicalPeriodLength', 'Usual period length', s.typicalPeriodLength ? `${s.typicalPeriodLength} days` : 'Not set')}
 ${row('birthYear', 'Birth year', s.birthYear ? String(s.birthYear) : 'Not set')}</div>
-<div class="gf">Both are optional. They tune predictions until Petal has a few cycles of your own.</div>
+<div class="gf">All optional. They tune predictions until Petal has a few cycles of your own.</div>
 <div class="gh">Cycle factors</div><div class="grp">${factors}</div>
 <div class="gf">Factors pause predictions and fertile days while they apply.</div>
 <div class="gh">Your data</div><div class="grp">
@@ -113,8 +114,12 @@ const EDITS = {
     control: select(HORIZONS.map((h) => [h, String(h)]), s.horizon ?? 3),
   }),
   typicalLength: (s) => ({
-    title: 'Typical cycle length', text: 'Days from the start of one period to the start of the next. Leave empty if you\'re not sure.',
+    title: 'Usual cycle length', text: 'Days from the start of one period to the start of the next. Leave empty if you\'re not sure.',
     control: `<input class="field" name="v" inputmode="numeric" placeholder="28" value="${esc(s.typicalLength ?? '')}">`,
+  }),
+  typicalPeriodLength: (s) => ({
+    title: 'Usual period length', text: 'How many days you usually bleed, 2 to 10. Leave empty if you\'re not sure.',
+    control: `<input class="field" name="v" inputmode="numeric" placeholder="5" value="${esc(s.typicalPeriodLength ?? '')}">`,
   }),
   birthYear: (s) => ({
     title: 'Birth year', text: 'Cycles change with age; this tunes the typical range. Leave empty to skip.',

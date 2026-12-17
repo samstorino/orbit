@@ -2,7 +2,8 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
   isFirstRun, onboardingSteps, parseOnboarding, nextParams, backParams, progress,
-  validatePeriodStarts, applyPeriodStarts,
+  validatePeriodStarts, applyPeriodStarts, validateLastStart, validateEarlierStarts, historyHints, hintText, historyLabel,
+  MAX_EARLIER, CYCLE_RANGE, PERIOD_RANGE, stepValue,
 } from '../src/ui/onboarding-model.js';
 import { buildPeriods } from '../src/core/periods.js';
 
@@ -13,14 +14,14 @@ test('first run only when there is no data and no key', () => {
 });
 
 test('steps: Add to Home Screen only outside the installed app', () => {
-  assert.deepEqual(onboardingSteps({ standalone: false }), ['install', 'welcome', 'periods', 'password', 'mode', 'done']);
-  assert.deepEqual(onboardingSteps({ standalone: true }), ['welcome', 'periods', 'password', 'mode', 'done']);
+  assert.deepEqual(onboardingSteps({ standalone: false }), ['install', 'welcome', 'last', 'cycle', 'period', 'history', 'password', 'mode', 'done']);
+  assert.deepEqual(onboardingSteps({ standalone: true }), ['welcome', 'last', 'cycle', 'period', 'history', 'password', 'mode', 'done']);
 });
 
 test('steps: the Shortcut path adds Shortcut, Allow Deleting, test sync, calendar; manual skips them', () => {
   assert.deepEqual(onboardingSteps({ standalone: true, mode: 'shortcut' }),
-    ['welcome', 'periods', 'password', 'mode', 'shortcut', 'allowDelete', 'testSync', 'calendar', 'done']);
-  assert.deepEqual(onboardingSteps({ standalone: true, mode: 'manual' }), ['welcome', 'periods', 'password', 'mode', 'done']);
+    ['welcome', 'last', 'cycle', 'period', 'history', 'password', 'mode', 'shortcut', 'allowDelete', 'testSync', 'calendar', 'done']);
+  assert.deepEqual(onboardingSteps({ standalone: true, mode: 'manual' }), ['welcome', 'last', 'cycle', 'period', 'history', 'password', 'mode', 'done']);
 });
 
 test('steps: restore path replaces dates + password with the restore step', () => {
@@ -71,9 +72,9 @@ test('choosing manual at the mode step goes straight to done', () => {
 });
 
 test('progress counts steps without done; before the mode choice it assumes the longer Shortcut path', () => {
-  assert.deepEqual(progress(parseOnboarding({ step: 'periods' }, true)), { n: 2, of: 8 });
-  assert.deepEqual(progress(parseOnboarding({ step: 'mode', mode: 'manual' }, true)), { n: 4, of: 4 });
-  assert.deepEqual(progress(parseOnboarding({ step: 'testSync', mode: 'shortcut' }, true)), { n: 7, of: 8 });
+  assert.deepEqual(progress(parseOnboarding({ step: 'last' }, true)), { n: 2, of: 11 });
+  assert.deepEqual(progress(parseOnboarding({ step: 'mode', mode: 'manual' }, true)), { n: 7, of: 7 });
+  assert.deepEqual(progress(parseOnboarding({ step: 'testSync', mode: 'shortcut' }, true)), { n: 10, of: 11 });
 });
 
 test('period starts: 1 to 3 past dates, at least 10 days apart; blanks ignored; sorted', () => {
@@ -91,6 +92,99 @@ test('applyPeriodStarts marks each start as a period day', () => {
   const days = applyPeriodStarts({}, ['2026-10-22', '2026-11-20']);
   assert.deepEqual(buildPeriods(days).periods.length, 2);
   assert.equal(days['2026-10-22'].flow, 'unspecified');
+});
+
+test('steps: skipping the last-period question still asks cycle and period length, but not history', () => {
+  assert.deepEqual(onboardingSteps({ standalone: true, noHistory: true }),
+    ['welcome', 'last', 'cycle', 'period', 'password', 'mode', 'done']);
+  const o = parseOnboarding({ step: 'last' }, true);
+  const p = nextParams(o, { noHistory: true });
+  assert.deepEqual(p, { step: 'cycle', hist: 'no' });
+  const period = parseOnboarding({ step: 'period', hist: 'no' }, true);
+  assert.deepEqual(nextParams(period), { step: 'password', hist: 'no' });
+  assert.deepEqual(backParams(parseOnboarding({ step: 'password', hist: 'no' }, true)), { step: 'period', hist: 'no' });
+  assert.equal(parseOnboarding({ step: 'history', hist: 'no' }, true).step, 'welcome', 'history is not on this path');
+  // Answering after all (back, then a date) brings history back.
+  assert.deepEqual(nextParams(parseOnboarding({ step: 'last', hist: 'no' }, true), { noHistory: false }), { step: 'cycle' });
+  assert.deepEqual(backParams(parseOnboarding({ step: 'password' }, true)), { step: 'history' });
+});
+
+test('last start: one valid date, not in the future', () => {
+  const T = '2026-12-17';
+  assert.deepEqual(validateLastStart('2026-12-03', T), { value: '2026-12-03' });
+  assert.deepEqual(validateLastStart(T, T), { value: T });
+  assert.ok(validateLastStart('', T).error);
+  assert.ok(validateLastStart('2026-12-18', T).error);
+  assert.ok(validateLastStart('2026-1-1', T).error);
+});
+
+test('cycle and period length steppers stay within range', () => {
+  assert.deepEqual(CYCLE_RANGE, { min: 21, max: 45, def: 28 });
+  assert.deepEqual(PERIOD_RANGE, { min: 2, max: 10, def: 5 });
+  assert.equal(stepValue(28, 1, CYCLE_RANGE), 29);
+  assert.equal(stepValue(45, 1, CYCLE_RANGE), 45);
+  assert.equal(stepValue(21, -1, CYCLE_RANGE), 21);
+  assert.equal(stepValue(2, -1, PERIOD_RANGE), 2);
+  assert.equal(stepValue(undefined, 1, PERIOD_RANGE), 6, 'starts from the default');
+});
+
+test('earlier starts: optional, each before the one above it and 10+ days apart; sorted with the reference', () => {
+  const T = '2026-12-17', ref = '2026-12-03';
+  assert.deepEqual(validateEarlierStarts(ref, ['', ''], T), { value: [] }, 'nothing entered is fine');
+  assert.deepEqual(validateEarlierStarts(ref, ['2026-11-04', '2026-10-06'], T), { value: ['2026-10-06', '2026-11-04'] });
+  assert.deepEqual(validateEarlierStarts(ref, ['', '2026-10-06'], T), { value: ['2026-10-06'] }, 'blanks skipped');
+  assert.match(validateEarlierStarts(ref, ['2026-12-10'], T).error, /earlier/, 'after the last period');
+  assert.match(validateEarlierStarts(ref, ['2026-10-06', '2026-11-04'], T).error, /earlier/, 'out of order');
+  assert.match(validateEarlierStarts(ref, ['2026-11-28'], T).error, /10 days apart/, 'too close to the reference');
+  assert.match(validateEarlierStarts(ref, ['2026-11-04', '2026-10-30'], T).error, /10 days apart/);
+  assert.ok(validateEarlierStarts(ref, ['2026-13-01'], T).error);
+  assert.equal(MAX_EARLIER, 6);
+  const seven = Array.from({ length: 7 }, (_, i) => `2026-0${9 - i}-01`);
+  assert.ok(validateEarlierStarts(ref, seven, T).error, 'at most 6');
+  const six = ['2026-11-01', '2026-10-01', '2026-09-01', '2026-08-01', '2026-07-01', '2026-06-01'];
+  assert.equal(validateEarlierStarts(ref, six, T).value.length, 6);
+});
+
+test('history hints: previous start minus the usual cycle length; only under empty inputs', () => {
+  assert.deepEqual(historyHints('2026-12-03', ['', ''], 28), ['2026-11-05', '2026-10-08']);
+  assert.deepEqual(historyHints('2026-12-03', ['2026-11-01', ''], 30), [null, '2026-10-02'], 'chains from an entered date');
+  assert.deepEqual(historyHints('2026-12-03', ['', '2026-10-01', ''], 32), ['2026-11-01', null, '2026-08-30']);
+  assert.deepEqual(historyHints('2026-12-03', [''], undefined), ['2026-11-05'], 'unknown length uses 28');
+  assert.equal(hintText('2026-11-05', '2026-12-17'), 'Around Nov 5');
+  assert.equal(hintText('2025-12-20', '2026-12-17'), 'Around Dec 20, 2025');
+  assert.deepEqual([0, 1, 2, 5].map(historyLabel), ['The one before', 'And before that', 'Before that', 'Before that']);
+});
+
+test('applyPeriodStarts with a usual length fills past periods and leaves a current one open', () => {
+  const T = '2026-12-17';
+  const days = applyPeriodStarts({}, ['2026-10-20', '2026-11-18', '2026-12-15'], { periodLen: 5, todayIso: T });
+  const { periods } = buildPeriods(days);
+  assert.equal(periods.length, 3);
+  assert.deepEqual(periods.slice(0, 2).map((p) => p.end - p.start + 1), [5, 5]);
+  assert.ok(periods[0].closed && periods[1].closed);
+  assert.equal(days['2026-10-24'].periodEnd, true);
+  assert.equal(days['2026-10-22'].flow, 'unspecified');
+  assert.ok(!days['2026-10-22'].periodEnd);
+  // 2026-12-15 started 2 days ago: still running, only its start is marked.
+  assert.equal(periods[2].start, periods[2].end);
+  assert.ok(!periods[2].closed);
+  assert.equal(days['2026-12-16'], undefined);
+});
+
+test('applyPeriodStarts: a start exactly one usual length ago is over and gets filled', () => {
+  const days = applyPeriodStarts({}, ['2026-12-12'], { periodLen: 5, todayIso: '2026-12-17' });
+  assert.equal(days['2026-12-16'].periodEnd, true);
+  assert.equal(Object.keys(days).length, 5);
+});
+
+test('applyPeriodStarts never overwrites logged days, and without a usual length marks only starts', () => {
+  const logged = { '2026-11-02': { flow: 'heavy', symptoms: ['Cramps'], moods: [] } };
+  const days = applyPeriodStarts(logged, ['2026-11-01'], { periodLen: 4, todayIso: '2026-12-17' });
+  assert.equal(days['2026-11-02'].flow, 'heavy');
+  assert.deepEqual(days['2026-11-02'].symptoms, ['Cramps']);
+  assert.equal(days['2026-11-04'].periodEnd, true);
+  const bare = applyPeriodStarts({}, ['2026-10-20', '2026-11-18'], { todayIso: '2026-12-17' });
+  assert.deepEqual(Object.keys(bare).sort(), ['2026-10-20', '2026-11-18']);
 });
 
 // Final review item 4: "It worked" must survive iOS reloading the app on return from Shortcuts.

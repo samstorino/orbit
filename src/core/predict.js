@@ -4,7 +4,7 @@
 // Pure: every input is passed in. Dates are integer day numbers (see dates.js); `today` is one too.
 // periods:  [{ start, end }] built from flow days (spotting excluded), any order.
 // answers:  { [cycleStartDay]: 'excluded' | 'confirmedReal' }
-// settings: { birthYear?, typicalLength?, age?, mu0?, sigma0?,
+// settings: { birthYear?, typicalLength?, typicalPeriodLength?, age?, mu0?, sigma0?,
 //             factors?: [{ type: 'contraception'|'pregnancy'|'postpartum', from, to? }],
 //             spottingDays?: number[] /* spotting-only days, for nudge 5 */ }
 
@@ -97,7 +97,10 @@ function settlingFactors(factors, periods, today) {
 const inProgress = (p, today) => today - p.end < 2;
 const endNotLogged = (p, today) => p.start === p.end || inProgress(p, today);
 
-export function estimatePeriodLength(periods, today) {
+// stated: the user's usual period length (settings.typicalPeriodLength), clamped 2–10. It takes the
+// population prior's place with the same weight, so logged periods still win over time.
+export function estimatePeriodLength(periods, today, stated) {
+  const prior = stated == null ? C.PERIOD_PRIOR : Math.min(C.PERIOD_MAX, Math.max(2, stated));
   const sorted = [...periods].sort((a, b) => a.start - b.start);
   const done = sorted
     .filter((p) => !inProgress(p, today))
@@ -105,7 +108,7 @@ export function estimatePeriodLength(periods, today) {
     .filter((len) => len > 1 && len <= C.PERIOD_MAX)
     .slice(-C.PERIOD_SAMPLES);
   return Math.round(
-    (C.PERIOD_PRIOR_WEIGHT * C.PERIOD_PRIOR + sum(done)) / (C.PERIOD_PRIOR_WEIGHT + done.length),
+    (C.PERIOD_PRIOR_WEIGHT * prior + sum(done)) / (C.PERIOD_PRIOR_WEIGHT + done.length),
   );
 }
 
@@ -228,7 +231,7 @@ function emptyPrediction(status, periodLen) {
 export function predict(periodsIn, today, answers = {}, settings = {}) {
   const periods = [...periodsIn].sort((a, b) => a.start - b.start);
   const factors = effectiveFactors(settings.factors, periods);
-  const periodLen = estimatePeriodLength(periods, today);
+  const periodLen = estimatePeriodLength(periods, today, settings.typicalPeriodLength);
   if (activeFactor(factors, today)) return emptyPrediction('paused', periodLen);
   if (periods.length === 0) return emptyPrediction('no_data', periodLen);
   // A factor has ended but no period has started since: the open cycle began under the factor, so

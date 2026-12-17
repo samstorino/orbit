@@ -284,6 +284,30 @@ test('(e) period length estimate', () => {
   assert.equal(estimatePeriodLength([{ start: 100, end: 111 }, { start: 130, end: 130 }], 130), 5);
 });
 
+test('stated usual period length replaces the population prior, with the same weight', () => {
+  // No samples: the stated length is used as is (clamped 2–10).
+  assert.equal(estimatePeriodLength([], 101, 7), 7);
+  assert.equal(estimatePeriodLength([], 101, 1), 2);
+  assert.equal(estimatePeriodLength([], 101, 14), 10);
+  assert.equal(estimatePeriodLength([], 101, undefined), 5, 'unset keeps the population prior');
+  // Logged periods pull it toward them over time: (2·7 + 4·3) / (2 + 4) = 4.33 → 4.
+  const logged = [100, 128, 156, 184].map((s) => ({ start: s, end: s + 2 })); // four 3-day periods
+  assert.equal(estimatePeriodLength(logged, 200, 7), 4);
+  // predict reads settings.typicalPeriodLength.
+  assert.equal(predict([], BASE, {}, { typicalPeriodLength: 7 }).periodLen, 7);
+  const one = [{ start: BASE, end: BASE }];
+  const p = predict(one, BASE + 3, {}, { typicalPeriodLength: 8 });
+  assert.equal(p.periodLen, 8);
+  assert.equal(p.upcoming[0].length, 8);
+});
+
+test('stated cycle length 32 with one start date puts the first prediction ~32 days out', () => {
+  const { mu0 } = priorsFor({ typicalLength: 32 }, BASE);
+  const p = predict([{ start: BASE, end: BASE }], BASE + 2, {}, { mu0 });
+  assert.equal(p.status, 'on_track');
+  assert.equal(p.upcoming[0].start - BASE, 32);
+});
+
 test('(f) same history in a different order gives the same prediction', () => {
   const s = scenario([28, 29, 28, 50, 29, 28, 27], 12);
   const shuffled = [...s.periods].reverse();

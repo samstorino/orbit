@@ -67,6 +67,16 @@ test('typical length: whole days 21 to 45, empty clears it', () => {
   assert.ok(!('typicalLength' in editSetting(s, 'typicalLength', ' ', TODAY).state.settings));
 });
 
+test('usual period length: whole days 2 to 10, empty clears it; a cycle change', () => {
+  const r = editSetting(base(), 'typicalPeriodLength', '6', TODAY);
+  assert.equal(r.state.settings.typicalPeriodLength, 6);
+  assert.equal(r.change, 'cycleSettings');
+  assert.ok(editSetting(base(), 'typicalPeriodLength', '1', TODAY).error);
+  assert.ok(editSetting(base(), 'typicalPeriodLength', '11', TODAY).error);
+  assert.ok(editSetting(base(), 'typicalPeriodLength', '4.5', TODAY).error);
+  assert.ok(!('typicalPeriodLength' in editSetting(r.state, 'typicalPeriodLength', '', TODAY).state.settings));
+});
+
 test('editSetting does not mutate its input and rejects unknown keys', () => {
   const s = base();
   editSetting(s, 'eventName', 'P', TODAY);

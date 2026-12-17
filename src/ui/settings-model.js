@@ -88,6 +88,10 @@ const EDITORS = {
     change: 'cycleSettings',
     check: (raw) => optionalInt(raw, 21, 45, 'Enter a whole number of days from 21 to 45.'),
   },
+  typicalPeriodLength: {
+    change: 'cycleSettings',
+    check: (raw) => optionalInt(raw, 2, 10, 'Enter a whole number of days from 2 to 10.'),
+  },
 };
 
 // Returns { state, change } (change is what app.js commit() expects) or { error }.
