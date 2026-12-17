@@ -49,7 +49,7 @@ export function buildPeriods(days) {
 export function startPeriod(days, iso) {
   const flow = days[iso]?.flow;
   if (flow && flow !== 'spotting') return days;
-  return { ...days, [iso]: { ...emptyDay(), ...days[iso], flow: 'medium' } };
+  return { ...days, [iso]: { ...emptyDay(), ...days[iso], flow: 'unspecified' } };
 }
 
 // Records iso as the last day of the latest period: fills unlogged days up to it with

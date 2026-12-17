@@ -76,8 +76,9 @@ test('endPeriod does nothing when no open period is near', () => {
   assert.equal(endPeriod({}, '2026-03-20').constructor, Object);
 });
 
-test('startPeriod sets medium only when there is no flow', () => {
-  assert.equal(startPeriod({}, '2026-03-10')['2026-03-10'].flow, 'medium');
+test('startPeriod sets unspecified (no invented intensity) only when there is no flow', () => {
+  assert.equal(startPeriod({}, '2026-03-10')['2026-03-10'].flow, 'unspecified');
+  assert.equal(startPeriod(build({ '2026-03-10': 'spotting' }), '2026-03-10')['2026-03-10'].flow, 'unspecified');
   const days = build({ '2026-03-10': 'heavy' });
   assert.equal(startPeriod(days, '2026-03-10')['2026-03-10'].flow, 'heavy');
 });
