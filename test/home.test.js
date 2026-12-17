@@ -46,6 +46,7 @@ test('during a period: pink circle, Day N, end buttons, next period card', () =>
   assert.match(m.circle.lines[0], /^Usually lasts about \d+ days$/);
   assert.deepEqual(acts(m), ['endToday', 'endOther']);
   assert.ok(m.cards.some((c) => c.title === 'Next period' && /Most likely <b>/.test(c.text)));
+  assert.ok(!m.cards.some((c) => /Fertile/.test(c.title)), 'no fertile card during a period');
 });
 
 test('late: grey, N days late, expected date, pregnancy-test card', () => {
@@ -60,7 +61,8 @@ test('late: grey, N days late, expected date, pregnancy-test card', () => {
 test('very late: asks about a missed log with the three addendum answers', () => {
   const m = view('very_late');
   assert.equal(m.tone, 'late');
-  assert.equal(m.circle.big, 'Day 51');
+  assert.equal(m.circle.kicker, 'Cycle day');
+  assert.equal(m.circle.big, '51');
   assert.equal(m.circle.lines[0], "It's been 50 days since your last logged period.");
   const p = m.prompts.find((x) => x.type === 'missed_log?');
   assert.equal(p.text, "Did you have a period you didn't log?");
@@ -104,7 +106,7 @@ test('calendar-only notice', () => {
   state.sync.lastTrim = { mode: 'calendar-only', droppedYears: [] };
   const m = homeModel({ state, ...predictFromState(state, TODAY) });
   assert.equal(m.banners[0].kind, 'trim');
-  assert.match(m.banners[0].text, /calendar only/);
+  assert.match(m.banners[0].text, /only the calendar was updated/);
 });
 
 test('short-cycle and past missed-log prompts', () => {

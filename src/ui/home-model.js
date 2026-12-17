@@ -74,8 +74,8 @@ function banners(state, opts) {
   const trim = trimNotice(state.sync);
   if (trim) {
     const text = trim.mode === 'calendar-only'
-      ? 'Your history is too big to send, so the last sync updated the calendar only. Export a backup file to keep it safe.'
-      : `Your iCloud backup leaves out ${yearsText(trim.years)} so it stays small enough to send. Those years are still on this phone; export a backup file to keep them.`;
+      ? 'Your history is too big to send, so only the calendar was updated. Export a file to keep it safe.'
+      : `Your backup leaves out ${yearsText(trim.years)} to fit. They're still on this phone; export a file to keep them.`;
     out.push({ kind: 'trim', text, action: btn('export', 'Export') });
   }
   if (opts.standalone === false) {
@@ -133,7 +133,7 @@ function circle(ctx) {
         const age = state.settings?.birthYear ? Number(fromDay(today).slice(0, 4)) - state.settings.birthYear : null;
         if (age != null && age >= 40) lines.push('After 40, perimenopause is a common cause.');
       }
-      return { tone: 'late', kicker: 'Cycle day', big: `Day ${p.cycleDay}`, lines, actions: [LOG] };
+      return { tone: 'late', kicker: 'Cycle day', big: String(p.cycleDay), lines, actions: [LOG] };
     }
     case 'paused': {
       const f = activeFactor((state.settings?.factors ?? []).map((x) => ({ ...x, from: toDay(x.from), to: x.to ? toDay(x.to) : undefined })), today);
@@ -185,7 +185,7 @@ function cards(ctx, opts) {
     out.push({ title: 'If pregnancy is possible', text: 'A home test is reliable from the first day of a missed period.' });
     out.push({ title: 'Ovulation this cycle', text: "Unknown. It was probably later than estimated, or didn't happen." });
   }
-  if (fertileShown && p.fertility.likely[1] >= today) {
+  if (fertileShown && (p.phase === 'follicular' || p.phase === 'ovulation') && p.fertility.likely[1] >= today) {
     const f = p.fertility;
     out.push({ title: 'Fertile days <span class="sub">(estimated)</span>',
       text: `Estimated fertile days ${fmtRange(f.likely[0], f.likely[1])}. From dates alone this can be off by several days (possible range ${fmtRange(f.possible[0], f.possible[1])}).`,
