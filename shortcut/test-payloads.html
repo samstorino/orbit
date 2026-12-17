@@ -27,7 +27,7 @@
 </label>
 
 <button data-case="full">1. Three events + backup</button>
-<p class="hint">First event starts today. Run twice: still three events, backup-prev.enc holds the first run's backup.</p>
+<p class="hint">First event starts today. Alternates the backup slot each tap (<span id="slot">next: a</span>). Run twice: still three events, and both backup-a.enc and backup-b.enc exist.</p>
 
 <button data-case="empty">2. No events (events: [])</button>
 <p class="hint">Removes today's and future 🌸 events, adds none. Backup is still written.</p>
@@ -36,7 +36,7 @@
 <p class="hint">Three events with no alert.</p>
 
 <button data-case="calendarOnly">4. Calendar only (no backup)</button>
-<p class="hint">Three events. backup.enc and backup-prev.enc stay unchanged.</p>
+<p class="hint">Three events. backup-a.enc and backup-b.enc stay unchanged.</p>
 
 <button data-case="newer">5. Payload from a newer app (sv: 99)</button>
 <p class="hint">Syncs, then the notification asks you to update Cycle Sync.</p>
@@ -51,15 +51,28 @@
     const d = new Date(now.getFullYear(), now.getMonth(), now.getDate() + offset);
     return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
   }
+  // Button 1 alternates the backup slot; the last one sent is kept across reloads.
+  const nextSlot = () => (localStorage.getItem('cycleSyncTestSlot') === 'a' ? 'b' : 'a');
+  const showSlot = (sent) => {
+    document.getElementById('slot').textContent =
+      (sent ? `sent: ${sent}, ` : '') + `next: ${nextSlot()}`;
+  };
+  showSlot();
+
   const threeEvents = () => [0, 28, 56].map((s) => ({ start: day(s), end: day(s + 4) }));
 
   function payload(kind) {
     const alert = document.getElementById('alert').value;
     const stamp = new Date().toISOString();
-    const base = { v: 1, sv: 1, backup: `TEST-BACKUP ${stamp}`,
+    const base = { v: 1, sv: 1, slot: 'a', backup: `TEST-BACKUP ${stamp}`,
                    calendar: { name: '🌸', alert, events: threeEvents() } };
     switch (kind) {
-      case 'full': return base;
+      case 'full': {
+        const slot = nextSlot();
+        localStorage.setItem('cycleSyncTestSlot', slot);
+        showSlot(slot);
+        return { ...base, slot };
+      }
       case 'empty': return { ...base, calendar: { ...base.calendar, events: [] } };
       case 'noAlert': return { ...base, calendar: { ...base.calendar, alert: 'None' } };
       case 'calendarOnly': { const { backup, ...rest } = base; return rest; }
