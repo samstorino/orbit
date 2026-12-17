@@ -6,7 +6,7 @@ import { esc, icon, toast } from './dom.js';
 import { newKeyMaterial, backupsSupported, UNSUPPORTED_TEXT } from '../core/backup.js';
 import {
   parseOnboarding, nextParams, backParams, progress, validatePeriodStarts, applyPeriodStarts, testSyncDone, resetsTestOnBack, setupStart,
-  validateLastStart, validateEarlierStarts, stepValue, CYCLE_RANGE, PERIOD_RANGE,
+  validateLastStart, validateEarlierStarts, stepValue, fillLength, CYCLE_RANGE, PERIOD_RANGE,
 } from './onboarding-model.js';
 import { historyFormHtml, wireHistoryForm } from './history-form.js';
 import { ALERTS, HORIZONS, editSetting, setSyncMode, syncModeOf, validatePassword, yearsText } from './settings-model.js';
@@ -260,7 +260,9 @@ function handlers(o, ctx, root) {
         const key = await newKeyMaterial(r.value);
         await ctx.store.saveKey(key);
         const starts = draft.last ? validatePeriodStarts([draft.last, ...draft.history], ctx.todayIso).value ?? [] : [];
-        const days = applyPeriodStarts(ctx.state.days, starts, { periodLen: draft.periodLen ?? undefined, todayIso: ctx.todayIso });
+        // "Not sure" still fills past periods, with the current prediction's length (marked estimated).
+        const periodLen = fillLength(draft.periodLen, ctx.model.prediction.periodLen);
+        const days = applyPeriodStarts(ctx.state.days, starts, { periodLen, todayIso: ctx.todayIso });
         const settings = { ...ctx.state.settings };
         if (draft.cycleLen != null) settings.typicalLength = draft.cycleLen;
         if (draft.periodLen != null) settings.typicalPeriodLength = draft.periodLen;

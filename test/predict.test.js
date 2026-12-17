@@ -418,3 +418,11 @@ test('fix 5: birthYear flows through priorsFor into predict', () => {
   close(viaYear._m, 27.41, 'm');
   assert.ok(ids(viaYear).includes('perimenopause'));
 });
+
+test('estimated (filled-in) periods are not period-length samples, so the stated length keeps weight 2', () => {
+  const est = [100, 128, 156].map((s) => ({ start: s, end: s + 6, est: true })); // three 7-day fills
+  assert.equal(estimatePeriodLength(est, 200), 5, 'population prior, not pulled to 7');
+  assert.equal(estimatePeriodLength(est, 200, 7), 7);
+  const logged = [{ start: 184, end: 186 }]; // one real 3-day period: (2·7 + 3) / 3 = 5.67 → 6
+  assert.equal(estimatePeriodLength([...est, ...logged], 200, 7), 6);
+});

@@ -211,3 +211,14 @@ test('PERIOD_FLOWS is the one period-flow set: spotting is not a period day', as
   const { PERIOD_FLOWS } = await import('../src/core/periods.js');
   assert.deepEqual([...PERIOD_FLOWS].sort(), ['heavy', 'light', 'medium', 'unspecified']);
 });
+
+test('buildPeriods marks a period est only when every flow day in it is estimated', () => {
+  const d = (flow, est) => ({ flow, symptoms: [], moods: [], ...(est ? { est: true } : {}) });
+  const days = {
+    '2026-10-01': d('unspecified', true), '2026-10-02': d('unspecified', true), '2026-10-03': { ...d('unspecified', true), periodEnd: true },
+    '2026-11-01': d('unspecified', true), '2026-11-02': d('heavy'), '2026-11-03': d('unspecified', true),
+    '2026-12-01': d('medium'),
+  };
+  const ps = buildPeriods(days).periods;
+  assert.deepEqual(ps.map((p) => !!p.est), [true, false, false]);
+});

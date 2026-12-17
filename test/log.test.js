@@ -123,3 +123,12 @@ test('applyDraft drops the periodEnd marker when the flow becomes spotting or is
   assert.ok(!('periodEnd' in applyDraft(state, TODAY, { ...d, flow: null }).days[TODAY]));
   assert.equal(applyDraft(state, TODAY, toggleFlow(d, 'light')).days[TODAY].periodEnd, true);
 });
+
+test('logging or changing a day\'s flow drops the estimated marker; tags alone keep it', () => {
+  const state = { days: { [TODAY]: { flow: 'unspecified', est: true, symptoms: [], moods: [] } } };
+  const d = draftFor(state, TODAY);
+  assert.ok(!('est' in applyDraft(state, TODAY, toggleFlow(d, 'heavy')).days[TODAY]));
+  assert.ok(!('est' in applyDraft(state, TODAY, toggleFlow(toggleTag(d, 'moods', 'Calm'), 'spotting')).days[TODAY]));
+  assert.ok(!('est' in applyDraft(state, TODAY, toggleTag({ ...d, flow: null }, 'moods', 'Calm')).days[TODAY]));
+  assert.equal(applyDraft(state, TODAY, toggleTag(d, 'moods', 'Calm')).days[TODAY].est, true);
+});

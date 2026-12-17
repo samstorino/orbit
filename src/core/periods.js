@@ -21,11 +21,14 @@ export function buildPeriods(days) {
   const ends = Object.keys(days).filter((iso) => days[iso]?.periodEnd).map(toDay).sort((a, b) => a - b);
   const endBetween = (a, b) => ends.some((m) => m >= a && m < b);
 
+  // est: every flow day in it was filled in from the usual period length (onboarding, "Add past
+  // periods"), so its length is a guess, not a sample.
   const runs = [];
   for (const d of flowDays) {
     const last = runs[runs.length - 1];
-    if (last && d - last.end < MIN_GAP_DAYS && !endBetween(last.end, d)) last.end = d;
-    else runs.push({ start: d, end: d });
+    const est = Boolean(days[fromDay(d)].est);
+    if (last && d - last.end < MIN_GAP_DAYS && !endBetween(last.end, d)) { last.end = d; last.est = last.est && est; }
+    else runs.push({ start: d, end: d, est });
   }
   for (let i = 0; i < runs.length; i++) {
     const r = runs[i], next = runs[i + 1];
@@ -38,6 +41,7 @@ export function buildPeriods(days) {
     const prev = periods[periods.length - 1];
     if (prev && run.start - prev.start < MIN_CYCLE_DAYS) {
       prev.end = run.end;
+      prev.est = prev.est && run.est;
       if (run.closed) prev.closed = true;
       else delete prev.closed;
       closePairs.push(run.start);
@@ -45,6 +49,7 @@ export function buildPeriods(days) {
       periods.push({ ...run });
     }
   }
+  for (const p of periods) if (!p.est) delete p.est;
   return { periods, closePairs };
 }
 

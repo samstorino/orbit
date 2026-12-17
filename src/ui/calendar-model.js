@@ -133,10 +133,11 @@ export const isPeriodDay = (entry) => PERIOD_FLOWS.has(entry?.flow);
 export function togglePeriodDay(days, iso, { confirmed = false } = {}) {
   const entry = days[iso];
   if (!isPeriodDay(entry)) {
-    return { confirm: false, days: { ...days, [iso]: { symptoms: [], moods: [], ...entry, flow: 'unspecified' } } };
+    const { est: _x, ...kept } = entry ?? {}; // a day the user marks is logged, not estimated
+    return { confirm: false, days: { ...days, [iso]: { symptoms: [], moods: [], ...kept, flow: 'unspecified' } } };
   }
   if (entry.flow !== 'unspecified' && !confirmed) return { confirm: true, days };
-  const { flow: _f, periodEnd: _e, ...rest } = entry;
+  const { flow: _f, periodEnd: _e, est: _x, ...rest } = entry;
   const out = { ...days };
   if (rest.symptoms?.length || rest.moods?.length || rest.note) out[iso] = rest;
   else delete out[iso];

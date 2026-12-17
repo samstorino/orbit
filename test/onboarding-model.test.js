@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {
   isFirstRun, onboardingSteps, parseOnboarding, nextParams, backParams, progress,
   validatePeriodStarts, applyPeriodStarts, validateLastStart, validateEarlierStarts, historyHints, hintText, historyLabel,
-  MAX_EARLIER, CYCLE_RANGE, PERIOD_RANGE, stepValue,
+  MAX_EARLIER, CYCLE_RANGE, PERIOD_RANGE, stepValue, fillLength,
 } from '../src/ui/onboarding-model.js';
 import { buildPeriods } from '../src/core/periods.js';
 
@@ -165,6 +165,10 @@ test('applyPeriodStarts with a usual length fills past periods and leaves a curr
   assert.equal(days['2026-10-24'].periodEnd, true);
   assert.equal(days['2026-10-22'].flow, 'unspecified');
   assert.ok(!days['2026-10-22'].periodEnd);
+  // Filled periods are estimates (start day included): predict won't count them as length samples.
+  assert.ok(['2026-10-20', '2026-10-22', '2026-10-24'].every((iso) => days[iso].est === true));
+  assert.ok(periods[0].est && periods[1].est);
+  assert.ok(!days['2026-12-15'].est, 'the open current period is not filled or estimated');
   // 2026-12-15 started 2 days ago: still running, only its start is marked.
   assert.equal(periods[2].start, periods[2].end);
   assert.ok(!periods[2].closed);
@@ -182,6 +186,7 @@ test('applyPeriodStarts never overwrites logged days, and without a usual length
   const days = applyPeriodStarts(logged, ['2026-11-01'], { periodLen: 4, todayIso: '2026-12-17' });
   assert.equal(days['2026-11-02'].flow, 'heavy');
   assert.deepEqual(days['2026-11-02'].symptoms, ['Cramps']);
+  assert.ok(!days['2026-11-02'].est, 'a logged day is not marked estimated');
   assert.equal(days['2026-11-04'].periodEnd, true);
   const bare = applyPeriodStarts({}, ['2026-10-20', '2026-11-18'], { todayIso: '2026-12-17' });
   assert.deepEqual(Object.keys(bare).sort(), ['2026-10-20', '2026-11-18']);
@@ -218,4 +223,18 @@ test('startShortcutSetup clears a stale setup start, then opens the Petal Sync s
   startShortcutSetup((name, params) => { to = [name, params]; }, ls);
   assert.equal(setupStart.get(ls), null);
   assert.deepEqual(to, ['onboarding', { flow: 'shortcut' }]);
+});
+
+test('dates more than 2 years back are rejected: probably a wrong year', () => {
+  const T = '2026-12-17', MSG = "That's more than 2 years ago. Check the year?";
+  assert.equal(validateLastStart('2024-12-16', T).error, MSG);
+  assert.deepEqual(validateLastStart('2024-12-17', T), { value: '2024-12-17' });
+  assert.equal(validateEarlierStarts('2025-03-01', ['2025-01-20', '2024-12-01'], T).error, MSG);
+  assert.equal(validateEarlierStarts('2025-03-01', ['2025-01-20', '2024-12-20'], T).value.length, 2);
+});
+
+test('fill length: the stated usual length, else the current prediction\'s, else 5', () => {
+  assert.equal(fillLength(7, 4), 7);
+  assert.equal(fillLength(undefined, 4), 4);
+  assert.equal(fillLength(null, undefined), 5);
 });

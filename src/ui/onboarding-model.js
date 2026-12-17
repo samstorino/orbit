@@ -91,8 +91,16 @@ export function validateLastStart(value, todayIso) {
   if (!v) return { error: 'Pick a date, or tap “I\'m not sure”.' };
   if (!ISO.test(v)) return { error: 'That date isn\'t valid.' };
   if (v > todayIso) return { error: "Start dates can't be in the future." };
+  if (tooOld(v, todayIso)) return { error: TOO_OLD };
   return { value: v };
 }
+
+// Over 2 years back is most likely a mistyped year (iOS's date wheel makes that easy).
+const TOO_OLD = "That's more than 2 years ago. Check the year?";
+const tooOld = (iso, todayIso) => iso < `${Number(todayIso.slice(0, 4)) - 2}${todayIso.slice(4)}`;
+
+// How long to fill a past period: the stated usual length, else the current prediction's.
+export const fillLength = (stated, predicted) => stated ?? predicted ?? PERIOD_RANGE.def;
 
 // 1–7 past period start dates, far enough apart to be separate periods. Blanks are ignored.
 export function validatePeriodStarts(values, todayIso) {
@@ -122,6 +130,7 @@ export function validateEarlierStarts(refIso, values, todayIso) {
   let prev = refIso;
   for (const d of dates) {
     if (d >= prev) return { error: 'Each date needs to be earlier than the one above it.' };
+    if (tooOld(d, todayIso)) return { error: TOO_OLD };
     prev = d;
   }
   const r = validatePeriodStarts([refIso, ...dates], todayIso);
@@ -148,18 +157,23 @@ export const historyLabel = (i) => ['The one before', 'And before that'][i] ?? '
 
 // Marks each start as a period day. With the usual period length (periodLen), a period that is
 // over also gets its days, unlogged ones as 'unspecified', and an end marker on its last day; one
-// that started within the last periodLen days is still running and keeps only its start.
+// that started within the last periodLen days is still running and keeps only its start. Filled
+// days (and the start day this just marked) carry est: true, so predict doesn't take the guessed
+// length as a sample.
 export function applyPeriodStarts(days, isos, { periodLen, todayIso } = {}) {
   let out = days;
   for (const iso of isos) {
+    const before = out;
     out = startPeriod(out, iso);
+    const markedStart = out !== before; // false when the day was already a logged period day
     if (!periodLen || !todayIso) continue;
     const start = toDay(iso), end = start + periodLen - 1;
     if (end >= toDay(todayIso)) continue;
     out = { ...out };
     for (let d = start; d <= end; d++) {
       const key = fromDay(d);
-      if (!out[key]?.flow) out[key] = { symptoms: [], moods: [], ...out[key], flow: 'unspecified' };
+      if (!out[key]?.flow) out[key] = { symptoms: [], moods: [], ...out[key], flow: 'unspecified', est: true };
+      else if (d === start && markedStart) out[key] = { ...out[key], est: true };
     }
     const last = fromDay(end);
     out[last] = { ...out[last], periodEnd: true };

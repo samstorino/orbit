@@ -5,7 +5,7 @@ import { esc, openSheet, toast } from './dom.js';
 import { fromDay } from '../core/dates.js';
 import { fmtShort } from './format.js';
 import {
-  MAX_EARLIER, historyHints, hintText, historyLabel, validateEarlierStarts, applyPeriodStarts,
+  MAX_EARLIER, historyHints, hintText, historyLabel, validateEarlierStarts, applyPeriodStarts, fillLength,
 } from './onboarding-model.js';
 
 const row = (i, value, todayIso) => `<div class="hrow"><label class="lbl" for="hist${i}">${historyLabel(i)}</label>` +
@@ -58,7 +58,7 @@ export function historySheet(ctx) {
       'Even two or three make a big difference. Rough dates are fine.</p>' +
       historyFormHtml([], todayIso) +
       '<p class="err" role="alert" hidden></p><button class="btn block" data-act="save">Save</button>',
-    onAction: async (act, _b, { el, close }) => {
+    onAction: async (act, b, { el, close }) => {
       if (act !== 'save') return;
       const r = validateEarlierStarts(refIso, readValues(el), todayIso);
       const err = r.error ?? (r.value.length ? null : 'Enter at least one date.');
@@ -68,11 +68,16 @@ export function historySheet(ctx) {
         e.hidden = false;
         return;
       }
+      // Filled to the usual length (stated, else predicted) and marked estimated. The sheet stays
+      // open with the typed dates if saving fails (commit already said "Couldn't save").
+      const periodLen = fillLength(s.typicalPeriodLength, model.prediction.periodLen);
+      const days = applyPeriodStarts(state.days, r.value, { periodLen, todayIso });
+      b.disabled = true;
+      const saved = await ctx.commit({ ...state, days }, 'period');
+      b.disabled = false;
+      if (!saved) return;
       close();
-      const days = applyPeriodStarts(state.days, r.value, { periodLen: s.typicalPeriodLength, todayIso });
-      if (await ctx.commit({ ...state, days }, 'period')) {
-        toast(r.value.length === 1 ? 'Added 1 period.' : `Added ${r.value.length} periods.`);
-      }
+      toast(r.value.length === 1 ? 'Added 1 period.' : `Added ${r.value.length} periods.`);
     },
   });
   wireHistoryForm(el, { refIso, cycleLen, todayIso });

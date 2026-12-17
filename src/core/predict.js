@@ -2,7 +2,7 @@
 // §5's scenarios are the acceptance tests (test/predict.test.js).
 //
 // Pure: every input is passed in. Dates are integer day numbers (see dates.js); `today` is one too.
-// periods:  [{ start, end }] built from flow days (spotting excluded), any order.
+// periods:  [{ start, end, est? }] built from flow days (spotting excluded), any order.
 // answers:  { [cycleStartDay]: 'excluded' | 'confirmedReal' }
 // settings: { birthYear?, typicalLength?, typicalPeriodLength?, age?, mu0?, sigma0?,
 //             factors?: [{ type: 'contraception'|'pregnancy'|'postpartum', from, to? }],
@@ -103,7 +103,7 @@ export function estimatePeriodLength(periods, today, stated) {
   const prior = stated == null ? C.PERIOD_PRIOR : Math.min(C.PERIOD_MAX, Math.max(2, stated));
   const sorted = [...periods].sort((a, b) => a.start - b.start);
   const done = sorted
-    .filter((p) => !inProgress(p, today))
+    .filter((p) => !inProgress(p, today) && !p.est) // filled-in guesses are not samples
     .map((p) => p.end - p.start + 1)
     .filter((len) => len > 1 && len <= C.PERIOD_MAX)
     .slice(-C.PERIOD_SAMPLES);
