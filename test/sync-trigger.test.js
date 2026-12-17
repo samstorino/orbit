@@ -28,13 +28,12 @@ function fakes({ key = { k: 1 }, state = mkState(), result = { url: 'shortcuts:/
   return { deps, log, box };
 }
 
-test('shortcut mode with a key: build → save lastSentAt + period count → open link', async () => {
+test('shortcut mode with a key: build → save lastSentAt → open link', async () => {
   const { deps, log } = fakes();
   const out = await createSyncTrigger(deps)('period', { status: 'on_track' });
   assert.equal(out.outcome, 'sent');
   assert.deepEqual(log.map((x) => x[0]), ['build', 'saveState', 'open']);
   assert.equal(log[1][1].sync.lastSentAt, '2026-12-17T09:00:00.000Z');
-  assert.equal(log[1][1].sync.lastSentPeriodCount, 2);
   assert.equal(log[2][1], 'shortcuts://x');
 });
 
@@ -44,7 +43,6 @@ test('only the sync field is merged into the latest state (edits made during the
   const out = await createSyncTrigger(deps)('period', { status: 'on_track' });
   assert.ok(out.state.days['2026-12-17'], 'newer edit kept');
   assert.equal(out.state.sync.lastSentAt, '2026-12-17T09:00:00.000Z');
-  assert.equal(out.state.sync.lastSentPeriodCount, 2, 'count of what was sent');
   assert.equal(log[0][0], 'saveState');
 });
 
@@ -62,15 +60,10 @@ test('manual mode and tag edits send nothing', async () => {
   assert.deepEqual([...m.log, ...t.log], []);
 });
 
-test('fewer periods than the last sent backup: automatic refused, Back up now needs confirming', async () => {
-  const state = mkState({ sync: { lastSentPeriodCount: 5 } });
-  const a = fakes({ state });
-  assert.deepEqual(await createSyncTrigger(a.deps)('period', { status: 'on_track' }), { outcome: 'fewer_periods' });
-  assert.deepEqual(await createSyncTrigger(a.deps)('backupNow', { status: 'on_track' }), { outcome: 'confirm_fewer' });
-  assert.deepEqual(a.log, []);
-  const out = await createSyncTrigger(a.deps)('backupNow', { status: 'on_track' }, { confirmed: true });
+test('deliberate edits that remove periods (spotting retag, deletes) still sync', async () => {
+  const { deps } = fakes({ state: mkState({ days: { '2026-11-01': flow }, sync: { lastSentPeriodCount: 5 } }) });
+  const out = await createSyncTrigger(deps)('period', { status: 'on_track' });
   assert.equal(out.outcome, 'sent');
-  assert.equal(out.state.sync.lastSentPeriodCount, 2);
 });
 
 test('trimmed result is recorded for the persistent notice', async () => {

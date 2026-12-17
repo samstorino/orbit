@@ -28,20 +28,17 @@ export function staleBackup(sync = {}, mode = 'shortcut') {
 }
 
 // Whether a change may send a sync now:
-//   'skip'          the change never syncs (tags)
-//   'manual'        Shortcut not set up: never open a link
-//   'no_key'        no stored key: storage was probably wiped, so never derive one and send an
-//                   (almost) empty backup over the only copy; ask to restore or set up instead
-//   'fewer_periods' automatic sync refused: fewer periods than the last sent backup held
-//   'confirm_fewer' same, but the user asked for a backup: confirm first
+//   'skip'    the change never syncs (tags)
+//   'manual'  Shortcut not set up: never open a link
+//   'no_key'  no stored key: storage was probably wiped, so never derive one and send an (almost)
+//             empty backup over the only copy; the caller offers restore / setup instead
 //   'send'
-export function syncGate({ change, mode, hasKey, periodCount, lastSentPeriodCount }) {
+// There is deliberately no "fewer periods than last time" guard: a wipe loses that counter too,
+// and deliberate edits (spotting retag, deleting periods) must sync normally.
+export function syncGate({ change, mode, hasKey }) {
   if (!shouldSync(change)) return 'skip';
   if (mode !== 'shortcut') return 'manual';
   if (!hasKey) return 'no_key';
-  if (lastSentPeriodCount != null && periodCount < lastSentPeriodCount) {
-    return change === 'backupNow' ? 'confirm_fewer' : 'fewer_periods';
-  }
   return 'send';
 }
 
@@ -61,9 +58,8 @@ export function calendarEvents(prediction, horizon) {
   return (prediction.status === 'late' ? upcoming.slice(1) : upcoming).slice(0, horizon ?? 3);
 }
 
-export function applySyncResult(state, { mode, droppedYears }, nowIso, periodCount) {
+export function applySyncResult(state, { mode, droppedYears }, nowIso) {
   const sync = { ...state.sync, lastSentAt: nowIso };
-  if (periodCount != null) sync.lastSentPeriodCount = periodCount;
   delete sync.lastTrim;
   if (mode === 'calendar-only' || droppedYears.length) sync.lastTrim = { mode, droppedYears: [...droppedYears] };
   return { ...state, sync };

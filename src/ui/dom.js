@@ -57,7 +57,8 @@ export function openSheet({ title, body, full = false, onAction = () => {}, onCl
 const showErr = (el, msg) => { el.querySelector('.err').textContent = msg; };
 
 // Resolves to the chosen ISO date, or null. iOS's date wheel ignores `max`, so it is checked here.
-export function pickDate({ title, text, max, label = 'Save' }) {
+// validate(iso) may return an error message to keep the sheet open.
+export function pickDate({ title, text, max, label = 'Save', validate = () => null }) {
   return new Promise((resolve) => {
     let value = null;
     openSheet({
@@ -69,6 +70,8 @@ export function pickDate({ title, text, max, label = 'Save' }) {
         if (act !== 'ok') return;
         if (!v) return showErr(el, 'Pick a date.');
         if (max && v > max) return showErr(el, "That's in the future. Pick today or an earlier day.");
+        const problem = validate(v);
+        if (problem) return showErr(el, problem);
         value = v;
         close();
       },
