@@ -40,7 +40,7 @@ function draw(m) {
 
   return `<div class="bg"></div><div class="in">
 <div class="top"><span class="side"></span><h1>${esc(m.title)}</h1><span class="side"></span></div>
-<div class="wk">${week}</div>${banners}
+<div class="wk">${week}</div>${m.weekNote ? `<p class="wk-note">${esc(m.weekNote)}</p>` : ''}${banners}
 <div class="circ ${c.tone}"><div class="k">${esc(c.kicker)}</div><div class="n ${c.size ?? ''}">${esc(c.big)}</div>
 <div class="s">${c.lines.join('<br>')}</div>${c.estimate ? `<div class="e">${esc(c.estimate)}</div>` : ''}
 <div class="acts">${c.actions.map((a) => btnHtml(a)).join('')}</div></div>
@@ -67,7 +67,7 @@ function handlers(ctx, rerender) {
   const answer = (start, value) => ctx.commit({ ...state, answers: { ...state.answers, [start]: value } }, 'answer');
   const endOn = async (iso) => {
     const days = endPeriod(state.days, iso);
-    if (days === state.days) return toast("That's not within your current period.");
+    if (days === state.days) return; // nothing changed: no toast, no sync
     toast('Period end saved.');
     await ctx.commit({ ...state, days }, 'period');
   };

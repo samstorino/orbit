@@ -10,8 +10,10 @@
 // ctx (built by app.js):
 //   { state, model /* predictFromState result */, today, todayIso,
 //     commit(nextState, change) /* prune answers, save, re-render, sync when shouldSync(change) */,
-//     sync() /* send now */, navigate(name, params), back(), action(name, ...args), dev /* seed mode */ }
+//     sync(change = 'backupNow') /* Back up now: gated by syncGate; manual mode → 'export' action */, navigate(name, params), back(), action(name, ...args), dev /* seed mode */ }
 // Routes registered by Task 8: home (real); calendar, log, settings, onboarding (placeholders).
+// Actions used by Task 8 that Task 9 should register: 'export' (must set state.sync.lastExportAt),
+// 'restore'. Placeholders send both to Settings.
 
 const routes = new Map();
 const actions = new Map();

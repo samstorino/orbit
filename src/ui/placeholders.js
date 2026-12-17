@@ -28,3 +28,8 @@ registerAction('export', (ctx) => {
   toast('Export is in Settings.');
   ctx.navigate('settings');
 });
+
+registerAction('restore', (ctx) => {
+  toast('Restore is in Settings.');
+  ctx.navigate('settings');
+});

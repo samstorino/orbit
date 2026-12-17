@@ -33,7 +33,7 @@ test('on track: countdown, most likely date, range, estimate line, Log period', 
   assert.equal(m.circle.kicker, 'Period in');
   assert.match(m.circle.big, /^\d+ days$/);
   assert.match(m.circle.lines[0], /^Most likely <b>\w{3}, \w{3} \d+<\/b>$/);
-  assert.match(m.circle.lines[1], /^Could be /);
+  assert.match(m.circle.lines[1], /^Could be <span class="nw">\w{3} \d+ – .+<\/span>$/);
   assert.equal(m.circle.estimate, 'Estimate · cycle day 23');
   assert.deepEqual(acts(m), ['logPeriod']);
   assert.deepEqual(m.todayLog.chips, ['Bloating', 'Tender breasts', 'Calm']);
@@ -77,7 +77,7 @@ test('due: any day, within the usual range', () => {
   assert.equal(m.circle.kicker, 'Period expected');
   assert.equal(m.circle.big, 'Any day');
   assert.equal(m.circle.lines[0], 'Your period could start any day now.');
-  assert.match(m.circle.lines[1], /^Still within your usual range \(.+\)\.$/);
+  assert.match(m.circle.lines[1], /^Still within your usual range, <span class="nw">\w{3} \d+ – .+<\/span>\.$/);
 });
 
 test('long gap and no prediction: one short line in the circle, doctor text in a card', () => {

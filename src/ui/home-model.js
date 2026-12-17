@@ -115,13 +115,13 @@ function circle(ctx) {
     case 'on_track': {
       const u = p.upcoming[0], n = u.start - today;
       return { tone: '', kicker: 'Period in', big: n > 0 ? `${tilde}${plural(n, 'day')}` : 'Any day',
-        lines: [`Most likely <b>${fmtWeekday(u.start)}</b>`, `Could be ${fmtRange(u.earliest, u.latest)}`],
+        lines: [`Most likely <b>${fmtWeekday(u.start)}</b>`, `Could be <span class="nw">${fmtRange(u.earliest, u.latest)}</span>`],
         estimate: est(p.cyclesUsed === 0 ? 'Based on typical cycles' : 'Estimate'), actions: [LOG] };
     }
     case 'due':
       return { tone: '', kicker: 'Period expected', big: 'Any day', size: 'md',
         lines: ['Your period could start any day now.',
-          `Still within your usual range (${fmtRange(last.start + p.rangeDays[0], last.start + p.rangeDays[1])}).`],
+          `Still within your usual range, <span class="nw">${fmtRange(last.start + p.rangeDays[0], last.start + p.rangeDays[1])}</span>.`],
         estimate: est(), actions: [LOG] };
     case 'late':
       return { tone: 'late', kicker: `Cycle day ${p.cycleDay}`, big: `${plural(p.lateBy, 'day')} late`, size: 'md',
