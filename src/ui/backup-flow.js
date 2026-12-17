@@ -60,6 +60,7 @@ export function verifyText(backup, phone, { locked = true } = {}) {
 }
 
 export const ICLOUD_BACKUP_NAME = 'backup.enc';
+const KEEPS_PASSWORD = "This backup has no password. Future backups will still use this phone's backup password.";
 
 // Fill in anything an older backup lacks. The backup's settings come back, except that a restore
 // never turns on Shortcut mode: this phone needs its own Petal Sync setup (install, Allow Deleting,
@@ -67,7 +68,9 @@ export const ICLOUD_BACKUP_NAME = 'backup.enc';
 // came from the iCloud backup.enc itself (then the first sync needs no overwrite confirm).
 // Backup protection follows the file: a password-protected file keeps backups protected (with a key
 // from its password), an unprotected one keeps them unprotected.
-function normalize(incoming, nowIso, fileName, locked) {
+// protection: 'password' for a CT1 file, or for a CT0 file restored onto a phone that uses a backup
+// password (never downgraded); else 'none'.
+function normalize(incoming, nowIso, fileName, protection) {
   const d = defaultState();
   return normalizeLoaded({
     ...d,
@@ -77,7 +80,7 @@ function normalize(incoming, nowIso, fileName, locked) {
     answers: incoming.answers ?? {},
     settings: {
       ...d.settings, ...incoming.settings, factors: incoming.settings?.factors ?? [], syncMode: 'manual',
-      backupProtection: locked ? 'password' : 'none', onboarded: true,
+      backupProtection: protection, onboarded: true,
     },
     sync: { restoredAt: nowIso, restoredFromICloud: fileName === ICLOUD_BACKUP_NAME },
   });
@@ -91,9 +94,15 @@ export async function restoreFromFile({
   const opened = await openBackup(text, password, { decrypt });
   if (!opened.ok) return { error: opened.error, message: opened.message };
   const phone = await store.loadState();
-  if (!(await confirm(replaceText(summarizeState(phone), opened.summary), opened))) return { canceled: true };
+  // A CT0 file onto a phone with a backup password (stored, or implied by a key from before the
+  // choice existed) keeps that password and key: future backups stay encrypted.
+  const phoneKey = opened.locked ? null : await store.loadKey();
+  const keepPassword = Boolean(phoneKey) && (protectionOf(phone) ?? 'password') === 'password';
+  const ask = replaceText(summarizeState(phone), opened.summary) + (keepPassword ? ` ${KEEPS_PASSWORD}` : '');
+  if (!(await confirm(ask, opened))) return { canceled: true };
   const key = opened.locked ? await derive(password) : null; // slow; do it before writing anything
-  const state = normalize(opened.state, now().toISOString(), fileName, opened.locked);
+  const protection = opened.locked || keepPassword ? 'password' : 'none';
+  const state = normalize(opened.state, now().toISOString(), fileName, protection);
   // Key first: restored data saved next to the old key would sync under the old password.
   if (key) await store.saveKey(key);
   await store.saveState(state);

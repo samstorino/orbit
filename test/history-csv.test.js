@@ -51,3 +51,11 @@ test('csv: never includes anything but the five columns (no key, settings or syn
 test('csv file name', () => {
   assert.equal(csvFileName('2026-12-17'), 'petal-history-2026-12-17.csv');
 });
+
+test('csv: cells that a spreadsheet would run as a formula get a leading apostrophe', () => {
+  const notes = ['=SUM(A1)', '@cmd', '\tx', '\rx', '+x', '-x', '-2 kg', '+1 day', '-', 'a=b', ''];
+  const days = Object.fromEntries(notes.map((note, i) => [`2026-03-${String(i + 1).padStart(2, '0')}`, { flow: 'light', symptoms: [], moods: [], note }]));
+  const got = rows(historyCsv({ days })).slice(1, -1).map((r) => r.split(',').slice(4).join(','));
+  assert.deepEqual(got, ["'=SUM(A1)", "'@cmd", "'\tx", `"'\rx"`, "'+x", "'-x", '-2 kg', '+1 day', "'-", 'a=b', '']);
+  assert.equal(rows(historyCsv({ days: { '2026-01-01': { symptoms: ['=x'], moods: [] } } }))[1], "2026-01-01,,'=x,,");
+});

@@ -332,3 +332,39 @@ test('applyProtection: password saves a key from it first; none saves no key', a
   assert.deepEqual(store.log, ['saveKey']);
   await assert.rejects(applyProtection({ store, state: s1, choice: 'password', password: 'short' }), /8/);
 });
+
+test('restore of a CT0 file onto a phone with a backup password keeps the password and its key', async () => {
+  const phone = current(); // backupProtection 'password'
+  const store = fakeStore(phone, { old: true });
+  let asked;
+  const r = await restoreFromFile({
+    store, text: await packState(unprotected()), confirm: async (text) => { asked = text; return true; },
+    derive: async () => { throw new Error('must not derive'); },
+  });
+  assert.deepEqual(r.years, [2024, 2025, 2026]);
+  assert.match(asked, / This backup has no password\. Future backups will still use this phone's backup password\.$/);
+  assert.deepEqual(store.log, ['saveState'], 'key untouched');
+  assert.deepEqual(store.key, { old: true });
+  assert.equal(store.state.settings.backupProtection, 'password');
+});
+
+test('restore of a CT0 file onto a keyed phone from before the choice existed (migrated) also keeps the password', async () => {
+  const phone = current();
+  delete phone.settings.backupProtection;
+  const store = fakeStore(phone, { old: true });
+  await restoreFromFile({ store, text: await packState(unprotected()), confirm: async () => true });
+  assert.equal(store.state.settings.backupProtection, 'password');
+  assert.deepEqual(store.key, { old: true });
+});
+
+test('restore of a CT0 file onto a phone that chose no password, or has no key, sets none with no extra line', async () => {
+  for (const [protection, key] of [['none', { old: true }], [undefined, null]]) {
+    const phone = current();
+    phone.settings.backupProtection = protection;
+    const store = fakeStore(phone, key);
+    let asked;
+    await restoreFromFile({ store, text: await packState(unprotected()), confirm: async (t) => { asked = t; return true; } });
+    assert.equal(store.state.settings.backupProtection, 'none', String(protection));
+    assert.doesNotMatch(asked, /no password/);
+  }
+});

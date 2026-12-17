@@ -113,3 +113,12 @@ test('no protection decision: never sends, even with a stored key', async () => 
   assert.deepEqual(await createSyncTrigger(deps)('period', { status: 'on_track' }), { outcome: 'no_key' });
   assert.deepEqual(log, []);
 });
+
+test('turning the password off in Shortcut mode is a protection change that re-sends without a key (CT0)', async () => {
+  const { shouldSync } = await import('../src/core/sync.js');
+  assert.equal(shouldSync('protection'), true);
+  const { deps, log } = fakes({ state: mkState({ settings: { syncMode: 'shortcut', backupProtection: 'none' } }) });
+  const out = await createSyncTrigger(deps)('protection', { status: 'on_track' });
+  assert.equal(out.outcome, 'sent');
+  assert.equal(log[0][1], null, 'the leftover key is not passed: CT0');
+});

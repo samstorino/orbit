@@ -2,12 +2,18 @@
 // Excel or Google Sheets. Backup files open only in Petal; this is the way to view data elsewhere.
 // Only the five columns below are written (never a key, settings or sync data). RFC 4180: comma
 // separated, CRLF line ends, fields quoted when they hold a comma, quote or line break.
+// Formula-like cells are neutralized (see FORMULA).
 const FLOW = { spotting: 'Spotting', light: 'Light', medium: 'Medium', heavy: 'Heavy', unspecified: 'Period' };
 const HEADER = ['date', 'flow', 'symptoms', 'moods', 'note'];
 const BOM = '\uFEFF'; // lets Excel read UTF-8 (accents, emoji); Numbers and Sheets ignore it
 
+// A cell a spreadsheet would run as a formula gets a leading apostrophe. "+"/"-" followed by a digit
+// stays as typed, so notes like "-2 kg" are kept exact.
+const FORMULA = /^(?:[=@\t\r]|[+-](?!\d))/;
+
 const cell = (v) => {
-  const s = String(v ?? '');
+  let s = String(v ?? '');
+  if (FORMULA.test(s)) s = `'${s}`;
   return /[",\r\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
 };
 

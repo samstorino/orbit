@@ -8,7 +8,9 @@ import { esc, openSheet, toast } from './dom.js';
 import {
   exportBackup, deliverFile, browserDownload, openBackup, restoreFromFile, summarizeState, verifyText, changePassword, applyProtection,
 } from './backup-flow.js';
-import { syncModeOf, yearsText, needsFirstSyncConfirm, FIRST_SYNC_WARNING, validatePassword, TURN_OFF_TEXT } from './settings-model.js';
+import {
+  syncModeOf, yearsText, needsFirstSyncConfirm, FIRST_SYNC_WARNING, validatePassword, turnOffText, copyablePassword,
+} from './settings-model.js';
 import { historyCsv, csvFileName } from './history-csv.js';
 
 const FILE_HINT = 'Pick <b>backup.enc</b> (iCloud Drive › Shortcuts › Petal) or an exported <b>petal-backup</b> file.';
@@ -59,7 +61,7 @@ const passwordFormHtml = () => '<form class="pp-form" novalidate>' + USERNAME +
   '<label class="lbl" for="pp1">Password</label><input class="field" id="pp1" name="password" type="password" autocomplete="new-password" minlength="8">' +
   '<label class="lbl" for="pp2">Password again</label><input class="field" id="pp2" type="password" autocomplete="new-password">' +
   `<p class="hint">${esc(SAVE_IT)}</p>` +
-  '<button type="button" class="btn o sm pp-copy" data-act="copy">Copy password</button>' +
+  '<button type="button" class="btn o sm pp-copy" data-act="copy" disabled>Copy password</button>' +
   '<label class="chk"><input type="checkbox" id="pp-saved"> I saved it</label>' +
   '<p class="err" role="alert" hidden></p><button type="submit" class="btn block">Continue</button></form>';
 
@@ -80,7 +82,16 @@ export function protectSheet(ctx, { only = null, change = 'settings', fromSettin
       body.innerHTML = passwordFormHtml();
       el.querySelector('#pp1').focus();
       const form = body.querySelector('form');
-      form.addEventListener('input', () => showErr(el, null));
+      // Copy works once both fields match a valid password. Any change to either field unchecks
+      // "I saved it": what was saved is no longer what will be used.
+      const onEdit = (e) => {
+        if (e.type === 'input') showErr(el, null);
+        if (e.target.id !== 'pp1' && e.target.id !== 'pp2') return;
+        el.querySelector('#pp-saved').checked = false;
+        el.querySelector('.pp-copy').disabled = !copyablePassword(el.querySelector('#pp1').value, el.querySelector('#pp2').value);
+      };
+      form.addEventListener('input', onEdit);
+      form.addEventListener('change', onEdit); // autofill (Strong Password) may fire only change
       form.addEventListener('submit', async (e) => {
         e.preventDefault();
         const r = validatePassword(el.querySelector('#pp1').value, el.querySelector('#pp2').value);
@@ -108,11 +119,11 @@ export function protectSheet(ctx, { only = null, change = 'settings', fromSettin
           return;
         }
         if (act === 'copy') {
-          const pw = el.querySelector('#pp1').value;
-          if (!pw) return showErr(el, 'Type a password first.');
+          const pw = copyablePassword(el.querySelector('#pp1').value, el.querySelector('#pp2').value);
+          if (!pw) return; // the button is disabled until both fields match
           try {
             await navigator.clipboard.writeText(pw);
-            toast('Copied');
+            toast('Copied. Paste it somewhere safe, then copy something else.', 4000);
           } catch {
             showErr(el, "Couldn't copy. Write the password down instead.");
           }
@@ -138,7 +149,7 @@ export async function togglePasswordSheet(ctx) {
   }
   openSheet({
     title: 'Turn off backup password?',
-    body: `<p>${esc(TURN_OFF_TEXT)}</p>` +
+    body: `<p>${esc(turnOffText(ctx.state))}</p>` +
       '<button class="btn block danger" data-act="off">Turn off password</button><button class="btn o block" data-act="no">Cancel</button>',
     onAction: async (act, _b, { close }) => {
       close();

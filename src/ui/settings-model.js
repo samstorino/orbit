@@ -60,6 +60,12 @@ export function migrateProtection(state, hasKey) {
 }
 
 export const TURN_OFF_TEXT = "Future backups won't be password-protected. Existing backup files keep their password.";
+const ICLOUD_REPLACED = 'Your iCloud backup will be replaced with an unprotected copy at the next sync.';
+export const turnOffText = (state) => (syncModeOf(state) === 'shortcut' ? `${TURN_OFF_TEXT} ${ICLOUD_REPLACED}` : TURN_OFF_TEXT);
+
+// The protect form's Copy button works only once both fields hold the same valid password.
+export const copyablePassword = (password, confirm) => validatePassword(password, confirm).value ?? null;
+
 const VIEW_ELSEWHERE = 'Backup files open only in Petal. To view your history elsewhere, export a spreadsheet.';
 
 export function backupFoot(state) {

@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
   ALERTS, HORIZONS, syncModeOf, editSetting, setSyncMode, validatePassword,
-  migrateProtection, setProtection, protectionOf, backupFoot, TURN_OFF_TEXT,
+  migrateProtection, setProtection, turnOffText, copyablePassword, protectionOf, backupFoot, TURN_OFF_TEXT,
   activeFactor, startFactor, needsFirstSyncConfirm, endFactor, factorSummary, backupStatus, exportFileName, yearsText,
 } from '../src/ui/settings-model.js';
 
@@ -202,4 +202,17 @@ test('backup footer: says whether files are protected and how to view history el
   assert.equal(backupFoot(sc), `Petal Sync keeps one copy in iCloud Drive › Shortcuts › Petal › backup.enc, without a password, each time you log a period. ${tail}`);
   assert.match(backupFoot(setProtection(sc, 'password')), /^Petal Sync keeps one encrypted copy in iCloud Drive/);
   assert.equal(TURN_OFF_TEXT, "Future backups won't be password-protected. Existing backup files keep their password.");
+});
+
+test('turn-off confirm: Shortcut mode also says the iCloud backup gets replaced', () => {
+  const tail = 'Your iCloud backup will be replaced with an unprotected copy at the next sync.';
+  assert.equal(turnOffText(setProtection(base(), 'password')), TURN_OFF_TEXT);
+  assert.equal(turnOffText(setSyncMode(setProtection(base(), 'password'), 'shortcut')), `${TURN_OFF_TEXT} ${tail}`);
+});
+
+test('copyablePassword: only two valid, matching passwords can be copied', () => {
+  assert.equal(copyablePassword('', ''), null);
+  assert.equal(copyablePassword('short', 'short'), null);
+  assert.equal(copyablePassword('long enough', 'long enoug'), null);
+  assert.equal(copyablePassword('long enough', 'long enough'), 'long enough');
 });
