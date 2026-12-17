@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Cycle Tracker UI directions</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+body{margin:0}
+
+.ov{width:1440px;height:640px;box-sizing:border-box;padding:56px 64px;background:#ffffff;color:#1c1b1f;
+font-family:-apple-system,BlinkMacSystemFont,system-ui,sans-serif;display:flex;flex-direction:column;gap:28px}
+.ov h1{margin:0;font-size:48px;line-height:1.05;font-weight:750;letter-spacing:-.02em}
+.ov .lede{margin:0;font-size:18px;line-height:1.5;color:#4d4a52;max-width:80ch}
+.ov .cols{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:32px}
+.ov .col{display:flex;flex-direction:column;gap:10px;padding-top:18px;border-top:3px solid #1c1b1f}
+.ov h2{margin:0;font-size:30px;font-weight:750;letter-spacing:-.01em}
+.ov .col p{margin:0;font-size:17px;line-height:1.45;color:#2c2a30}
+.ov .col p.t{color:#4d4a52}
+.ov .sw{display:flex;gap:6px;margin-top:6px}
+.ov .sw i{width:36px;height:36px;border-radius:10px;box-shadow:inset 0 0 0 1px rgba(0,0,0,.12)}
+.ov .f{font-size:14px;color:#5c5961}
+.ov .foot{margin:0;font-size:14px;color:#5c5961}
+
+</style>
+</helmet>
+<div class="ov"><h1>Cycle Tracker: three UI directions</h1>
+<p class="lede">Each row below is one direction, with the same seven screens in the same order: home on track, home late, the full status ladder, calendar, daily log, settings and sync, and one onboarding step. Same sample data throughout, so you're comparing layout and tone, not content.</p>
+<div class="cols"><div class="col"><h2>A. Ring</h2><p>The whole cycle on one dial: where you are, what's logged and where the next period probably lands.</p><p class="t"><b>Tradeoff:</b> Most glanceable and friendly, but a circle squeezes detail and the date range is read as an arc, not as dates.</p>
+<div class="sw"><i style="background:#a8285f"></i><i style="background:#e1e7fb"></i><i style="background:#3a56c4"></i><i style="background:#2a1a2f"></i><i style="background:#ffffff"></i></div><span class="f">Type: SF Pro Rounded (system)</span></div><div class="col"><h2>B. Runway</h2><p>Says it in a sentence, then draws time left to right, with the forecast as a hill of likely start days.</p><p class="t"><b>Tradeoff:</b> Most honest about uncertainty and long or irregular cycles, but it reads more than it glances and asks more of the eye.</p>
+<div class="sw"><i style="background:#c22f3a"></i><i style="background:#1f56a8"></i><i style="background:#1b1c20"></i><i style="background:#f5f5f7"></i><i style="background:#ffffff"></i></div><span class="f">Type: New York serif + SF Pro (system)</span></div><div class="col"><h2>C. Month</h2><p>The calendar is the home screen: status in a bold band on top, the month underneath, actions under your thumb.</p><p class="t"><b>Tradeoff:</b> Familiar and one tap from any day, but the countdown competes with 35 cells and the range shading has to work at cell size.</p>
+<div class="sw"><i style="background:#4a0f2b"></i><i style="background:#c0245b"></i><i style="background:#d8e8f6"></i><i style="background:#1d64a6"></i><i style="background:#f6f1f3"></i></div><span class="f">Type: SF Pro Display, heavy (system)</span></div></div>
+<p class="foot">Sample data, fictional: last period Dec 1–5, today Wed Dec 23 (cycle day 23), most likely Dec 29, range Dec 27 – Jan 1. Late screens are dated Mon Jan 4. Light mode only for now.</p></div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":640}}'>
+class Component extends DCLogic {
+renderVals() {
+return {};
+}
+}
+</script>
+</body>
+</html>

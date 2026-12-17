@@ -1,0 +1,169 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Ring: Home, on track</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+body{margin:0}
+
+.scr{width:390px;position:relative;overflow:hidden;box-sizing:border-box;padding-top:54px}
+.scr *,.scr *::before,.scr *::after{box-sizing:border-box}
+.scr button{cursor:pointer}
+.scr button:focus-visible,.scr a:focus-visible{outline:3px solid #3a56c4;outline-offset:2px}
+.scr h1,.scr h2,.scr h3,.scr p{margin:0}
+
+.va{--bg:#fff;--ink:#2a1a2f;--mut:#665569;--line:#ece4ee;--soft:#f6f1f7;--ber:#a8285f;--berT:#f7dce8;
+--fer:#3a56c4;--ferT:#e1e7fb;--ferI:#253c94;
+font-family:ui-rounded,"SF Pro Rounded",-apple-system,BlinkMacSystemFont,system-ui,sans-serif;color:var(--ink);background:var(--bg)}
+.va .top{display:flex;align-items:center;justify-content:space-between;padding:4px 12px 0 24px;height:52px}
+.va .top b{font-size:17px;font-weight:600}
+.va .ib{width:44px;height:44px;border-radius:22px;border:0;background:transparent;color:var(--ink);display:grid;place-items:center;font:inherit}
+.va .ring{position:relative;width:290px;height:290px;margin:0 auto}
+.va .ring svg{display:block}
+.va .ctr{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center}
+.va .big{font-size:64px;font-weight:700;line-height:1;letter-spacing:-.02em}
+.va .big small{font-size:22px;font-weight:600;letter-spacing:0;margin-left:4px}
+.va .ctr p{margin:4px 0 0;font-size:15px;color:var(--mut)}
+.va .ctr .ab{margin:0 0 2px;font-size:15px;font-weight:600;color:var(--mut)}
+.va .rk{display:flex;justify-content:center;gap:14px;margin:4px 0 0;font-size:13px;color:var(--mut)}
+.va .rk span{display:flex;align-items:center;gap:5px}
+.va .rk i{width:14px;height:8px;border-radius:4px}
+.va .toast{position:absolute;left:16px;right:16px;bottom:167px;height:52px;border-radius:16px;background:var(--ink);color:#fff;display:flex;align-items:center;padding:0 6px 0 16px;font-size:15px;font-weight:600}
+.va .toast button{margin-left:auto;height:44px;padding:0 14px;border:0;background:none;color:#f5b8d2;font:inherit;font-size:15px;font-weight:700}
+.va .bot{position:absolute;left:20px;right:20px;bottom:34px}
+.va .bot .done{width:100%;height:54px;border-radius:27px;font-size:17px}
+.va .ctr .due{margin-top:10px;font-size:17px;font-weight:600;color:var(--ink)}
+.va .ctr .rng{margin-top:2px;font-size:15px;color:var(--ber);font-weight:600}
+.va .card{margin:14px 20px 0;padding:16px 18px;background:var(--soft);border-radius:22px}
+.va .card h3{margin:0;font-size:17px;font-weight:650;display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.va .card p{margin:6px 0 0;font-size:15px;line-height:1.45;color:var(--mut)}
+.va .est{font-size:13px;font-weight:600;color:var(--mut);border:1.5px dashed #b7a8bb;border-radius:20px;padding:1px 8px}
+.va .next{margin:12px 24px 0;font-size:15px;color:var(--mut);display:flex;justify-content:space-between}
+.va .next b{color:var(--ink);font-weight:600}
+.va .act{position:absolute;left:16px;right:16px;bottom:99px;display:flex;gap:10px}
+.va .pri{flex:1;height:56px;border-radius:28px;border:0;background:var(--ber);color:#fff;font:inherit;font-size:18px;font-weight:650;display:flex;align-items:center;justify-content:center;gap:8px}
+.va .sec{height:56px;padding:0 20px;border-radius:28px;border:1.5px solid var(--line);background:#fff;color:var(--ink);font:inherit;font-size:17px;font-weight:600;display:flex;align-items:center;gap:6px}
+.va .tabs{position:absolute;left:0;right:0;bottom:0;height:83px;padding-bottom:34px;border-top:1px solid var(--line);background:rgba(255,255,255,.96);display:flex}
+.va .tabs a{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;font-size:11px;font-weight:600;color:#66566a;text-decoration:none}
+.va .tabs a.on{color:var(--ber)}
+.va .warn{margin:14px 20px 0;padding:16px 18px;border-radius:22px;background:#fff;border:1.5px solid var(--line)}
+.va .warn p{margin:0;font-size:15px;line-height:1.45;color:var(--mut)}
+.va .warn .row{display:flex;gap:10px;margin-top:12px}
+.va .chipb{height:44px;padding:0 16px;border-radius:22px;border:1.5px solid var(--line);background:#fff;font:inherit;font-size:15px;font-weight:600;color:var(--ink)}
+.va .chipb.f{background:var(--ink);border-color:var(--ink);color:#fff}
+/* calendar */
+.va h1{margin:0;font-size:32px;font-weight:700;letter-spacing:-.01em}
+.va .mh{display:flex;align-items:center;justify-content:space-between;padding:6px 12px 0 24px}
+.va .wd{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));padding:12px 12px 4px;font-size:13px;color:var(--mut);text-align:center;font-weight:600}
+.va .grid{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));row-gap:6px;padding:0 12px}
+.va .c{height:50px;display:grid;place-items:center;position:relative}
+.va .c span{width:42px;height:42px;border-radius:21px;display:grid;place-items:center;font-size:17px;font-weight:600;position:relative}
+.va .c.o span{color:#76677a;font-weight:500}
+.va .c.o.pr span{color:var(--ink);font-weight:600}
+.va .c.lg span{background:var(--ber);color:#fff}
+.va .c.pr span{border:2px dashed var(--ber)}
+.va .c.ml span{border-style:solid}
+.va .c.fl span{background:var(--ferT);color:var(--ferI)}
+.va .c.fp::after{content:"";position:absolute;bottom:1px;left:12px;right:12px;height:3px;border-radius:2px;background:repeating-linear-gradient(90deg,var(--fer) 0 4px,transparent 4px 7px)}
+.va .c.td span{box-shadow:0 0 0 2.5px var(--ink)}
+.va .c.tg::before{content:"";position:absolute;top:3px;right:7px;width:7px;height:7px;border-radius:4px;background:#7a6880}
+.va .c.sel span{outline:2px solid var(--fer);outline-offset:2px}
+.va .leg{margin:14px 20px 0;display:grid;grid-template-columns:1fr 1fr;gap:10px 14px;font-size:13px;color:var(--mut)}
+.va .leg div{display:flex;align-items:center;gap:8px;line-height:1.25}
+.va .sw{flex:none;width:20px;height:20px;border-radius:10px}
+.va .day{margin:14px 20px 0;padding:14px 16px;border-radius:20px;background:var(--soft)}
+.va .day h3{margin:0;font-size:16px;font-weight:650}
+.va .day .tags{display:flex;gap:6px;margin-top:8px;flex-wrap:wrap}
+.va .tag{font-size:14px;font-weight:600;padding:5px 11px;border-radius:14px;background:#fff;color:var(--ink)}
+.va .disc{margin:10px 24px 0;font-size:13px;color:var(--mut);line-height:1.4}
+/* sheet */
+.va .dim{position:absolute;inset:0;background:rgba(42,26,47,.38)}
+.va .sheet{position:absolute;left:0;right:0;bottom:0;top:64px;background:#fff;border-radius:30px 30px 0 0;padding:8px 20px 34px}
+.va .grab{width:40px;height:5px;border-radius:3px;background:#d9cfdc;margin:0 auto 6px}
+.va .sh{display:flex;align-items:center;justify-content:space-between}
+.va .sh h2{margin:0;font-size:22px;font-weight:700}
+.va .done{height:44px;padding:0 18px;border-radius:22px;border:0;background:var(--ink);color:#fff;font:inherit;font-size:16px;font-weight:650}
+.va .lab{margin:16px 0 8px;font-size:15px;font-weight:650;color:var(--mut)}
+.va .flow{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:8px}
+.va .flow button{height:66px;border-radius:18px;border:1.5px solid var(--line);background:#fff;font:inherit;font-size:13px;font-weight:600;color:var(--ink);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px}
+.va .flow button.on{background:var(--ber);border-color:var(--ber);color:#fff}
+.va .chips{display:flex;flex-wrap:wrap;gap:8px}
+.va .chip{height:44px;padding:0 15px;border-radius:22px;border:1.5px solid var(--line);background:#fff;font:inherit;font-size:15px;font-weight:600;color:var(--ink);display:flex;align-items:center;gap:6px}
+.va .chip.on{background:var(--ink);border-color:var(--ink);color:#fff}
+.va .chip.mo.on{background:var(--fer);border-color:var(--fer)}
+.va .notein{margin-top:14px;height:48px;border-radius:16px;background:var(--soft);display:flex;align-items:center;gap:8px;padding:0 14px;font-size:16px;color:#7b6a7f}
+/* settings */
+.va .set{background:var(--soft);min-height:100%}
+.va .set h1{padding:8px 20px 6px}
+.va .grp{margin:18px 16px 0}
+.va .grp>p{margin:0 4px 6px;font-size:13px;font-weight:600;color:var(--mut)}
+.va .grp>small{display:block;margin:6px 4px 0;font-size:13px;color:var(--mut);line-height:1.4}
+.va .lst{background:#fff;border-radius:18px;overflow:hidden}
+.va .r{min-height:50px;display:flex;align-items:center;gap:12px;padding:10px 16px;border-top:1px solid var(--line);font-size:16px}
+.va .r:first-child{border-top:0}
+.va .r .v{margin-left:auto;color:var(--mut);display:flex;align-items:center;gap:4px;text-align:right}
+.va .r.btn{color:var(--ber);font-weight:600}
+.va .tog{margin-left:auto;width:51px;height:31px;border-radius:16px;background:#e5dde7;position:relative;flex:none}
+.va .tog::after{content:"";position:absolute;top:2px;left:2px;width:27px;height:27px;border-radius:14px;background:#fff;box-shadow:0 1px 3px rgba(0,0,0,.2)}
+.va .tog.on{background:var(--ber)}.va .tog.on::after{left:22px}
+.va .stat{display:flex;gap:12px;align-items:flex-start;padding:16px}
+.va .stat .ic{width:40px;height:40px;border-radius:20px;background:var(--berT);color:var(--ber);display:grid;place-items:center;flex:none}
+.va .stat b{font-size:17px;display:block}
+.va .stat span{font-size:14px;color:var(--mut);line-height:1.4;display:block;margin-top:2px}
+/* onboarding */
+.va .ob{padding:0 24px}
+.va .prog{display:flex;gap:6px;padding:10px 24px 0}
+.va .prog i{flex:1;height:5px;border-radius:3px;background:var(--line)}
+.va .prog i.on{background:var(--ber)}
+.va .ob .stp{margin:22px 0 0;font-size:15px;font-weight:600;color:var(--mut)}
+.va .ob h1{margin-top:6px;font-size:30px;line-height:1.1}
+.va .ob>p{font-size:16px;line-height:1.45;color:var(--mut);margin:10px 0 0}
+.va .dt{margin-top:12px;height:58px;border-radius:18px;border:1.5px solid var(--line);display:flex;align-items:center;gap:12px;padding:0 8px 0 16px;font-size:17px;font-weight:600}
+.va .dt .n{width:28px;height:28px;border-radius:14px;background:var(--berT);color:var(--ber);display:grid;place-items:center;font-size:14px}
+.va .dt .ib{margin-left:auto;color:var(--mut)}
+.va .add{margin-top:12px;height:52px;border-radius:18px;border:1.5px dashed #c9bccd;display:flex;align-items:center;justify-content:center;gap:8px;font-size:16px;font-weight:600;color:var(--ber)}
+.va .stepper{margin-top:8px;display:flex;align-items:center;gap:10px}
+.va .stepper button{width:44px;height:44px;border-radius:22px;border:1.5px solid var(--line);background:#fff;font:inherit;font-size:22px;color:var(--ink)}
+.va .stepper b{font-size:20px;min-width:90px;text-align:center}
+.va .stepper span{margin-left:auto;font-size:15px;color:var(--ber);font-weight:600}
+.va .obb{position:absolute;left:24px;right:24px;bottom:34px}
+.va .obb .pri{width:100%}
+.va .skip{display:block;text-align:center;margin-top:6px;height:44px;line-height:44px;font-size:16px;font-weight:600;color:var(--mut)}
+/* states */
+.va .stl{padding:4px 16px 24px}
+.va .st{display:flex;gap:14px;align-items:center;padding:16px 0;border-top:1px solid var(--line)}
+.va .st:first-of-type{border-top:0}
+.va .st h3{margin:0;font-size:17px;font-weight:650}
+.va .st p{margin:3px 0 0;font-size:14px;line-height:1.4;color:var(--mut)}
+.va .st .k{font-size:12px;font-weight:600;color:#8a7a8d;margin-bottom:2px}
+.va .st .row{display:flex;gap:8px;margin-top:10px;flex-wrap:wrap}
+
+</style>
+</helmet>
+<div class="scr va" style="height:844px">
+<div class="top"><b>Wednesday, Dec 23</b><button class="ib" aria-label="Sync status: sent 2 days ago"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 18.5h10a4 4 0 0 0 .6-8 5.5 5.5 0 0 0-10.7 1.3A3.4 3.4 0 0 0 7 18.5z"/><path d="M9.5 14l2 2 3.5-3.5"/></svg></button></div>
+<div class="ring"><svg width="290" height="290" viewBox="0 0 290 290" role="img" aria-label="Cycle ring"><circle cx="145.0" cy="145.0" r="129.0" fill="none" stroke="#efe8f1" stroke-width="20"/><path d="M263.17 93.26A129.0 129.0 0 0 1 66.86 247.64" fill="none" stroke="#3a56c4" stroke-width="4.4" stroke-dasharray="3 4" stroke-linecap="round"/><path d="M266.23 189.10A129.0 129.0 0 0 1 159.28 273.21" fill="none" stroke="#c9d3f6" stroke-width="20" stroke-linecap="butt"/><path d="M147.03 16.02A129.0 129.0 0 0 1 248.89 68.53" fill="none" stroke="#a8285f" stroke-width="20"/><path d="M16.17 138.30A129.0 129.0 0 0 1 19.50 115.13" fill="none" stroke="#a8285f" stroke-opacity="0.33" stroke-width="20"/><path d="M19.77 114.04A129.0 129.0 0 0 1 27.42 91.92" fill="none" stroke="#a8285f" stroke-opacity="0.43" stroke-width="20"/><path d="M27.89 90.90A129.0 129.0 0 0 1 39.59 70.63" fill="none" stroke="#a8285f" stroke-opacity="0.57" stroke-width="20"/><path d="M40.25 69.71A129.0 129.0 0 0 1 55.57 52.03" fill="none" stroke="#a8285f" stroke-opacity="0.75" stroke-width="20"/><path d="M56.39 51.25A129.0 129.0 0 0 1 74.78 36.78" fill="none" stroke="#a8285f" stroke-opacity="0.91" stroke-width="20"/><path d="M75.73 36.18A129.0 129.0 0 0 1 96.53 25.45" fill="none" stroke="#a8285f" stroke-opacity="1.00" stroke-width="20"/><path d="M97.58 25.03A129.0 129.0 0 0 1 120.03 18.44" fill="none" stroke="#a8285f" stroke-opacity="0.99" stroke-width="20"/><path d="M121.14 18.23A129.0 129.0 0 0 1 144.44 16.00" fill="none" stroke="#a8285f" stroke-opacity="0.88" stroke-width="20"/><line x1="57.3" y1="69.0" x2="37.7" y2="52.0" stroke="#2a1a2f" stroke-width="3" stroke-linecap="round"/><text x="154.6" y="48.5" font-size="11" font-weight="700" fill="#a8285f" text-anchor="middle">1</text><circle cx="27.7" cy="198.6" r="13" fill="#fff" stroke="#2a1a2f" stroke-width="3.5"/></svg>
+ <div class="ctr"><p class="ab">about</p><div class="big">6<small>days</small></div><p>until your period</p>
+ <div class="due">Likely Tue, Dec 29</div><div class="rng">between Dec 27 and Jan 1</div></div>
+</div>
+<div class="rk"><span><i style="background:#a8285f"></i>Period</span><span><i style="background:linear-gradient(90deg,rgba(168,40,95,.25),#a8285f)"></i>Next, likelier = deeper</span><span><i style="background:#c9d3f6"></i>Fertile (est.)</span></div>
+<div class="card" style="margin-top:10px"><h3>Day 23 · probably luteal <span class="est">estimate</span></h3>
+<p>In the week or so before a period, many people notice bloating, tender breasts, skin changes or lower energy. It varies a lot from person to person.</p></div>
+<div class="next"><span>Then, less certain</span><span><b>Jan 26</b> (22–30) · <b>Feb 23</b> (18–28)</span></div>
+<div class="act"><button class="pri"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3.5c3.5 4.4 6 7.8 6 10.7a6 6 0 0 1-12 0c0-2.9 2.5-6.3 6-10.7z"/></svg>Period started</button><button class="sec"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>Log</button></div>
+<nav class="tabs"><a href="#" class="on"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="3"/></svg>Today</a><a href="#" class=""><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3.5" y="5" width="17" height="15" rx="3"/><path d="M3.5 10h17M8 3v4M16 3v4"/></svg>Calendar</a><a href="#" class=""><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M12 2.5v3M12 18.5v3M2.5 12h3M18.5 12h3M5.3 5.3l2.1 2.1M16.6 16.6l2.1 2.1M5.3 18.7l2.1-2.1M16.6 7.4l2.1-2.1"/></svg>Settings</a></nav></div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+renderVals() {
+return {};
+}
+}
+</script>
+</body>
+</html>

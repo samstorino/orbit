@@ -1,0 +1,164 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Runway: Status ladder</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+body{margin:0}
+
+.scr{width:390px;position:relative;overflow:hidden;box-sizing:border-box;padding-top:54px}
+.scr *,.scr *::before,.scr *::after{box-sizing:border-box}
+.scr button{cursor:pointer}
+.scr button:focus-visible,.scr a:focus-visible{outline:3px solid #3a56c4;outline-offset:2px}
+.scr h1,.scr h2,.scr h3,.scr p{margin:0}
+
+.vb{--bg:#fff;--ink:#1b1c20;--mut:#5a5d66;--line:#e3e3e8;--red:#b03a55;--redT:#f8e1e7;--blue:#1f56a8;--blueT:#dde8f7;--soft:#f5f5f7;
+font-family:-apple-system,BlinkMacSystemFont,"SF Pro Text",system-ui,sans-serif;color:var(--ink);background:var(--bg)}
+.vb .serif,.vb h1,.vb h2{font-family:ui-serif,"New York","Iowan Old Style",Georgia,serif;font-weight:600}
+.vb .top{display:flex;align-items:center;justify-content:space-between;padding:0 8px 0 22px;height:48px}
+.vb .top span{font-size:15px;color:var(--mut)}
+.vb .ib{width:44px;height:44px;border-radius:12px;border:0;background:transparent;color:var(--ink);display:grid;place-items:center}
+.vb .hero{padding:6px 22px 0}
+.vb .hero h1{font-size:34px;line-height:1.05;letter-spacing:-.01em}
+.vb .hero p{margin-top:10px;font-size:17px;line-height:1.4}
+.vb .hero p b{font-weight:650}
+.vb .rw{margin:18px 0 0;padding:0 20px}
+.vb .rw svg{display:block;overflow:visible}
+.vb .cap{margin:6px 22px 0;font-size:13px;color:var(--mut)}
+.vb .sec{margin:22px 22px 0;padding-top:16px;border-top:1px solid var(--line)}
+.vb .sec h2{font-size:21px;line-height:1.2}
+.vb .sec h2 em{font-style:normal;color:var(--mut);font-weight:400;font-size:17px}
+.vb .sec p{margin-top:6px;font-size:15px;line-height:1.45;color:var(--mut)}
+.vb .up{margin-top:8px;display:grid;grid-template-columns:58px minmax(0,1fr) 118px;gap:4px 10px;align-items:center;font-size:15px}
+.vb .up b{font-weight:650}
+.vb .up .bar{position:relative;height:22px}
+.vb .up .bar i{position:absolute;top:5px;height:12px;border-radius:6px;background:var(--redT);border:1.5px solid var(--red)}
+.vb .up .bar i.e{border-style:dashed}
+.vb .up .bar s{position:absolute;top:2px;width:3px;height:18px;border-radius:2px;background:var(--ink)}
+.vb .up small{font-size:13px;color:var(--mut);text-align:right}
+.vb .acts{position:absolute;left:0;right:0;bottom:0;padding:12px 16px 34px;background:linear-gradient(rgba(255,255,255,0),#fff 22%);display:flex;gap:10px}
+.vb .pri{flex:1;height:56px;border-radius:14px;border:0;background:var(--red);color:#fff;font:inherit;font-size:18px;font-weight:650}
+.vb .scd.sq{width:56px;padding:0;display:grid;place-items:center}
+.vb .scd{height:56px;padding:0 22px;border-radius:14px;border:1.5px solid var(--ink);background:#fff;color:var(--ink);font:inherit;font-size:17px;font-weight:600}
+.vb .toast{position:absolute;left:16px;right:16px;bottom:108px;height:52px;border-radius:14px;background:var(--ink);color:#fff;display:flex;align-items:center;padding:0 6px 0 16px;font-size:15px;font-weight:600}
+.vb .toast button{margin-left:auto;height:44px;padding:0 14px;border:0;background:none;color:#f3b6c4;font:inherit;font-size:15px;font-weight:700}
+.vb .box{margin:18px 22px 0;padding:14px 16px;border-radius:14px;background:var(--soft)}
+.vb .box p{font-size:15px;line-height:1.45}
+.vb .box .row{display:flex;gap:16px;margin-top:6px}
+.vb .lnk{height:44px;border:0;background:none;padding:0;font:inherit;font-size:15px;font-weight:600;color:var(--blue)}
+/* calendar */
+.vb .mh{display:flex;align-items:center;padding:0 8px 0 22px;height:56px}
+.vb .mh h1{font-size:32px;margin-right:auto}
+.vb .wd{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));padding:8px 14px 6px;font-size:13px;color:var(--mut);text-align:center}
+.vb .grid{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));padding:0 14px;border-top:1px solid var(--line)}
+.vb .c{height:62px;position:relative;border-bottom:1px solid var(--line);font-size:16px;font-weight:500}
+.vb .c .n{position:absolute;top:8px;left:0;right:0;text-align:center;z-index:2;height:26px;line-height:26px}
+.vb .c.o .n{color:#6b6e76}
+.vb .c.o.pr .n{color:var(--ink)}
+.vb .c .run{position:absolute;top:8px;height:26px;left:0;right:0}
+.vb .c.lg .run{background:var(--red)}
+.vb .c.lg .n{color:#fff;font-weight:650}
+.vb .c.pr .run{background:repeating-linear-gradient(135deg,var(--red) 0 2px,transparent 2px 6px)}
+.vb .c.pr .n{font-weight:650}
+.vb .c.pr .n span{background:#fff;border-radius:9px;padding:0 4px}
+.vb .c.rs .run{left:4px;border-radius:13px 0 0 13px}.vb .c.re .run{right:4px;border-radius:0 13px 13px 0}.vb .c.rs.re .run{border-radius:13px}
+.vb .c .fb{position:absolute;bottom:12px;left:0;right:0;height:5px}
+.vb .c.fl .fb{background:var(--blue)}
+.vb .c.fp .fb{height:3px;bottom:13px;background:repeating-linear-gradient(90deg,var(--blue) 0 3px,transparent 3px 6px)}
+.vb .c.td .n span{display:inline-block;width:30px;height:30px;margin-top:-2px;line-height:30px;border-radius:15px;background:var(--ink);color:#fff}
+.vb .c.tg::after{content:"";position:absolute;bottom:3px;left:50%;margin-left:-3px;width:6px;height:6px;border-radius:3px;background:var(--mut)}
+.vb .keys{margin:12px 22px 0;display:flex;flex-wrap:wrap;gap:8px 16px;font-size:13px;color:var(--mut)}
+.vb .keys span{display:flex;align-items:center;gap:6px}
+.vb .keys i{display:inline-block;width:22px;height:12px;border-radius:6px}
+.vb .hist{margin-top:10px;display:grid;grid-template-columns:62px minmax(0,1fr) 30px;gap:8px 10px;align-items:center;font-size:14px}
+.vb .hist .t{height:12px;border-radius:6px;background:#e9e9ee;position:relative;overflow:hidden}
+.vb .hist .t i{position:absolute;left:0;top:0;bottom:0;background:var(--red)}
+.vb .hist b{font-weight:650;text-align:right}
+/* log */
+.vb .lt{display:flex;align-items:center;justify-content:space-between;padding:0 8px;height:48px}
+.vb .lt h1{font-size:22px}
+.vb .week{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px;padding:6px 14px 10px;border-bottom:1px solid var(--line)}
+.vb .week button{height:58px;border:0;border-radius:12px;background:transparent;font:inherit;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;color:var(--ink)}
+.vb .week button small{font-size:12px;color:var(--mut)}
+.vb .week button b{font-size:17px;font-weight:600}
+.vb .week button.on{background:var(--ink);color:#fff}.vb .week button.on small{color:#d4d5da}
+.vb .week button.p b{color:var(--red)}
+.vb .lh{margin:18px 22px 8px;font-size:19px}
+.vb .scale{margin:0 22px;display:grid;grid-template-columns:repeat(5,minmax(0,1fr));border:1.5px solid var(--ink);border-radius:14px;overflow:hidden}
+.vb .scale button{height:52px;border:0;border-left:1.5px solid var(--ink);background:#fff;font:inherit;font-size:14px;font-weight:600;color:var(--ink)}
+.vb .scale button:first-child{border-left:0}
+.vb .scale button.on{background:var(--red);color:#fff}
+.vb .two{margin:0 22px;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));column-gap:14px}
+.vb .ck{height:46px;display:flex;align-items:center;gap:10px;border-bottom:1px solid var(--line);font-size:16px}
+.vb .ck i{flex:none;width:24px;height:24px;border-radius:7px;border:1.8px solid #9a9ca4;display:grid;place-items:center;color:#fff}
+.vb .ck.on i{background:var(--ink);border-color:var(--ink)}
+.vb .pills{margin:0 22px;display:flex;flex-wrap:wrap;gap:8px}
+.vb .pill{height:44px;padding:0 16px;border-radius:22px;border:1.5px solid var(--line);background:#fff;font:inherit;font-size:15px;font-weight:500;color:var(--ink)}
+.vb .pill.on{border-color:var(--blue);background:var(--blueT);color:#163f7d;font-weight:650}
+.vb .nt{margin:16px 22px 0;min-height:76px;border:1.5px solid var(--line);border-radius:14px;padding:12px 14px;font-size:16px;color:#7a7d85}
+.vb .saved{margin:10px 22px 0;font-size:13px;color:var(--mut);display:flex;align-items:center;gap:6px}
+/* settings */
+.vb .sh1{padding:0 22px 4px;font-size:34px}
+.vb .sg{margin:24px 22px 0}
+.vb .sg h2{font-size:20px;padding-bottom:6px;border-bottom:1.5px solid var(--ink)}
+.vb .sr{min-height:52px;display:flex;align-items:center;gap:10px;border-bottom:1px solid var(--line);font-size:16px}
+.vb .sr .v{margin-left:auto;color:var(--mut);text-align:right}
+.vb .sr .a{color:var(--blue);font-weight:600}
+.vb .sg small{display:block;margin-top:8px;font-size:13px;line-height:1.4;color:var(--mut)}
+.vb .sw2{margin-left:auto;width:51px;height:31px;border-radius:16px;background:#dcdce1;position:relative;flex:none}
+.vb .sw2::after{content:"";position:absolute;top:2px;left:2px;width:27px;height:27px;border-radius:14px;background:#fff;box-shadow:0 1px 3px rgba(0,0,0,.25)}
+.vb .sw2.on{background:var(--ink)}.vb .sw2.on::after{left:22px}
+.vb .big2{font-family:ui-serif,"New York",Georgia,serif;font-size:24px;font-weight:600;line-height:1.15;margin-top:12px}
+.vb .btns{display:flex;gap:10px;margin-top:12px}
+.vb .ob2{height:46px;padding:0 16px;border-radius:12px;border:1.5px solid var(--ink);background:#fff;font:inherit;font-size:15px;font-weight:600;color:var(--ink);display:flex;align-items:center;gap:6px}
+.vb .ob2.f{background:var(--ink);color:#fff}
+/* onboarding */
+.vb .obh{padding:8px 22px 0}
+.vb .obh .k{font-size:15px;color:var(--mut)}
+.vb .obh h1{margin-top:8px;font-size:34px;line-height:1.08}
+.vb .obh p{margin-top:12px;font-size:16px;line-height:1.45;color:var(--mut)}
+.vb .steps{margin:22px 22px 0;padding:0;list-style:none}
+.vb .steps li{display:grid;grid-template-columns:36px minmax(0,1fr);gap:12px;padding:14px 0;border-top:1px solid var(--line)}
+.vb .steps .no{width:32px;height:32px;border-radius:16px;border:1.5px solid var(--ink);display:grid;place-items:center;font-weight:650;font-size:15px}
+.vb .steps li.dn .no{background:var(--ink);color:#fff}
+.vb .steps b{font-size:17px;font-weight:650;display:block}
+.vb .steps span{font-size:15px;color:var(--mut);line-height:1.4;display:block;margin-top:2px}
+.vb .steps .ob2{margin-top:10px}
+/* states */
+.vb .stt{padding:0 22px 24px}
+.vb .stt h1{font-size:32px;margin:6px 0 4px}
+.vb .s1{padding:16px 0;border-top:1px solid var(--line)}
+.vb .s1 .k{font-size:13px;color:var(--mut)}
+.vb .s1 h2{font-size:24px;line-height:1.12;margin-top:2px}
+.vb .s1 p{margin-top:5px;font-size:15px;line-height:1.4;color:var(--mut)}
+
+</style>
+</helmet>
+<div class="scr vb" style="height:1780px"><div class="stt"><h1>Headline at each status</h1>
+<p style="font-size:15px;color:var(--mut);margin-bottom:10px">The sentence carries the state; the runway below it changes to match.</p>
+<div class="s1"><div class="k">During a period</div><h2>Day 2 of your period</h2><p>Usually about 5 days. The red button becomes Period ended.</p><div class="btns"><button class="ob2 f">Period ended</button></div></div>
+<div class="s1"><div class="k">New, no history</div><h2>Period likely in about 3 weeks</h2><p>Based on typical cycles, between Dec 23 and Jan 6. This gets more personal as you log.</p></div>
+<div class="s1"><div class="k">On track</div><h2>Period likely in about 6 days</h2><p>Most likely Tuesday, Dec 29, and probably between Dec 27 and Jan 1.</p></div>
+<div class="s1"><div class="k">Due</div><h2>Your period could start any day now</h2><p>Still within your usual range, which ends Jan 1.</p></div>
+<div class="s1"><div class="k">Late</div><h2>Period is 6 days later than predicted</h2><p>Cycles vary. If pregnancy is possible, a home test is reliable from the first day of a missed period.</p></div>
+<div class="s1"><div class="k">Very late</div><h2>Did you have a period you didn't log?</h2><p>52 days is much longer than your usual 28. We've paused dates until you answer.</p><div class="btns"><button class="ob2 f">Yes, add it</button><button class="ob2">No, it's just long</button></div></div>
+<div class="s1"><div class="k">60+ days</div><h2>No dates for now: 64 days since your last period</h2><p>Did you miss logging one? If not, and it isn't pregnancy or birth control, it's worth mentioning to a doctor. Age 40+: common around perimenopause.</p></div>
+<div class="s1"><div class="k">Backup reminder</div><h2>Your last backup is 9 days older than your changes</h2><p>Shown as a line above the headline with one button.</p><div class="btns"><button class="ob2 f">Back up now</button></div></div>
+<div class="s1"><div class="k">90+ days</div><h2>It's been 92 days since your last logged period</h2><p>If that isn't expected (pregnancy, birth control or menopause), it's worth mentioning to a doctor. This app can't diagnose anything.</p></div>
+<div class="s1"><div class="k">Irregular</div><h2>Next period between Dec 20 and Jan 9</h2><p>Your cycles vary more than average, so we show a wider range and don't estimate ovulation.</p></div>
+</div></div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":1780}}'>
+class Component extends DCLogic {
+renderVals() {
+return {};
+}
+}
+</script>
+</body>
+</html>

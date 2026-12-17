@@ -1,0 +1,676 @@
+<!DOCTYPE html><html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Cycle Tracker UI variants</title>
+<style>
+body{margin:0;background:#e9e6ea;font:15px/1.5 -apple-system,BlinkMacSystemFont,system-ui,sans-serif;color:#1c1b1f}
+header{padding:28px 32px 8px}
+header h1{margin:0;font-size:30px}
+header p{margin:6px 0 0;color:#555;max-width:70ch}
+.row{display:flex;gap:40px;padding:20px 32px 40px;overflow-x:auto;align-items:flex-start}
+figure{margin:0;flex:none}
+figcaption{font-weight:600;margin:0 0 10px;color:#333}
+.phone{border-radius:44px;overflow:hidden;box-shadow:0 0 0 10px #1c1b1f,0 20px 50px rgba(0,0,0,.25);margin:10px}
+
+.scr{width:390px;position:relative;overflow:hidden;box-sizing:border-box;padding-top:54px}
+.scr *,.scr *::before,.scr *::after{box-sizing:border-box}
+.scr button{cursor:pointer}
+.scr button:focus-visible,.scr a:focus-visible{outline:3px solid #3a56c4;outline-offset:2px}
+.scr h1,.scr h2,.scr h3,.scr p{margin:0}
+
+.va{--bg:#fff;--ink:#2a1a2f;--mut:#665569;--line:#ece4ee;--soft:#f6f1f7;--ber:#a8285f;--berT:#f7dce8;
+--fer:#3a56c4;--ferT:#e1e7fb;--ferI:#253c94;
+font-family:ui-rounded,"SF Pro Rounded",-apple-system,BlinkMacSystemFont,system-ui,sans-serif;color:var(--ink);background:var(--bg)}
+.va .top{display:flex;align-items:center;justify-content:space-between;padding:4px 12px 0 24px;height:52px}
+.va .top b{font-size:17px;font-weight:600}
+.va .ib{width:44px;height:44px;border-radius:22px;border:0;background:transparent;color:var(--ink);display:grid;place-items:center;font:inherit}
+.va .ring{position:relative;width:290px;height:290px;margin:0 auto}
+.va .ring svg{display:block}
+.va .ctr{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center}
+.va .big{font-size:64px;font-weight:700;line-height:1;letter-spacing:-.02em}
+.va .big small{font-size:22px;font-weight:600;letter-spacing:0;margin-left:4px}
+.va .ctr p{margin:4px 0 0;font-size:15px;color:var(--mut)}
+.va .ctr .ab{margin:0 0 2px;font-size:15px;font-weight:600;color:var(--mut)}
+.va .rk{display:flex;justify-content:center;gap:14px;margin:4px 0 0;font-size:13px;color:var(--mut)}
+.va .rk span{display:flex;align-items:center;gap:5px}
+.va .rk i{width:14px;height:8px;border-radius:4px}
+.va .toast{position:absolute;left:16px;right:16px;bottom:167px;height:52px;border-radius:16px;background:var(--ink);color:#fff;display:flex;align-items:center;padding:0 6px 0 16px;font-size:15px;font-weight:600}
+.va .toast button{margin-left:auto;height:44px;padding:0 14px;border:0;background:none;color:#f5b8d2;font:inherit;font-size:15px;font-weight:700}
+.va .bot{position:absolute;left:20px;right:20px;bottom:34px}
+.va .bot .done{width:100%;height:54px;border-radius:27px;font-size:17px}
+.va .ctr .due{margin-top:10px;font-size:17px;font-weight:600;color:var(--ink)}
+.va .ctr .rng{margin-top:2px;font-size:15px;color:var(--ber);font-weight:600}
+.va .card{margin:14px 20px 0;padding:16px 18px;background:var(--soft);border-radius:22px}
+.va .card h3{margin:0;font-size:17px;font-weight:650;display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.va .card p{margin:6px 0 0;font-size:15px;line-height:1.45;color:var(--mut)}
+.va .est{font-size:13px;font-weight:600;color:var(--mut);border:1.5px dashed #b7a8bb;border-radius:20px;padding:1px 8px}
+.va .next{margin:12px 24px 0;font-size:15px;color:var(--mut);display:flex;justify-content:space-between}
+.va .next b{color:var(--ink);font-weight:600}
+.va .act{position:absolute;left:16px;right:16px;bottom:99px;display:flex;gap:10px}
+.va .pri{flex:1;height:56px;border-radius:28px;border:0;background:var(--ber);color:#fff;font:inherit;font-size:18px;font-weight:650;display:flex;align-items:center;justify-content:center;gap:8px}
+.va .sec{height:56px;padding:0 20px;border-radius:28px;border:1.5px solid var(--line);background:#fff;color:var(--ink);font:inherit;font-size:17px;font-weight:600;display:flex;align-items:center;gap:6px}
+.va .tabs{position:absolute;left:0;right:0;bottom:0;height:83px;padding-bottom:34px;border-top:1px solid var(--line);background:rgba(255,255,255,.96);display:flex}
+.va .tabs a{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;font-size:11px;font-weight:600;color:#66566a;text-decoration:none}
+.va .tabs a.on{color:var(--ber)}
+.va .warn{margin:14px 20px 0;padding:16px 18px;border-radius:22px;background:#fff;border:1.5px solid var(--line)}
+.va .warn p{margin:0;font-size:15px;line-height:1.45;color:var(--mut)}
+.va .warn .row{display:flex;gap:10px;margin-top:12px}
+.va .chipb{height:44px;padding:0 16px;border-radius:22px;border:1.5px solid var(--line);background:#fff;font:inherit;font-size:15px;font-weight:600;color:var(--ink)}
+.va .chipb.f{background:var(--ink);border-color:var(--ink);color:#fff}
+/* calendar */
+.va h1{margin:0;font-size:32px;font-weight:700;letter-spacing:-.01em}
+.va .mh{display:flex;align-items:center;justify-content:space-between;padding:6px 12px 0 24px}
+.va .wd{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));padding:12px 12px 4px;font-size:13px;color:var(--mut);text-align:center;font-weight:600}
+.va .grid{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));row-gap:6px;padding:0 12px}
+.va .c{height:50px;display:grid;place-items:center;position:relative}
+.va .c span{width:42px;height:42px;border-radius:21px;display:grid;place-items:center;font-size:17px;font-weight:600;position:relative}
+.va .c.o span{color:#76677a;font-weight:500}
+.va .c.o.pr span{color:var(--ink);font-weight:600}
+.va .c.lg span{background:var(--ber);color:#fff}
+.va .c.pr span{border:2px dashed var(--ber)}
+.va .c.ml span{border-style:solid}
+.va .c.fl span{background:var(--ferT);color:var(--ferI)}
+.va .c.fp::after{content:"";position:absolute;bottom:1px;left:12px;right:12px;height:3px;border-radius:2px;background:repeating-linear-gradient(90deg,var(--fer) 0 4px,transparent 4px 7px)}
+.va .c.td span{box-shadow:0 0 0 2.5px var(--ink)}
+.va .c.tg::before{content:"";position:absolute;top:3px;right:7px;width:7px;height:7px;border-radius:4px;background:#7a6880}
+.va .c.sel span{outline:2px solid var(--fer);outline-offset:2px}
+.va .leg{margin:14px 20px 0;display:grid;grid-template-columns:1fr 1fr;gap:10px 14px;font-size:13px;color:var(--mut)}
+.va .leg div{display:flex;align-items:center;gap:8px;line-height:1.25}
+.va .sw{flex:none;width:20px;height:20px;border-radius:10px}
+.va .day{margin:14px 20px 0;padding:14px 16px;border-radius:20px;background:var(--soft)}
+.va .day h3{margin:0;font-size:16px;font-weight:650}
+.va .day .tags{display:flex;gap:6px;margin-top:8px;flex-wrap:wrap}
+.va .tag{font-size:14px;font-weight:600;padding:5px 11px;border-radius:14px;background:#fff;color:var(--ink)}
+.va .disc{margin:10px 24px 0;font-size:13px;color:var(--mut);line-height:1.4}
+/* sheet */
+.va .dim{position:absolute;inset:0;background:rgba(42,26,47,.38)}
+.va .sheet{position:absolute;left:0;right:0;bottom:0;top:64px;background:#fff;border-radius:30px 30px 0 0;padding:8px 20px 34px}
+.va .grab{width:40px;height:5px;border-radius:3px;background:#d9cfdc;margin:0 auto 6px}
+.va .sh{display:flex;align-items:center;justify-content:space-between}
+.va .sh h2{margin:0;font-size:22px;font-weight:700}
+.va .done{height:44px;padding:0 18px;border-radius:22px;border:0;background:var(--ink);color:#fff;font:inherit;font-size:16px;font-weight:650}
+.va .lab{margin:16px 0 8px;font-size:15px;font-weight:650;color:var(--mut)}
+.va .flow{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:8px}
+.va .flow button{height:66px;border-radius:18px;border:1.5px solid var(--line);background:#fff;font:inherit;font-size:13px;font-weight:600;color:var(--ink);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px}
+.va .flow button.on{background:var(--ber);border-color:var(--ber);color:#fff}
+.va .chips{display:flex;flex-wrap:wrap;gap:8px}
+.va .chip{height:44px;padding:0 15px;border-radius:22px;border:1.5px solid var(--line);background:#fff;font:inherit;font-size:15px;font-weight:600;color:var(--ink);display:flex;align-items:center;gap:6px}
+.va .chip.on{background:var(--ink);border-color:var(--ink);color:#fff}
+.va .chip.mo.on{background:var(--fer);border-color:var(--fer)}
+.va .notein{margin-top:14px;height:48px;border-radius:16px;background:var(--soft);display:flex;align-items:center;gap:8px;padding:0 14px;font-size:16px;color:#7b6a7f}
+/* settings */
+.va .set{background:var(--soft);min-height:100%}
+.va .set h1{padding:8px 20px 6px}
+.va .grp{margin:18px 16px 0}
+.va .grp>p{margin:0 4px 6px;font-size:13px;font-weight:600;color:var(--mut)}
+.va .grp>small{display:block;margin:6px 4px 0;font-size:13px;color:var(--mut);line-height:1.4}
+.va .lst{background:#fff;border-radius:18px;overflow:hidden}
+.va .r{min-height:50px;display:flex;align-items:center;gap:12px;padding:10px 16px;border-top:1px solid var(--line);font-size:16px}
+.va .r:first-child{border-top:0}
+.va .r .v{margin-left:auto;color:var(--mut);display:flex;align-items:center;gap:4px;text-align:right}
+.va .r.btn{color:var(--ber);font-weight:600}
+.va .tog{margin-left:auto;width:51px;height:31px;border-radius:16px;background:#e5dde7;position:relative;flex:none}
+.va .tog::after{content:"";position:absolute;top:2px;left:2px;width:27px;height:27px;border-radius:14px;background:#fff;box-shadow:0 1px 3px rgba(0,0,0,.2)}
+.va .tog.on{background:var(--ber)}.va .tog.on::after{left:22px}
+.va .stat{display:flex;gap:12px;align-items:flex-start;padding:16px}
+.va .stat .ic{width:40px;height:40px;border-radius:20px;background:var(--berT);color:var(--ber);display:grid;place-items:center;flex:none}
+.va .stat b{font-size:17px;display:block}
+.va .stat span{font-size:14px;color:var(--mut);line-height:1.4;display:block;margin-top:2px}
+/* onboarding */
+.va .ob{padding:0 24px}
+.va .prog{display:flex;gap:6px;padding:10px 24px 0}
+.va .prog i{flex:1;height:5px;border-radius:3px;background:var(--line)}
+.va .prog i.on{background:var(--ber)}
+.va .ob .stp{margin:22px 0 0;font-size:15px;font-weight:600;color:var(--mut)}
+.va .ob h1{margin-top:6px;font-size:30px;line-height:1.1}
+.va .ob>p{font-size:16px;line-height:1.45;color:var(--mut);margin:10px 0 0}
+.va .dt{margin-top:12px;height:58px;border-radius:18px;border:1.5px solid var(--line);display:flex;align-items:center;gap:12px;padding:0 8px 0 16px;font-size:17px;font-weight:600}
+.va .dt .n{width:28px;height:28px;border-radius:14px;background:var(--berT);color:var(--ber);display:grid;place-items:center;font-size:14px}
+.va .dt .ib{margin-left:auto;color:var(--mut)}
+.va .add{margin-top:12px;height:52px;border-radius:18px;border:1.5px dashed #c9bccd;display:flex;align-items:center;justify-content:center;gap:8px;font-size:16px;font-weight:600;color:var(--ber)}
+.va .stepper{margin-top:8px;display:flex;align-items:center;gap:10px}
+.va .stepper button{width:44px;height:44px;border-radius:22px;border:1.5px solid var(--line);background:#fff;font:inherit;font-size:22px;color:var(--ink)}
+.va .stepper b{font-size:20px;min-width:90px;text-align:center}
+.va .stepper span{margin-left:auto;font-size:15px;color:var(--ber);font-weight:600}
+.va .obb{position:absolute;left:24px;right:24px;bottom:34px}
+.va .obb .pri{width:100%}
+.va .skip{display:block;text-align:center;margin-top:6px;height:44px;line-height:44px;font-size:16px;font-weight:600;color:var(--mut)}
+/* states */
+.va .stl{padding:4px 16px 24px}
+.va .st{display:flex;gap:14px;align-items:center;padding:16px 0;border-top:1px solid var(--line)}
+.va .st:first-of-type{border-top:0}
+.va .st h3{margin:0;font-size:17px;font-weight:650}
+.va .st p{margin:3px 0 0;font-size:14px;line-height:1.4;color:var(--mut)}
+.va .st .k{font-size:12px;font-weight:600;color:#8a7a8d;margin-bottom:2px}
+.va .st .row{display:flex;gap:8px;margin-top:10px;flex-wrap:wrap}
+
+.vb{--bg:#fff;--ink:#1b1c20;--mut:#5a5d66;--line:#e3e3e8;--red:#b03a55;--redT:#f8e1e7;--blue:#1f56a8;--blueT:#dde8f7;--soft:#f5f5f7;
+font-family:-apple-system,BlinkMacSystemFont,"SF Pro Text",system-ui,sans-serif;color:var(--ink);background:var(--bg)}
+.vb .serif,.vb h1,.vb h2{font-family:ui-serif,"New York","Iowan Old Style",Georgia,serif;font-weight:600}
+.vb .top{display:flex;align-items:center;justify-content:space-between;padding:0 8px 0 22px;height:48px}
+.vb .top span{font-size:15px;color:var(--mut)}
+.vb .ib{width:44px;height:44px;border-radius:12px;border:0;background:transparent;color:var(--ink);display:grid;place-items:center}
+.vb .hero{padding:6px 22px 0}
+.vb .hero h1{font-size:34px;line-height:1.05;letter-spacing:-.01em}
+.vb .hero p{margin-top:10px;font-size:17px;line-height:1.4}
+.vb .hero p b{font-weight:650}
+.vb .rw{margin:18px 0 0;padding:0 20px}
+.vb .rw svg{display:block;overflow:visible}
+.vb .cap{margin:6px 22px 0;font-size:13px;color:var(--mut)}
+.vb .sec{margin:22px 22px 0;padding-top:16px;border-top:1px solid var(--line)}
+.vb .sec h2{font-size:21px;line-height:1.2}
+.vb .sec h2 em{font-style:normal;color:var(--mut);font-weight:400;font-size:17px}
+.vb .sec p{margin-top:6px;font-size:15px;line-height:1.45;color:var(--mut)}
+.vb .up{margin-top:8px;display:grid;grid-template-columns:58px minmax(0,1fr) 118px;gap:4px 10px;align-items:center;font-size:15px}
+.vb .up b{font-weight:650}
+.vb .up .bar{position:relative;height:22px}
+.vb .up .bar i{position:absolute;top:5px;height:12px;border-radius:6px;background:var(--redT);border:1.5px solid var(--red)}
+.vb .up .bar i.e{border-style:dashed}
+.vb .up .bar s{position:absolute;top:2px;width:3px;height:18px;border-radius:2px;background:var(--ink)}
+.vb .up small{font-size:13px;color:var(--mut);text-align:right}
+.vb .acts{position:absolute;left:0;right:0;bottom:0;padding:12px 16px 34px;background:linear-gradient(rgba(255,255,255,0),#fff 22%);display:flex;gap:10px}
+.vb .pri{flex:1;height:56px;border-radius:14px;border:0;background:var(--red);color:#fff;font:inherit;font-size:18px;font-weight:650}
+.vb .scd.sq{width:56px;padding:0;display:grid;place-items:center}
+.vb .scd{height:56px;padding:0 22px;border-radius:14px;border:1.5px solid var(--ink);background:#fff;color:var(--ink);font:inherit;font-size:17px;font-weight:600}
+.vb .toast{position:absolute;left:16px;right:16px;bottom:108px;height:52px;border-radius:14px;background:var(--ink);color:#fff;display:flex;align-items:center;padding:0 6px 0 16px;font-size:15px;font-weight:600}
+.vb .toast button{margin-left:auto;height:44px;padding:0 14px;border:0;background:none;color:#f3b6c4;font:inherit;font-size:15px;font-weight:700}
+.vb .box{margin:18px 22px 0;padding:14px 16px;border-radius:14px;background:var(--soft)}
+.vb .box p{font-size:15px;line-height:1.45}
+.vb .box .row{display:flex;gap:16px;margin-top:6px}
+.vb .lnk{height:44px;border:0;background:none;padding:0;font:inherit;font-size:15px;font-weight:600;color:var(--blue)}
+/* calendar */
+.vb .mh{display:flex;align-items:center;padding:0 8px 0 22px;height:56px}
+.vb .mh h1{font-size:32px;margin-right:auto}
+.vb .wd{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));padding:8px 14px 6px;font-size:13px;color:var(--mut);text-align:center}
+.vb .grid{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));padding:0 14px;border-top:1px solid var(--line)}
+.vb .c{height:62px;position:relative;border-bottom:1px solid var(--line);font-size:16px;font-weight:500}
+.vb .c .n{position:absolute;top:8px;left:0;right:0;text-align:center;z-index:2;height:26px;line-height:26px}
+.vb .c.o .n{color:#6b6e76}
+.vb .c.o.pr .n{color:var(--ink)}
+.vb .c .run{position:absolute;top:8px;height:26px;left:0;right:0}
+.vb .c.lg .run{background:var(--red)}
+.vb .c.lg .n{color:#fff;font-weight:650}
+.vb .c.pr .run{background:repeating-linear-gradient(135deg,var(--red) 0 2px,transparent 2px 6px)}
+.vb .c.pr .n{font-weight:650}
+.vb .c.pr .n span{background:#fff;border-radius:9px;padding:0 4px}
+.vb .c.rs .run{left:4px;border-radius:13px 0 0 13px}.vb .c.re .run{right:4px;border-radius:0 13px 13px 0}.vb .c.rs.re .run{border-radius:13px}
+.vb .c .fb{position:absolute;bottom:12px;left:0;right:0;height:5px}
+.vb .c.fl .fb{background:var(--blue)}
+.vb .c.fp .fb{height:3px;bottom:13px;background:repeating-linear-gradient(90deg,var(--blue) 0 3px,transparent 3px 6px)}
+.vb .c.td .n span{display:inline-block;width:30px;height:30px;margin-top:-2px;line-height:30px;border-radius:15px;background:var(--ink);color:#fff}
+.vb .c.tg::after{content:"";position:absolute;bottom:3px;left:50%;margin-left:-3px;width:6px;height:6px;border-radius:3px;background:var(--mut)}
+.vb .keys{margin:12px 22px 0;display:flex;flex-wrap:wrap;gap:8px 16px;font-size:13px;color:var(--mut)}
+.vb .keys span{display:flex;align-items:center;gap:6px}
+.vb .keys i{display:inline-block;width:22px;height:12px;border-radius:6px}
+.vb .hist{margin-top:10px;display:grid;grid-template-columns:62px minmax(0,1fr) 30px;gap:8px 10px;align-items:center;font-size:14px}
+.vb .hist .t{height:12px;border-radius:6px;background:#e9e9ee;position:relative;overflow:hidden}
+.vb .hist .t i{position:absolute;left:0;top:0;bottom:0;background:var(--red)}
+.vb .hist b{font-weight:650;text-align:right}
+/* log */
+.vb .lt{display:flex;align-items:center;justify-content:space-between;padding:0 8px;height:48px}
+.vb .lt h1{font-size:22px}
+.vb .week{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px;padding:6px 14px 10px;border-bottom:1px solid var(--line)}
+.vb .week button{height:58px;border:0;border-radius:12px;background:transparent;font:inherit;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;color:var(--ink)}
+.vb .week button small{font-size:12px;color:var(--mut)}
+.vb .week button b{font-size:17px;font-weight:600}
+.vb .week button.on{background:var(--ink);color:#fff}.vb .week button.on small{color:#d4d5da}
+.vb .week button.p b{color:var(--red)}
+.vb .lh{margin:18px 22px 8px;font-size:19px}
+.vb .scale{margin:0 22px;display:grid;grid-template-columns:repeat(5,minmax(0,1fr));border:1.5px solid var(--ink);border-radius:14px;overflow:hidden}
+.vb .scale button{height:52px;border:0;border-left:1.5px solid var(--ink);background:#fff;font:inherit;font-size:14px;font-weight:600;color:var(--ink)}
+.vb .scale button:first-child{border-left:0}
+.vb .scale button.on{background:var(--red);color:#fff}
+.vb .two{margin:0 22px;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));column-gap:14px}
+.vb .ck{height:46px;display:flex;align-items:center;gap:10px;border-bottom:1px solid var(--line);font-size:16px}
+.vb .ck i{flex:none;width:24px;height:24px;border-radius:7px;border:1.8px solid #9a9ca4;display:grid;place-items:center;color:#fff}
+.vb .ck.on i{background:var(--ink);border-color:var(--ink)}
+.vb .pills{margin:0 22px;display:flex;flex-wrap:wrap;gap:8px}
+.vb .pill{height:44px;padding:0 16px;border-radius:22px;border:1.5px solid var(--line);background:#fff;font:inherit;font-size:15px;font-weight:500;color:var(--ink)}
+.vb .pill.on{border-color:var(--blue);background:var(--blueT);color:#163f7d;font-weight:650}
+.vb .nt{margin:16px 22px 0;min-height:76px;border:1.5px solid var(--line);border-radius:14px;padding:12px 14px;font-size:16px;color:#7a7d85}
+.vb .saved{margin:10px 22px 0;font-size:13px;color:var(--mut);display:flex;align-items:center;gap:6px}
+/* settings */
+.vb .sh1{padding:0 22px 4px;font-size:34px}
+.vb .sg{margin:24px 22px 0}
+.vb .sg h2{font-size:20px;padding-bottom:6px;border-bottom:1.5px solid var(--ink)}
+.vb .sr{min-height:52px;display:flex;align-items:center;gap:10px;border-bottom:1px solid var(--line);font-size:16px}
+.vb .sr .v{margin-left:auto;color:var(--mut);text-align:right}
+.vb .sr .a{color:var(--blue);font-weight:600}
+.vb .sg small{display:block;margin-top:8px;font-size:13px;line-height:1.4;color:var(--mut)}
+.vb .sw2{margin-left:auto;width:51px;height:31px;border-radius:16px;background:#dcdce1;position:relative;flex:none}
+.vb .sw2::after{content:"";position:absolute;top:2px;left:2px;width:27px;height:27px;border-radius:14px;background:#fff;box-shadow:0 1px 3px rgba(0,0,0,.25)}
+.vb .sw2.on{background:var(--ink)}.vb .sw2.on::after{left:22px}
+.vb .big2{font-family:ui-serif,"New York",Georgia,serif;font-size:24px;font-weight:600;line-height:1.15;margin-top:12px}
+.vb .btns{display:flex;gap:10px;margin-top:12px}
+.vb .ob2{height:46px;padding:0 16px;border-radius:12px;border:1.5px solid var(--ink);background:#fff;font:inherit;font-size:15px;font-weight:600;color:var(--ink);display:flex;align-items:center;gap:6px}
+.vb .ob2.f{background:var(--ink);color:#fff}
+/* onboarding */
+.vb .obh{padding:8px 22px 0}
+.vb .obh .k{font-size:15px;color:var(--mut)}
+.vb .obh h1{margin-top:8px;font-size:34px;line-height:1.08}
+.vb .obh p{margin-top:12px;font-size:16px;line-height:1.45;color:var(--mut)}
+.vb .steps{margin:22px 22px 0;padding:0;list-style:none}
+.vb .steps li{display:grid;grid-template-columns:36px minmax(0,1fr);gap:12px;padding:14px 0;border-top:1px solid var(--line)}
+.vb .steps .no{width:32px;height:32px;border-radius:16px;border:1.5px solid var(--ink);display:grid;place-items:center;font-weight:650;font-size:15px}
+.vb .steps li.dn .no{background:var(--ink);color:#fff}
+.vb .steps b{font-size:17px;font-weight:650;display:block}
+.vb .steps span{font-size:15px;color:var(--mut);line-height:1.4;display:block;margin-top:2px}
+.vb .steps .ob2{margin-top:10px}
+/* states */
+.vb .stt{padding:0 22px 24px}
+.vb .stt h1{font-size:32px;margin:6px 0 4px}
+.vb .s1{padding:16px 0;border-top:1px solid var(--line)}
+.vb .s1 .k{font-size:13px;color:var(--mut)}
+.vb .s1 h2{font-size:24px;line-height:1.12;margin-top:2px}
+.vb .s1 p{margin-top:5px;font-size:15px;line-height:1.4;color:var(--mut)}
+
+.vc{--bg:#f6f1f3;--ink:#221419;--mut:#5f5057;--line:#e8dde2;--wine:#4a0f2b;--pink:#c0245b;--pinkT:#f9dbe6;
+--blue:#1d64a6;--blueT:#d8e8f6;--blueI:#134a7d;
+font-family:-apple-system,BlinkMacSystemFont,"SF Pro Display",system-ui,sans-serif;color:var(--ink);background:var(--bg)}
+.vc.scr{padding-top:0}
+.vc .band{background:var(--wine);color:#fff;padding:54px 20px 50px}
+.vc .band.late{background:#42505e}
+.vc .bt{display:flex;align-items:center;justify-content:space-between;height:44px;margin-right:-10px}
+.vc .bt span{font-size:15px;font-weight:600;color:#f1d9e3}
+.vc .ib{width:44px;height:44px;border-radius:22px;border:0;background:transparent;color:inherit;display:grid;place-items:center}
+.vc .bn{font-size:68px;font-weight:800;line-height:.95;letter-spacing:-.035em;margin-top:6px}
+.vc .bn .ab{display:block;font-size:17px;font-weight:650;letter-spacing:0;color:#f1d9e3;margin-bottom:4px}
+.vc .bn small{font-size:28px;letter-spacing:-.01em;font-weight:700;margin-left:6px}
+.vc .bs{margin-top:8px;font-size:17px;line-height:1.35;color:#fbeef3}
+.vc .bs b{color:#fff}
+.vc .pc{margin-top:12px;display:inline-flex;align-items:center;gap:8px;height:36px;padding:0 14px;border-radius:18px;background:rgba(255,255,255,.14);font-size:15px;font-weight:600}
+.vc .sheet{margin-top:-34px;background:#fff;border-radius:28px 28px 0 0;padding:6px 10px 0;position:relative}
+.vc .mh{display:flex;align-items:center;justify-content:space-between;padding:0 0 0 12px;height:48px}
+.vc .mh b{font-size:20px;font-weight:750;letter-spacing:-.01em}
+.vc .wd{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));font-size:12px;font-weight:650;color:var(--mut);text-align:center;padding-bottom:4px}
+.vc .grid{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px}
+.vc .c{height:44px;border-radius:12px;display:flex;align-items:center;justify-content:center;font-size:17px;font-weight:650;position:relative;color:var(--ink)}
+.vc .c.o{color:#776870;font-weight:500}
+.vc .c.o.pr{color:var(--ink);font-weight:650}
+.vc .c.lg{background:var(--pink);color:#fff}
+.vc .c.pr{color:var(--ink);outline:2px dashed var(--pink);outline-offset:-3px}
+.vc .c.ml{outline:3px solid var(--ink);outline-offset:-3px}
+.vc .c.fl{background:var(--blueT);color:var(--blueI)}
+.vc .c.fp{box-shadow:inset 0 -4px 0 0 #3f7fc0}
+.vc .c.td{box-shadow:inset 0 0 0 2.5px var(--ink)}
+.vc .c.tg::after{content:"";position:absolute;bottom:5px;width:5px;height:5px;border-radius:3px;background:currentColor;opacity:.7}
+.vc .c.sel{box-shadow:inset 0 0 0 2.5px var(--blue)}
+.vc .big .c{height:54px;font-size:18px}
+.vc .tight .c{height:38px}
+.vc .band.late{padding-bottom:48px}
+.vc .note{margin:12px 6px 0;padding:14px 16px;border-radius:18px;background:var(--bg)}
+.vc .note b{font-size:16px;font-weight:700;display:flex;justify-content:space-between;align-items:center}
+.vc .note p{margin-top:4px;font-size:15px;line-height:1.42;color:var(--mut)}
+.vc .bar{position:absolute;left:0;right:0;bottom:0;padding:12px 16px 34px;background:#fff;border-top:1px solid var(--line);display:grid;grid-template-columns:minmax(0,1.6fr) minmax(0,1fr);gap:10px}
+.vc .pri{height:58px;border-radius:18px;border:0;background:var(--pink);color:#fff;font:inherit;font-size:18px;font-weight:750;display:flex;align-items:center;justify-content:center;gap:8px}
+.vc .sec{height:58px;border-radius:18px;border:0;background:var(--pinkT);color:#7d1240;font:inherit;font-size:17px;font-weight:700;display:flex;align-items:center;justify-content:center;gap:6px}
+.vc .bal{margin-top:12px;display:flex;gap:4px;align-items:flex-start;padding:10px 4px 10px 14px;border-radius:16px;background:rgba(255,255,255,.13);font-size:15px;line-height:1.4}
+.vc .bal p{padding-top:2px}
+.vc .toast{position:absolute;left:16px;right:16px;bottom:116px;height:52px;border-radius:16px;background:var(--ink);color:#fff;display:flex;align-items:center;padding:0 6px 0 16px;font-size:15px;font-weight:600}
+.vc .toast button{margin-left:auto;height:44px;padding:0 14px;border:0;background:none;color:#f5b8d2;font:inherit;font-size:15px;font-weight:700}
+.vc .alert{margin:12px 6px 0;padding:14px 16px;border-radius:18px;background:#fff4dd;color:#4a3606}
+.vc .alert p{font-size:15px;line-height:1.42}
+.vc .alert .row{display:flex;gap:8px;margin-top:10px}
+.vc .chipb{height:44px;padding:0 16px;border-radius:14px;border:0;background:#fff;font:inherit;font-size:15px;font-weight:650;color:var(--ink)}
+/* calendar screen */
+.vc .ch{background:#fff;padding:54px 10px 0}
+.vc .ch .top{display:flex;align-items:center;height:52px}
+.vc .ch h1{font-size:30px;font-weight:800;letter-spacing:-.02em;margin-left:4px;margin-right:auto}
+.vc .lg2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px 12px;padding:14px 12px 16px;font-size:13px;color:var(--mut);background:#fff}
+.vc .lg2 span{display:flex;align-items:center;gap:8px;line-height:1.25}
+.vc .lg2 i{flex:none;width:22px;height:22px;border-radius:7px}
+.vc .det{margin:12px 12px 0;padding:16px;border-radius:20px;background:#fff}
+.vc .det h3{font-size:18px;font-weight:750}
+.vc .det .m{font-size:14px;color:var(--mut);margin-top:2px}
+.vc .det .tags{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}
+.vc .tag{font-size:14px;font-weight:650;padding:6px 12px;border-radius:10px;background:var(--bg)}
+.vc .det .q{margin-top:10px;font-size:15px;color:var(--ink);font-style:italic}
+.vc .det .row{display:flex;gap:8px;margin-top:14px}
+.vc .b2{white-space:nowrap;height:46px;padding:0 16px;border-radius:14px;border:0;background:var(--wine);color:#fff;font:inherit;font-size:15px;font-weight:700;display:flex;align-items:center;gap:6px}
+.vc .b2.l{background:var(--bg);color:var(--ink)}
+.vc .disc{margin:12px 16px 0;font-size:13px;line-height:1.4;color:var(--mut)}
+/* log sheet */
+.vc .dim{position:absolute;inset:0;background:rgba(34,20,25,.45)}
+.vc .ls{position:absolute;left:0;right:0;bottom:0;top:118px;background:#fff;border-radius:28px 28px 0 0;padding:10px 16px 34px}
+.vc .ls .hd{display:flex;align-items:center;justify-content:space-between}
+.vc .ls h2{font-size:22px;font-weight:800;letter-spacing:-.01em}
+.vc .ls .lab{margin:14px 2px 8px;font-size:14px;font-weight:700;color:var(--mut)}
+.vc .fl4{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:6px}
+.vc .fl4 button{height:70px;border-radius:16px;border:0;background:var(--bg);font:inherit;font-size:13px;font-weight:650;color:var(--ink);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px}
+.vc .fl4 button.on{background:var(--pink);color:#fff}
+.vc .tiles{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
+.vc .tile{height:48px;border-radius:14px;border:0;background:var(--bg);font:inherit;font-size:14px;font-weight:650;color:var(--ink);padding:0 6px;line-height:1.1}
+.vc .tile.on{background:var(--wine);color:#fff}
+.vc .tiles.m{grid-template-columns:repeat(4,minmax(0,1fr))}
+.vc .tile.mo.on{background:var(--blue)}
+.vc .done{height:44px;padding:0 18px;border-radius:14px;border:0;background:var(--wine);color:#fff;font:inherit;font-size:16px;font-weight:700}
+.vc .nin{margin-top:12px;height:48px;border-radius:14px;background:var(--bg);display:flex;align-items:center;gap:8px;padding:0 14px;font-size:16px;color:#76666d}
+/* settings */
+.vc .stp{background:var(--wine);color:#fff;padding:54px 20px 22px}
+.vc .stp h1{font-size:34px;font-weight:800;letter-spacing:-.02em;margin-top:4px}
+.vc .sync{margin-top:14px;padding:16px;border-radius:20px;background:rgba(255,255,255,.12)}
+.vc .sync b{font-size:20px;font-weight:750;display:block}
+.vc .sync span{display:block;margin-top:4px;font-size:15px;line-height:1.4;color:#f6e3ea}
+.vc .sync .row{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-top:14px}
+.vc .wb{width:100%;white-space:nowrap;height:48px;border-radius:14px;border:0;background:#fff;color:var(--wine);font:inherit;font-size:16px;font-weight:700;display:flex;align-items:center;justify-content:center;gap:6px}
+.vc .wb.g{background:rgba(255,255,255,.18);color:#fff}
+.vc .gp{margin:18px 14px 0}
+.vc .gp>p{margin:0 6px 6px;font-size:14px;font-weight:700;color:var(--mut)}
+.vc .gp>small{display:block;margin:6px 6px 0;font-size:13px;line-height:1.4;color:var(--mut)}
+.vc .ls2{background:#fff;border-radius:18px;overflow:hidden}
+.vc .r{min-height:52px;display:flex;align-items:center;gap:10px;padding:10px 16px;border-top:1px solid var(--line);font-size:16px}
+.vc .r:first-child{border-top:0}
+.vc .r .v{margin-left:auto;color:var(--mut);text-align:right}
+.vc .r.a{color:var(--pink);font-weight:650}
+.vc .upd{padding:14px 16px;background:#fff4dd;color:#4a3606;font-size:15px;line-height:1.4}
+.vc .upd b{display:block;font-size:16px}
+.vc .tg2{margin-left:auto;width:51px;height:31px;border-radius:16px;background:#e3d8dd;position:relative;flex:none}
+.vc .tg2::after{content:"";position:absolute;top:2px;left:2px;width:27px;height:27px;border-radius:14px;background:#fff;box-shadow:0 1px 3px rgba(0,0,0,.2)}
+/* onboarding */
+.vc .obt{background:var(--wine);color:#fff;padding:54px 22px 28px}
+.vc .obt .k{font-size:15px;font-weight:600;color:#f1d9e3;margin-top:8px}
+.vc .obt h1{font-size:36px;font-weight:800;line-height:1.02;letter-spacing:-.025em;margin-top:8px}
+.vc .obt p{margin-top:10px;font-size:16px;line-height:1.42;color:#fbeef3}
+.vc .obb{padding:22px}
+.vc .fld{display:block;font-size:14px;font-weight:700;color:var(--mut);margin:0 0 6px 4px}
+.vc .inp{height:56px;border-radius:16px;background:#fff;border:2px solid var(--line);display:flex;align-items:center;padding:0 6px 0 16px;font-size:20px;letter-spacing:.2em;margin-bottom:14px}
+.vc .inp .ib{margin-left:auto;color:var(--mut)}
+.vc .meter{display:flex;gap:4px;margin:-6px 4px 14px}
+.vc .meter i{flex:1;height:5px;border-radius:3px;background:var(--line)}.vc .meter i.on{background:#2f7d4f}
+.vc .tip{display:flex;gap:12px;padding:14px 16px;border-radius:18px;background:#fff;font-size:15px;line-height:1.42}
+.vc .tip .ic{width:36px;height:36px;border-radius:12px;background:var(--pinkT);color:var(--pink);display:grid;place-items:center;flex:none}
+.vc .chk{display:flex;align-items:center;gap:12px;margin-top:14px;min-height:44px;font-size:16px;font-weight:600}
+.vc .chk i{width:26px;height:26px;border-radius:8px;background:var(--wine);color:#fff;display:grid;place-items:center;flex:none}
+.vc .obf{position:absolute;left:22px;right:22px;bottom:34px}
+.vc .obf .pri{width:100%}
+/* states */
+.vc .sx{padding:54px 0 20px}
+.vc .sx>h1{font-size:30px;font-weight:800;letter-spacing:-.02em;margin:0 20px 4px}
+.vc .sx>p{margin:0 20px 12px;font-size:15px;color:var(--mut)}
+.vc .mb{margin:0 12px 10px;border-radius:20px;background:var(--wine);color:#fff;padding:14px 16px 16px}
+.vc .mb .k{font-size:13px;font-weight:650;color:#efcfdc}
+.vc .mb h2{font-size:30px;font-weight:800;letter-spacing:-.02em;line-height:1.05;margin-top:2px}
+.vc .mb p{margin-top:4px;font-size:15px;line-height:1.38;color:#fbeef3}
+.vc .mb.n{background:#42505e}
+.vc .mb.n .k{color:#dccbd3}
+.vc .mb .row{display:flex;gap:8px;margin-top:10px;flex-wrap:wrap}
+.vc .mb .wb{height:44px;padding:0 14px;width:auto}
+</style></head><body>
+<header><h1>Cycle Tracker: UI variants</h1><div style="display:flex;gap:32px;flex-wrap:wrap;margin-top:12px"><div style="flex:1;min-width:260px"><h2 style="margin:0">A. Ring</h2><p>The whole cycle on one dial: where you are, what's logged and where the next period probably lands.</p><p><b>Tradeoff:</b> Most glanceable and friendly, but a circle squeezes detail and the date range is read as an arc, not as dates.</p></div><div style="flex:1;min-width:260px"><h2 style="margin:0">B. Runway</h2><p>Says it in a sentence, then draws time left to right, with the forecast as a hill of likely start days.</p><p><b>Tradeoff:</b> Most honest about uncertainty and long or irregular cycles, but it reads more than it glances and asks more of the eye.</p></div><div style="flex:1;min-width:260px"><h2 style="margin:0">C. Month</h2><p>The calendar is the home screen: status in a bold band on top, the month underneath, actions under your thumb.</p><p><b>Tradeoff:</b> Familiar and one tap from any day, but the countdown competes with 35 cells and the range shading has to work at cell size.</p></div></div></header>
+<h2 style="margin:24px 32px 0">Home, on track</h2><div class="row"><figure><figcaption>A · Home, on track</figcaption><div class="phone"><div class="scr va" style="height:844px">
+<div class="top"><b>Wednesday, Dec 23</b><button class="ib" aria-label="Sync status: sent 2 days ago"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 18.5h10a4 4 0 0 0 .6-8 5.5 5.5 0 0 0-10.7 1.3A3.4 3.4 0 0 0 7 18.5z"/><path d="M9.5 14l2 2 3.5-3.5"/></svg></button></div>
+<div class="ring"><svg width="290" height="290" viewBox="0 0 290 290" role="img" aria-label="Cycle ring"><circle cx="145.0" cy="145.0" r="129.0" fill="none" stroke="#efe8f1" stroke-width="20"/><path d="M263.17 93.26A129.0 129.0 0 0 1 66.86 247.64" fill="none" stroke="#3a56c4" stroke-width="4.4" stroke-dasharray="3 4" stroke-linecap="round"/><path d="M266.23 189.10A129.0 129.0 0 0 1 159.28 273.21" fill="none" stroke="#c9d3f6" stroke-width="20" stroke-linecap="butt"/><path d="M147.03 16.02A129.0 129.0 0 0 1 248.89 68.53" fill="none" stroke="#a8285f" stroke-width="20"/><path d="M16.17 138.30A129.0 129.0 0 0 1 19.50 115.13" fill="none" stroke="#a8285f" stroke-opacity="0.33" stroke-width="20"/><path d="M19.77 114.04A129.0 129.0 0 0 1 27.42 91.92" fill="none" stroke="#a8285f" stroke-opacity="0.43" stroke-width="20"/><path d="M27.89 90.90A129.0 129.0 0 0 1 39.59 70.63" fill="none" stroke="#a8285f" stroke-opacity="0.57" stroke-width="20"/><path d="M40.25 69.71A129.0 129.0 0 0 1 55.57 52.03" fill="none" stroke="#a8285f" stroke-opacity="0.75" stroke-width="20"/><path d="M56.39 51.25A129.0 129.0 0 0 1 74.78 36.78" fill="none" stroke="#a8285f" stroke-opacity="0.91" stroke-width="20"/><path d="M75.73 36.18A129.0 129.0 0 0 1 96.53 25.45" fill="none" stroke="#a8285f" stroke-opacity="1.00" stroke-width="20"/><path d="M97.58 25.03A129.0 129.0 0 0 1 120.03 18.44" fill="none" stroke="#a8285f" stroke-opacity="0.99" stroke-width="20"/><path d="M121.14 18.23A129.0 129.0 0 0 1 144.44 16.00" fill="none" stroke="#a8285f" stroke-opacity="0.88" stroke-width="20"/><line x1="57.3" y1="69.0" x2="37.7" y2="52.0" stroke="#2a1a2f" stroke-width="3" stroke-linecap="round"/><text x="154.6" y="48.5" font-size="11" font-weight="700" fill="#a8285f" text-anchor="middle">1</text><circle cx="27.7" cy="198.6" r="13" fill="#fff" stroke="#2a1a2f" stroke-width="3.5"/></svg>
+ <div class="ctr"><p class="ab">about</p><div class="big">6<small>days</small></div><p>until your period</p>
+ <div class="due">Likely Tue, Dec 29</div><div class="rng">between Dec 27 and Jan 1</div></div>
+</div>
+<div class="rk"><span><i style="background:#a8285f"></i>Period</span><span><i style="background:linear-gradient(90deg,rgba(168,40,95,.25),#a8285f)"></i>Next, likelier = deeper</span><span><i style="background:#c9d3f6"></i>Fertile (est.)</span></div>
+<div class="card" style="margin-top:10px"><h3>Day 23 · probably luteal <span class="est">estimate</span></h3>
+<p>In the week or so before a period, many people notice bloating, tender breasts, skin changes or lower energy. It varies a lot from person to person.</p></div>
+<div class="next"><span>Then, less certain</span><span><b>Jan 26</b> (22–30) · <b>Feb 23</b> (18–28)</span></div>
+<div class="act"><button class="pri"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3.5c3.5 4.4 6 7.8 6 10.7a6 6 0 0 1-12 0c0-2.9 2.5-6.3 6-10.7z"/></svg>Period started</button><button class="sec"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>Log</button></div>
+<nav class="tabs"><a href="#" class="on"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="3"/></svg>Today</a><a href="#" class=""><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3.5" y="5" width="17" height="15" rx="3"/><path d="M3.5 10h17M8 3v4M16 3v4"/></svg>Calendar</a><a href="#" class=""><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M12 2.5v3M12 18.5v3M2.5 12h3M18.5 12h3M5.3 5.3l2.1 2.1M16.6 16.6l2.1 2.1M5.3 18.7l2.1-2.1M16.6 7.4l2.1-2.1"/></svg>Settings</a></nav></div></div></figure><figure><figcaption>B · Home, on track</figcaption><div class="phone"><div class="scr vb" style="height:844px">
+<div class="top"><span>Wednesday, December 23</span><button class="ib" aria-label="Settings"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M12 2.5v3M12 18.5v3M2.5 12h3M18.5 12h3M5.3 5.3l2.1 2.1M16.6 16.6l2.1 2.1M5.3 18.7l2.1-2.1M16.6 7.4l2.1-2.1"/></svg></button></div>
+<div class="hero"><h1>Period likely in about 6 days</h1>
+<p>Most likely <b>Tuesday, Dec 29</b>, and probably between Dec 27 and Jan 1.</p></div>
+<div class="rw"><svg width="350" height="150" viewBox="0 0 350 150" role="img" aria-label="Timeline from last period to the next"><line x1="0.0" x2="0.0" y1="100" y2="107" stroke="#b9bbc2" stroke-width="1"/><line x1="9.7" x2="9.7" y1="100" y2="107" stroke="#b9bbc2" stroke-width="1"/><line x1="19.4" x2="19.4" y1="100" y2="104" stroke="#b9bbc2" stroke-width="1"/><line x1="29.2" x2="29.2" y1="100" y2="104" stroke="#b9bbc2" stroke-width="1"/><line x1="38.9" x2="38.9" y1="100" y2="104" stroke="#b9bbc2" stroke-width="1"/><line x1="48.6" x2="48.6" y1="100" y2="104" stroke="#b9bbc2" stroke-width="1"/><line x1="58.3" x2="58.3" y1="100" y2="104" stroke="#b9bbc2" stroke-width="1"/><line x1="68.1" x2="68.1" y1="100" y2="107" stroke="#b9bbc2" stroke-width="1"/><line x1="77.8" x2="77.8" y1="100" y2="104" stroke="#b9bbc2" stroke-width="1"/><line x1="87.5" x2="87.5" y1="100" y2="104" stroke="#b9bbc2" stroke-width="1"/><line x1="97.2" x2="97.2" y1="100" y2="104" stroke="#b9bbc2" stroke-width="1"/><line x1="106.9" x2="106.9" y1="100" y2="104" stroke="#b9bbc2" stroke-width="1"/><line x1="116.7" x2="116.7" y1="100" y2="104" stroke="#b9bbc2" stroke-width="1"/><line x1="126.4" x2="126.4" y1="100" y2="104" stroke="#b9bbc2" stroke-width="1"/><line x1="136.1" x2="136.1" y1="100" y2="107" stroke="#b9bbc2" stroke-width="1"/><line x1="145.8" x2="145.8" y1="100" y2="104" stroke="#b9bbc2" stroke-width="1"/><line x1="155.6" x2="155.6" y1="100" y2="104" stroke="#b9bbc2" stroke-width="1"/><line x1="165.3" x2="165.3" y1="100" y2="104" stroke="#b9bbc2" stroke-width="1"/><line x1="175.0" x2="175.0" y1="100" y2="104" stroke="#b9bbc2" stroke-width="1"/><line x1="184.7" x2="184.7" y1="100" y2="104" stroke="#b9bbc2" stroke-width="1"/><line x1="194.4" x2="194.4" y1="100" y2="104" stroke="#b9bbc2" stroke-width="1"/><line x1="204.2" x2="204.2" y1="100" y2="107" stroke="#b9bbc2" stroke-width="1"/><line x1="213.9" x2="213.9" y1="100" y2="104" stroke="#b9bbc2" stroke-width="1"/><line x1="223.6" x2="223.6" y1="100" y2="104" stroke="#b9bbc2" stroke-width="1"/><line x1="233.3" x2="233.3" y1="100" y2="104" stroke="#b9bbc2" stroke-width="1"/><line x1="243.1" x2="243.1" y1="100" y2="104" stroke="#b9bbc2" stroke-width="1"/><line x1="252.8" x2="252.8" y1="100" y2="104" stroke="#b9bbc2" stroke-width="1"/><line x1="262.5" x2="262.5" y1="100" y2="104" stroke="#b9bbc2" stroke-width="1"/><line x1="272.2" x2="272.2" y1="100" y2="107" stroke="#b9bbc2" stroke-width="1"/><line x1="281.9" x2="281.9" y1="100" y2="104" stroke="#b9bbc2" stroke-width="1"/><line x1="291.7" x2="291.7" y1="100" y2="104" stroke="#b9bbc2" stroke-width="1"/><line x1="301.4" x2="301.4" y1="100" y2="104" stroke="#b9bbc2" stroke-width="1"/><line x1="311.1" x2="311.1" y1="100" y2="107" stroke="#b9bbc2" stroke-width="1"/><line x1="320.8" x2="320.8" y1="100" y2="104" stroke="#b9bbc2" stroke-width="1"/><line x1="330.6" x2="330.6" y1="100" y2="104" stroke="#b9bbc2" stroke-width="1"/><line x1="340.3" x2="340.3" y1="100" y2="107" stroke="#b9bbc2" stroke-width="1"/><line x1="350.0" x2="350.0" y1="100" y2="104" stroke="#b9bbc2" stroke-width="1"/><line x1="0" x2="350" y1="100" y2="100" stroke="#1b1c20" stroke-width="1.5"/><rect x="9.7" y="80" width="48.6" height="20" rx="3" fill="#b03a55"/><rect x="68.1" y="93" width="136.1" height="7" rx="3.5" fill="none" stroke="#1f56a8" stroke-width="1.3" stroke-dasharray="3 2.5"/><rect x="106.9" y="93" width="58.3" height="7" rx="3.5" fill="#1f56a8"/><path d="M111.8 99L111.8 99.0L121.5 99.0L131.2 99.0L141.0 99.0L150.7 99.0L160.4 99.0L170.1 99.0L179.9 99.0L189.6 99.0L199.3 99.0L209.0 99.0L218.7 98.8L228.5 98.3L238.2 96.2L247.9 90.6L257.6 78.7L267.4 59.8L277.1 38.7L286.8 25.0L296.5 26.7L306.2 42.6L316.0 64.0L325.7 81.7L335.4 92.2L345.1 96.8L354.9 98.5L354.9 99Z" fill="#b03a55" fill-opacity="0.22" stroke="#b03a55" stroke-width="1.6" /><line x1="286.8" x2="286.8" y1="22" y2="100" stroke="#1b1c20" stroke-width="2"/><text x="286.8" y="17" text-anchor="middle" font-size="14" font-weight="700" fill="#1b1c20">Dec 29</text><path d="M262.5 114h58.3" stroke="#b03a55" stroke-width="2"/><path d="M262.5 110v8M320.8 110v8" stroke="#b03a55" stroke-width="2"/><line x1="228.5" x2="228.5" y1="30" y2="104" stroke="#1b1c20" stroke-width="1.5" stroke-dasharray="2 2"/><circle cx="228.5" cy="100" r="5" fill="#1b1c20"/><text x="228.5" y="26" text-anchor="end" dx="-4" font-size="14" font-weight="600" fill="#1b1c20">Today</text><text x="9.7" y="136" text-anchor="start" font-size="13" fill="#5a5d66">Dec 1</text><text x="160.4" y="136" text-anchor="middle" font-size="13" fill="#5a5d66">Dec 16</text><text x="316.0" y="136" text-anchor="middle" font-size="13" fill="#5a5d66">Jan 1</text></svg></div>
+<p class="cap">Hill: how likely each start day is. Blue: estimated fertile days, not birth control.</p>
+<div class="sec"><h2>Day 23 <em>· probably luteal (estimated)</em></h2><p>Bloating, tender breasts and lower energy are common now. It varies a lot.</p></div>
+<div class="sec"><h2>Next three <em>· less certain further out</em></h2><div class="up"><b>Dec 29</b><div class="bar"><i class="" style="left:30.8%;width:46.2%"></i><s style="left:calc(50.0% - 1px)"></s></div><small>Dec 27 – Jan 1</small><b>Jan 26</b><div class="bar"><i class="e" style="left:15.4%;width:69.2%"></i><s style="left:calc(50.0% - 1px)"></s></div><small>Jan 22 – 30</small><b>Feb 23</b><div class="bar"><i class="e" style="left:7.7%;width:84.6%"></i><s style="left:calc(50.0% - 1px)"></s></div><small>Feb 18 – 28</small></div></div>
+<div class="acts"><button class="pri">Period started</button><button class="scd">Log today</button><button class="scd sq" aria-label="Calendar"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3.5" y="5" width="17" height="15" rx="3"/><path d="M3.5 10h17M8 3v4M16 3v4"/></svg></button></div></div></div></figure><figure><figcaption>C · Home, on track</figcaption><div class="phone"><div class="scr vc" style="height:844px">
+<div class="band"><div class="bt"><span>Wednesday, Dec 23</span><button class="ib" aria-label="Settings"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M12 2.5v3M12 18.5v3M2.5 12h3M18.5 12h3M5.3 5.3l2.1 2.1M16.6 16.6l2.1 2.1M5.3 18.7l2.1-2.1M16.6 7.4l2.1-2.1"/></svg></button></div>
+<div class="bn"><span class="ab">about</span>6<small>days</small></div>
+<p class="bs">until your period. Likely <b>Tue, Dec 29</b>, between Dec 27 and Jan 1.</p>
+<div class="pc">Day 23 · probably luteal (estimate)</div></div>
+<div class="sheet"><div class="mh"><b>December</b><span style="display:flex"><button class="ib" aria-label="Previous month"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14.5 6l-6 6 6 6"/></svg></button><button class="ib" aria-label="Next month"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9.5 6l6 6-6 6"/></svg></button></span></div>
+<div class="wd"><span>S</span><span>M</span><span>T</span><span>W</span><span>T</span><span>F</span><span>S</span></div><div class="grid"><div class="c o">29</div><div class="c o">30</div><div class="c lg">1</div><div class="c lg tg">2</div><div class="c lg tg">3</div><div class="c lg">4</div><div class="c lg">5</div><div class="c">6</div><div class="c fp">7</div><div class="c fp">8</div><div class="c fp tg">9</div><div class="c fp">10</div><div class="c fl">11</div><div class="c fl">12</div><div class="c fl">13</div><div class="c fl">14</div><div class="c fl">15</div><div class="c fl">16</div><div class="c fp">17</div><div class="c fp tg">18</div><div class="c fp">19</div><div class="c fp">20</div><div class="c tg">21</div><div class="c">22</div><div class="c td">23</div><div class="c">24</div><div class="c">25</div><div class="c pr" style="background:rgba(192,36,91,0.09)">26</div><div class="c pr" style="background:rgba(192,36,91,0.13)">27</div><div class="c pr" style="background:rgba(192,36,91,0.19)">28</div><div class="c pr ml" style="background:rgba(192,36,91,0.26)">29</div><div class="c pr" style="background:rgba(192,36,91,0.32)">30</div><div class="c pr" style="background:rgba(192,36,91,0.36)">31</div><div class="c o pr" style="background:rgba(192,36,91,0.36)">1</div><div class="c o pr" style="background:rgba(192,36,91,0.31)">2</div></div>
+<div class="note"><b>What's typical now <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9.5l6 6 6-6"/></svg></b><p>Before a period, many people notice bloating, tender breasts or lower energy.</p></div>
+</div>
+<div class="bar"><button class="pri"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3.5c3.5 4.4 6 7.8 6 10.7a6 6 0 0 1-12 0c0-2.9 2.5-6.3 6-10.7z"/></svg>Period started</button><button class="sec"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>Log day</button></div></div></div></figure></div><h2 style="margin:24px 32px 0">Home, during period</h2><div class="row"><figure><figcaption>A · Home, during period</figcaption><div class="phone"><div class="scr va" style="height:844px">
+<div class="top"><b>Tuesday, Dec 1</b><button class="ib" aria-label="Sync status"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 18.5h10a4 4 0 0 0 .6-8 5.5 5.5 0 0 0-10.7 1.3A3.4 3.4 0 0 0 7 18.5z"/></svg></button></div>
+<div class="ring"><svg width="290" height="290" viewBox="0 0 290 290" role="img" aria-label="Cycle ring"><circle cx="145.0" cy="145.0" r="129.0" fill="none" stroke="#efe8f1" stroke-width="20"/><path d="M147.03 16.02A129.0 129.0 0 0 1 167.42 17.96" fill="none" stroke="#a8285f" stroke-width="20"/><path d="M171.40 18.73A129.0 129.0 0 0 1 248.89 68.53" fill="none" stroke="#a8285f" stroke-opacity=".35" stroke-width="20"/><text x="154.6" y="48.5" font-size="11" font-weight="700" fill="#a8285f" text-anchor="middle">1</text><circle cx="157.3" cy="16.6" r="13" fill="#fff" stroke="#2a1a2f" stroke-width="3.5"/></svg>
+ <div class="ctr"><div class="big" style="font-size:56px">Day 1</div><p>of your period</p>
+ <div class="due">Likely ends around Dec 5</div><div class="rng">usually about 5 days</div></div>
+</div>
+<div class="card"><h3>Menstrual phase</h3><p>Cramps, lower back pain and tiredness are common in the first couple of days. Log flow each day if you like; it's optional.</p></div>
+<div class="toast">Period started today. Calendar updated.<button>Undo</button></div>
+<div class="act"><button class="pri"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>Period ended</button><button class="sec"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>Log</button></div>
+<nav class="tabs"><a href="#" class="on"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="3"/></svg>Today</a><a href="#" class=""><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3.5" y="5" width="17" height="15" rx="3"/><path d="M3.5 10h17M8 3v4M16 3v4"/></svg>Calendar</a><a href="#" class=""><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M12 2.5v3M12 18.5v3M2.5 12h3M18.5 12h3M5.3 5.3l2.1 2.1M16.6 16.6l2.1 2.1M5.3 18.7l2.1-2.1M16.6 7.4l2.1-2.1"/></svg>Settings</a></nav></div></div></figure><figure><figcaption>B · Home, during period</figcaption><div class="phone"><div class="scr vb" style="height:844px">
+<div class="top"><span>Tuesday, December 1</span><button class="ib" aria-label="Settings"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M12 2.5v3M12 18.5v3M2.5 12h3M18.5 12h3M5.3 5.3l2.1 2.1M16.6 16.6l2.1 2.1M5.3 18.7l2.1-2.1M16.6 7.4l2.1-2.1"/></svg></button></div>
+<div class="hero"><h1>Day 1 of your period</h1>
+<p>Yours usually last about 5 days, so it will likely end around <b>Saturday, Dec 5</b>.</p></div>
+<div class="rw"><svg width="350" height="150" viewBox="0 0 350 150" role="img" aria-label="Timeline from last period to the next"><line x1="0.0" x2="0.0" y1="100" y2="107" stroke="#b9bbc2" stroke-width="1"/><line x1="9.7" x2="9.7" y1="100" y2="107" stroke="#b9bbc2" stroke-width="1"/><line x1="19.4" x2="19.4" y1="100" y2="104" stroke="#b9bbc2" stroke-width="1"/><line x1="29.2" x2="29.2" y1="100" y2="104" stroke="#b9bbc2" stroke-width="1"/><line x1="38.9" x2="38.9" y1="100" y2="104" stroke="#b9bbc2" stroke-width="1"/><line x1="48.6" x2="48.6" y1="100" y2="104" stroke="#b9bbc2" stroke-width="1"/><line x1="58.3" x2="58.3" y1="100" y2="104" stroke="#b9bbc2" stroke-width="1"/><line x1="68.1" x2="68.1" y1="100" y2="107" stroke="#b9bbc2" stroke-width="1"/><line x1="77.8" x2="77.8" y1="100" y2="104" stroke="#b9bbc2" stroke-width="1"/><line x1="87.5" x2="87.5" y1="100" y2="104" stroke="#b9bbc2" stroke-width="1"/><line x1="97.2" x2="97.2" y1="100" y2="104" stroke="#b9bbc2" stroke-width="1"/><line x1="106.9" x2="106.9" y1="100" y2="104" stroke="#b9bbc2" stroke-width="1"/><line x1="116.7" x2="116.7" y1="100" y2="104" stroke="#b9bbc2" stroke-width="1"/><line x1="126.4" x2="126.4" y1="100" y2="104" stroke="#b9bbc2" stroke-width="1"/><line x1="136.1" x2="136.1" y1="100" y2="107" stroke="#b9bbc2" stroke-width="1"/><line x1="145.8" x2="145.8" y1="100" y2="104" stroke="#b9bbc2" stroke-width="1"/><line x1="155.6" x2="155.6" y1="100" y2="104" stroke="#b9bbc2" stroke-width="1"/><line x1="165.3" x2="165.3" y1="100" y2="104" stroke="#b9bbc2" stroke-width="1"/><line x1="175.0" x2="175.0" y1="100" y2="104" stroke="#b9bbc2" stroke-width="1"/><line x1="184.7" x2="184.7" y1="100" y2="104" stroke="#b9bbc2" stroke-width="1"/><line x1="194.4" x2="194.4" y1="100" y2="104" stroke="#b9bbc2" stroke-width="1"/><line x1="204.2" x2="204.2" y1="100" y2="107" stroke="#b9bbc2" stroke-width="1"/><line x1="213.9" x2="213.9" y1="100" y2="104" stroke="#b9bbc2" stroke-width="1"/><line x1="223.6" x2="223.6" y1="100" y2="104" stroke="#b9bbc2" stroke-width="1"/><line x1="233.3" x2="233.3" y1="100" y2="104" stroke="#b9bbc2" stroke-width="1"/><line x1="243.1" x2="243.1" y1="100" y2="104" stroke="#b9bbc2" stroke-width="1"/><line x1="252.8" x2="252.8" y1="100" y2="104" stroke="#b9bbc2" stroke-width="1"/><line x1="262.5" x2="262.5" y1="100" y2="104" stroke="#b9bbc2" stroke-width="1"/><line x1="272.2" x2="272.2" y1="100" y2="107" stroke="#b9bbc2" stroke-width="1"/><line x1="281.9" x2="281.9" y1="100" y2="104" stroke="#b9bbc2" stroke-width="1"/><line x1="291.7" x2="291.7" y1="100" y2="104" stroke="#b9bbc2" stroke-width="1"/><line x1="301.4" x2="301.4" y1="100" y2="104" stroke="#b9bbc2" stroke-width="1"/><line x1="311.1" x2="311.1" y1="100" y2="107" stroke="#b9bbc2" stroke-width="1"/><line x1="320.8" x2="320.8" y1="100" y2="104" stroke="#b9bbc2" stroke-width="1"/><line x1="330.6" x2="330.6" y1="100" y2="104" stroke="#b9bbc2" stroke-width="1"/><line x1="340.3" x2="340.3" y1="100" y2="107" stroke="#b9bbc2" stroke-width="1"/><line x1="350.0" x2="350.0" y1="100" y2="104" stroke="#b9bbc2" stroke-width="1"/><line x1="0" x2="350" y1="100" y2="100" stroke="#1b1c20" stroke-width="1.5"/><rect x="9.7" y="80" width="9.7" height="20" rx="3" fill="#b03a55"/><rect x="20.4" y="81" width="36.9" height="18" rx="3" fill="none" stroke="#b03a55" stroke-width="1.5" stroke-dasharray="3 2"/><path d="M111.8 99L111.8 99.0L121.5 99.0L131.2 99.0L141.0 99.0L150.7 99.0L160.4 99.0L170.1 99.0L179.9 99.0L189.6 99.0L199.3 99.0L209.0 99.0L218.7 98.8L228.5 98.3L238.2 96.2L247.9 90.6L257.6 78.7L267.4 59.8L277.1 38.7L286.8 25.0L296.5 26.7L306.2 42.6L316.0 64.0L325.7 81.7L335.4 92.2L345.1 96.8L354.9 98.5L354.9 99Z" fill="#b03a55" fill-opacity="0.22" stroke="#b03a55" stroke-width="1.6" /><line x1="286.8" x2="286.8" y1="22" y2="100" stroke="#1b1c20" stroke-width="2"/><text x="286.8" y="17" text-anchor="middle" font-size="14" font-weight="700" fill="#1b1c20">Dec 29</text><path d="M262.5 114h58.3" stroke="#b03a55" stroke-width="2"/><path d="M262.5 110v8M320.8 110v8" stroke="#b03a55" stroke-width="2"/><line x1="14.6" x2="14.6" y1="30" y2="104" stroke="#1b1c20" stroke-width="1.5" stroke-dasharray="2 2"/><circle cx="14.6" cy="100" r="5" fill="#1b1c20"/><text x="14.6" y="26" text-anchor="start" dx="6" font-size="14" font-weight="600" fill="#1b1c20">Today</text><text x="9.7" y="136" text-anchor="start" font-size="13" fill="#5a5d66">Dec 1</text><text x="160.4" y="136" text-anchor="middle" font-size="13" fill="#5a5d66">Dec 16</text><text x="316.0" y="136" text-anchor="middle" font-size="13" fill="#5a5d66">Jan 1</text></svg></div>
+<p class="cap">Solid: logged. Dashed: the days it usually lasts. The hill is your next period, about four weeks out.</p>
+<div class="sec"><h2>Menstrual phase</h2><p>Cramps, lower back pain and tiredness are common in the first couple of days.</p></div>
+<div class="toast">Period started today. Calendar updated.<button>Undo</button></div>
+<div class="acts"><button class="pri">Period ended</button><button class="scd">Log today</button><button class="scd sq" aria-label="Calendar"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3.5" y="5" width="17" height="15" rx="3"/><path d="M3.5 10h17M8 3v4M16 3v4"/></svg></button></div></div></div></figure><figure><figcaption>C · Home, during period</figcaption><div class="phone"><div class="scr vc" style="height:844px">
+<div class="band"><div class="bt"><span>Tuesday, Dec 1</span><button class="ib" aria-label="Settings"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M12 2.5v3M12 18.5v3M2.5 12h3M18.5 12h3M5.3 5.3l2.1 2.1M16.6 16.6l2.1 2.1M5.3 18.7l2.1-2.1M16.6 7.4l2.1-2.1"/></svg></button></div>
+<div class="bn">Day 1<small>of period</small></div>
+<p class="bs">Yours usually last about 5 days, so it will likely end around <b>Sat, Dec 5</b>.</p>
+<div class="pc">Menstrual phase</div></div>
+<div class="sheet"><div class="mh"><b>December</b><span style="display:flex"><button class="ib" aria-label="Previous month"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14.5 6l-6 6 6 6"/></svg></button><button class="ib" aria-label="Next month"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9.5 6l6 6-6 6"/></svg></button></span></div>
+<div class="wd"><span>S</span><span>M</span><span>T</span><span>W</span><span>T</span><span>F</span><span>S</span></div><div class="grid"><div class="c o">29</div><div class="c o">30</div><div class="c lg td">1</div><div class="c pr tg" style="background:rgba(192,36,91,.22)">2</div><div class="c pr tg" style="background:rgba(192,36,91,.22)">3</div><div class="c pr" style="background:rgba(192,36,91,.22)">4</div><div class="c pr" style="background:rgba(192,36,91,.22)">5</div><div class="c">6</div><div class="c fp">7</div><div class="c fp">8</div><div class="c fp tg">9</div><div class="c fp">10</div><div class="c fl">11</div><div class="c fl">12</div><div class="c fl">13</div><div class="c fl">14</div><div class="c fl">15</div><div class="c fl">16</div><div class="c fp">17</div><div class="c fp tg">18</div><div class="c fp">19</div><div class="c fp">20</div><div class="c tg">21</div><div class="c">22</div><div class="c">23</div><div class="c">24</div><div class="c">25</div><div class="c pr" style="background:rgba(192,36,91,0.09)">26</div><div class="c pr" style="background:rgba(192,36,91,0.13)">27</div><div class="c pr" style="background:rgba(192,36,91,0.19)">28</div><div class="c pr ml" style="background:rgba(192,36,91,0.26)">29</div><div class="c pr" style="background:rgba(192,36,91,0.32)">30</div><div class="c pr" style="background:rgba(192,36,91,0.36)">31</div><div class="c o pr" style="background:rgba(192,36,91,0.36)">1</div><div class="c o pr" style="background:rgba(192,36,91,0.31)">2</div></div>
+</div>
+<div class="toast">Period started today. Calendar updated.<button>Undo</button></div>
+<div class="bar"><button class="pri"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>Period ended</button><button class="sec"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>Log day</button></div></div></div></figure></div><h2 style="margin:24px 32px 0">Home, late</h2><div class="row"><figure><figcaption>A · Home, late</figcaption><div class="phone"><div class="scr va" style="height:844px">
+<div class="top"><b>Monday, Jan 4</b><button class="ib" aria-label="Sync status"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 18.5h10a4 4 0 0 0 .6-8 5.5 5.5 0 0 0-10.7 1.3A3.4 3.4 0 0 0 7 18.5z"/><path d="M9.5 14l2 2 3.5-3.5"/></svg></button></div>
+<div class="ring" style="width:250px;height:250px"><svg width="250" height="250" viewBox="0 0 250 250" role="img" aria-label="Cycle ring"><circle cx="125.0" cy="125.0" r="109.0" fill="none" stroke="#efe8f1" stroke-width="20"/><path d="M220.24 71.99A109.0 109.0 0 0 1 89.33 228.00" fill="none" stroke="#3a56c4" stroke-width="4.4" stroke-dasharray="3 4" stroke-linecap="round"/><path d="M232.03 145.61A109.0 109.0 0 0 1 163.88 226.83" fill="none" stroke="#c9d3f6" stroke-width="20" stroke-linecap="butt"/><path d="M126.71 16.01A109.0 109.0 0 0 1 207.39 53.63" fill="none" stroke="#a8285f" stroke-width="20"/><path d="M22.41 161.83A109.0 109.0 0 0 1 17.74 144.40" fill="none" stroke="#a8285f" stroke-opacity="0.20" stroke-width="20"/><path d="M17.57 143.46A109.0 109.0 0 0 1 16.00 125.48" fill="none" stroke="#a8285f" stroke-opacity="0.23" stroke-width="20"/><path d="M16.00 124.52A109.0 109.0 0 0 1 17.57 106.54" fill="none" stroke="#a8285f" stroke-opacity="0.27" stroke-width="20"/><path d="M17.74 105.60A109.0 109.0 0 0 1 22.41 88.17" fill="none" stroke="#a8285f" stroke-opacity="0.31" stroke-width="20"/><path d="M22.74 87.27A109.0 109.0 0 0 1 30.37 70.91" fill="none" stroke="#a8285f" stroke-opacity="0.36" stroke-width="20"/><path d="M30.84 70.09A109.0 109.0 0 0 1 41.20 55.30" fill="none" stroke="#a8285f" stroke-opacity="0.38" stroke-width="20"/><path d="M41.81 54.57A109.0 109.0 0 0 1 54.57 41.81" fill="none" stroke="#a8285f" stroke-opacity="0.38" stroke-width="20"/><text x="132.1" y="48.3" font-size="11" font-weight="700" fill="#a8285f" text-anchor="middle">1</text><circle cx="78.9" cy="26.2" r="13" fill="#fff" stroke="#2a1a2f" stroke-width="3.5"/></svg>
+ <div class="ctr"><div class="big" style="font-size:52px">6<small>days late</small></div>
+ <p>We expected it around Dec 29.<br/>It could start any day now.</p></div>
+</div>
+<div class="card"><h3>Day 35 of this cycle</h3><p>Cycles vary. Stress, illness and travel can all delay a period. Phase estimates are paused until it starts.</p></div>
+<div class="warn"><p>If pregnancy is possible, a home test is reliable from the first day of a missed period.</p>
+<div class="row"><button class="chipb">Got it</button><button class="chipb">Don't show again</button></div></div>
+<div class="act"><button class="pri"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3.5c3.5 4.4 6 7.8 6 10.7a6 6 0 0 1-12 0c0-2.9 2.5-6.3 6-10.7z"/></svg>Period started</button><button class="sec"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>Log</button></div>
+<nav class="tabs"><a href="#" class="on"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="3"/></svg>Today</a><a href="#" class=""><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3.5" y="5" width="17" height="15" rx="3"/><path d="M3.5 10h17M8 3v4M16 3v4"/></svg>Calendar</a><a href="#" class=""><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M12 2.5v3M12 18.5v3M2.5 12h3M18.5 12h3M5.3 5.3l2.1 2.1M16.6 16.6l2.1 2.1M5.3 18.7l2.1-2.1M16.6 7.4l2.1-2.1"/></svg>Settings</a></nav></div></div></figure><figure><figcaption>B · Home, late</figcaption><div class="phone"><div class="scr vb" style="height:844px">
+<div class="top"><span>Monday, January 4</span><button class="ib" aria-label="Settings"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M12 2.5v3M12 18.5v3M2.5 12h3M18.5 12h3M5.3 5.3l2.1 2.1M16.6 16.6l2.1 2.1M5.3 18.7l2.1-2.1M16.6 7.4l2.1-2.1"/></svg></button></div>
+<div class="hero"><h1>Period is 6 days later than predicted</h1>
+<p>We expected it around Dec 29. It could start any day now. Stress, illness and travel can all delay a period.</p></div>
+<div class="rw"><svg width="350" height="150" viewBox="0 0 350 150" role="img" aria-label="Timeline from last period to the next"><line x1="0.0" x2="0.0" y1="100" y2="107" stroke="#b9bbc2" stroke-width="1"/><line x1="9.5" x2="9.5" y1="100" y2="104" stroke="#b9bbc2" stroke-width="1"/><line x1="18.9" x2="18.9" y1="100" y2="104" stroke="#b9bbc2" stroke-width="1"/><line x1="28.4" x2="28.4" y1="100" y2="104" stroke="#b9bbc2" stroke-width="1"/><line x1="37.8" x2="37.8" y1="100" y2="104" stroke="#b9bbc2" stroke-width="1"/><line x1="47.3" x2="47.3" y1="100" y2="104" stroke="#b9bbc2" stroke-width="1"/><line x1="56.8" x2="56.8" y1="100" y2="107" stroke="#b9bbc2" stroke-width="1"/><line x1="66.2" x2="66.2" y1="100" y2="104" stroke="#b9bbc2" stroke-width="1"/><line x1="75.7" x2="75.7" y1="100" y2="104" stroke="#b9bbc2" stroke-width="1"/><line x1="85.1" x2="85.1" y1="100" y2="104" stroke="#b9bbc2" stroke-width="1"/><line x1="94.6" x2="94.6" y1="100" y2="104" stroke="#b9bbc2" stroke-width="1"/><line x1="104.1" x2="104.1" y1="100" y2="104" stroke="#b9bbc2" stroke-width="1"/><line x1="113.5" x2="113.5" y1="100" y2="104" stroke="#b9bbc2" stroke-width="1"/><line x1="123.0" x2="123.0" y1="100" y2="107" stroke="#b9bbc2" stroke-width="1"/><line x1="132.4" x2="132.4" y1="100" y2="104" stroke="#b9bbc2" stroke-width="1"/><line x1="141.9" x2="141.9" y1="100" y2="104" stroke="#b9bbc2" stroke-width="1"/><line x1="151.4" x2="151.4" y1="100" y2="104" stroke="#b9bbc2" stroke-width="1"/><line x1="160.8" x2="160.8" y1="100" y2="104" stroke="#b9bbc2" stroke-width="1"/><line x1="170.3" x2="170.3" y1="100" y2="104" stroke="#b9bbc2" stroke-width="1"/><line x1="179.7" x2="179.7" y1="100" y2="104" stroke="#b9bbc2" stroke-width="1"/><line x1="189.2" x2="189.2" y1="100" y2="107" stroke="#b9bbc2" stroke-width="1"/><line x1="198.6" x2="198.6" y1="100" y2="104" stroke="#b9bbc2" stroke-width="1"/><line x1="208.1" x2="208.1" y1="100" y2="104" stroke="#b9bbc2" stroke-width="1"/><line x1="217.6" x2="217.6" y1="100" y2="104" stroke="#b9bbc2" stroke-width="1"/><line x1="227.0" x2="227.0" y1="100" y2="104" stroke="#b9bbc2" stroke-width="1"/><line x1="236.5" x2="236.5" y1="100" y2="104" stroke="#b9bbc2" stroke-width="1"/><line x1="245.9" x2="245.9" y1="100" y2="104" stroke="#b9bbc2" stroke-width="1"/><line x1="255.4" x2="255.4" y1="100" y2="107" stroke="#b9bbc2" stroke-width="1"/><line x1="264.9" x2="264.9" y1="100" y2="104" stroke="#b9bbc2" stroke-width="1"/><line x1="274.3" x2="274.3" y1="100" y2="104" stroke="#b9bbc2" stroke-width="1"/><line x1="283.8" x2="283.8" y1="100" y2="104" stroke="#b9bbc2" stroke-width="1"/><line x1="293.2" x2="293.2" y1="100" y2="107" stroke="#b9bbc2" stroke-width="1"/><line x1="302.7" x2="302.7" y1="100" y2="104" stroke="#b9bbc2" stroke-width="1"/><line x1="312.2" x2="312.2" y1="100" y2="104" stroke="#b9bbc2" stroke-width="1"/><line x1="321.6" x2="321.6" y1="100" y2="107" stroke="#b9bbc2" stroke-width="1"/><line x1="331.1" x2="331.1" y1="100" y2="104" stroke="#b9bbc2" stroke-width="1"/><line x1="340.5" x2="340.5" y1="100" y2="104" stroke="#b9bbc2" stroke-width="1"/><line x1="350.0" x2="350.0" y1="100" y2="104" stroke="#b9bbc2" stroke-width="1"/><line x1="0" x2="350" y1="100" y2="100" stroke="#1b1c20" stroke-width="1.5"/><rect x="0.0" y="80" width="47.3" height="20" rx="3" fill="#b03a55"/><rect x="56.8" y="93" width="132.4" height="7" rx="3.5" fill="none" stroke="#1f56a8" stroke-width="1.3" stroke-dasharray="3 2.5"/><rect x="94.6" y="93" width="56.8" height="7" rx="3.5" fill="#1f56a8"/><path d="M99.3 99L99.3 99.0L108.8 99.0L118.2 99.0L127.7 99.0L137.2 99.0L146.6 99.0L156.1 99.0L165.5 99.0L175.0 99.0L184.5 99.0L193.9 99.0L203.4 98.8L212.8 98.3L222.3 96.2L231.8 90.6L241.2 78.7L250.7 59.8L260.1 38.7L269.6 25.0L279.1 26.7L288.5 42.6L298.0 64.0L307.4 81.7L316.9 92.2L326.4 96.8L335.8 98.5L345.3 98.9L354.7 99.0L354.7 99Z" fill="#b03a55" fill-opacity="0.1" stroke="#b03a55" stroke-width="1.6" stroke-dasharray="3 3"/><line x1="326.4" x2="326.4" y1="16" y2="104" stroke="#1b1c20" stroke-width="1.5" stroke-dasharray="2 2"/><circle cx="326.4" cy="100" r="5" fill="#1b1c20"/><text x="326.4" y="12" text-anchor="end" dx="-6" font-size="14" font-weight="600" fill="#1b1c20">Today</text><text x="0.0" y="136" text-anchor="start" font-size="13" fill="#5a5d66">Dec 1</text><text x="146.6" y="136" text-anchor="middle" font-size="13" fill="#5a5d66">Dec 16</text><text x="298.0" y="136" text-anchor="middle" font-size="13" fill="#5a5d66">Jan 1</text></svg></div>
+<p class="cap">Dashed hill: the earlier forecast. Phase and fertile estimates are paused until your period starts.</p>
+<div class="box"><p>If pregnancy is possible, a home test is reliable from the first day of a missed period.</p>
+<div class="row"><button class="lnk">Got it</button><button class="lnk">Don't show again</button></div></div>
+<div class="acts"><button class="pri">Period started</button><button class="scd">Earlier day</button><button class="scd sq" aria-label="Calendar"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3.5" y="5" width="17" height="15" rx="3"/><path d="M3.5 10h17M8 3v4M16 3v4"/></svg></button></div></div></div></figure><figure><figcaption>C · Home, late</figcaption><div class="phone"><div class="scr vc" style="height:844px">
+<div class="band late"><div class="bt"><span>Monday, Jan 4</span><button class="ib" aria-label="Settings"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M12 2.5v3M12 18.5v3M2.5 12h3M18.5 12h3M5.3 5.3l2.1 2.1M16.6 16.6l2.1 2.1M5.3 18.7l2.1-2.1M16.6 7.4l2.1-2.1"/></svg></button></div>
+<div class="bn">6<small>days late</small></div>
+<p class="bs">We expected it around Dec 29. It could start any day. Stress, illness and travel can all delay a period.</p>
+<div class="bal"><p>If pregnancy is possible, a home test is reliable from the first day of a missed period.</p><button class="ib" aria-label="Dismiss"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6.5 6.5l11 11M17.5 6.5l-11 11"/></svg></button></div></div>
+<div class="sheet"><div class="mh"><b>January</b><span style="display:flex"><button class="ib" aria-label="Previous month"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14.5 6l-6 6 6 6"/></svg></button><button class="ib" aria-label="Next month"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9.5 6l6 6-6 6"/></svg></button></span></div>
+<div class="wd"><span>S</span><span>M</span><span>T</span><span>W</span><span>T</span><span>F</span><span>S</span></div><div class="grid"><div class="c o">27</div><div class="c o">28</div><div class="c o">29</div><div class="c o">30</div><div class="c o">31</div><div class="c">1</div><div class="c">2</div><div class="c">3</div><div class="c td">4</div><div class="c">5</div><div class="c">6</div><div class="c">7</div><div class="c">8</div><div class="c">9</div><div class="c">10</div><div class="c">11</div><div class="c">12</div><div class="c">13</div><div class="c">14</div><div class="c">15</div><div class="c">16</div><div class="c">17</div><div class="c">18</div><div class="c">19</div><div class="c">20</div><div class="c">21</div><div class="c">22</div><div class="c">23</div><div class="c">24</div><div class="c">25</div><div class="c">26</div><div class="c">27</div><div class="c">28</div><div class="c">29</div><div class="c">30</div><div class="c">31</div><div class="c o">1</div><div class="c o">2</div><div class="c o">3</div><div class="c o">4</div><div class="c o">5</div><div class="c o">6</div></div>
+</div>
+<div class="bar"><button class="pri"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3.5c3.5 4.4 6 7.8 6 10.7a6 6 0 0 1-12 0c0-2.9 2.5-6.3 6-10.7z"/></svg>Period started</button><button class="sec"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>Log day</button></div></div></div></figure></div><h2 style="margin:24px 32px 0">Status ladder</h2><div class="row"><figure><figcaption>A · Status ladder</figcaption><div class="phone"><div class="scr va" style="height:1600px"><div class="stl"><h1 style="margin:4px 0 6px">Home states</h1>
+<p style="margin:0 0 6px;font-size:15px;color:var(--mut)">What the center of the ring says at each step of the status ladder.</p>
+<div class="st"><div style="flex:none"><svg width="64" height="64" viewBox="0 0 64 64" role="img" aria-label="Cycle ring"><circle cx="32.0" cy="32.0" r="26.0" fill="none" stroke="#efe8f1" stroke-width="7"/><path d="M55.82 21.57A26.0 26.0 0 0 1 16.25 52.69" fill="none" stroke="#3a56c4" stroke-width="2.0" stroke-dasharray="3 4" stroke-linecap="round"/><path d="M56.43 40.89A26.0 26.0 0 0 1 34.88 57.84" fill="none" stroke="#c9d3f6" stroke-width="7" stroke-linecap="butt"/><path d="M32.41 6.00A26.0 26.0 0 0 1 52.94 16.59" fill="none" stroke="#a8285f" stroke-width="7"/><circle cx="39.3" cy="7.1" r="5" fill="#fff" stroke="#2a1a2f" stroke-width="2"/></svg></div><div><div class="k">During a period</div><h3>Day 2 of period</h3><p>Usually lasts about 5 days. The main button switches to Period ended; one tap closes it.</p><div class="row"><button class="chipb f">Period ended</button></div></div></div>
+<div class="st"><div style="flex:none"><svg width="64" height="64" viewBox="0 0 64 64" role="img" aria-label="Cycle ring"><circle cx="32.0" cy="32.0" r="26.0" fill="none" stroke="#efe8f1" stroke-width="7"/><path d="M32.41 6.00A26.0 26.0 0 0 1 52.94 16.59" fill="none" stroke="#a8285f" stroke-width="7"/><path d="M6.25 35.59A26.0 26.0 0 0 1 6.02 30.88" fill="none" stroke="#a8285f" stroke-opacity="0.42" stroke-width="7"/><path d="M6.04 30.65A26.0 26.0 0 0 1 6.71 25.98" fill="none" stroke="#a8285f" stroke-opacity="0.42" stroke-width="7"/><path d="M6.76 25.76A26.0 26.0 0 0 1 8.30 21.30" fill="none" stroke="#a8285f" stroke-opacity="0.42" stroke-width="7"/><path d="M8.40 21.10A26.0 26.0 0 0 1 10.76 17.01" fill="none" stroke="#a8285f" stroke-opacity="0.42" stroke-width="7"/><path d="M10.89 16.83A26.0 26.0 0 0 1 13.98 13.26" fill="none" stroke="#a8285f" stroke-opacity="0.42" stroke-width="7"/><path d="M14.14 13.10A26.0 26.0 0 0 1 17.85 10.19" fill="none" stroke="#a8285f" stroke-opacity="0.42" stroke-width="7"/><path d="M18.04 10.07A26.0 26.0 0 0 1 22.23 7.90" fill="none" stroke="#a8285f" stroke-opacity="0.42" stroke-width="7"/><path d="M22.44 7.82A26.0 26.0 0 0 1 26.97 6.49" fill="none" stroke="#a8285f" stroke-opacity="0.42" stroke-width="7"/><path d="M27.19 6.45A26.0 26.0 0 0 1 31.89 6.00" fill="none" stroke="#a8285f" stroke-opacity="0.42" stroke-width="7"/><circle cx="34.5" cy="6.1" r="5" fill="#fff" stroke="#2a1a2f" stroke-width="2"/></svg></div><div><div class="k">New, no history</div><h3>About 29 days</h3><p>Based on typical cycles. This gets more personal as you log. Likely Dec 23 – Jan 6.</p></div></div>
+<div class="st"><div style="flex:none"><svg width="64" height="64" viewBox="0 0 64 64" role="img" aria-label="Cycle ring"><circle cx="32.0" cy="32.0" r="26.0" fill="none" stroke="#efe8f1" stroke-width="7"/><path d="M55.82 21.57A26.0 26.0 0 0 1 16.25 52.69" fill="none" stroke="#3a56c4" stroke-width="2.0" stroke-dasharray="3 4" stroke-linecap="round"/><path d="M56.43 40.89A26.0 26.0 0 0 1 34.88 57.84" fill="none" stroke="#c9d3f6" stroke-width="7" stroke-linecap="butt"/><path d="M32.41 6.00A26.0 26.0 0 0 1 52.94 16.59" fill="none" stroke="#a8285f" stroke-width="7"/><path d="M6.04 30.65A26.0 26.0 0 0 1 6.71 25.98" fill="none" stroke="#a8285f" stroke-opacity="0.33" stroke-width="7"/><path d="M6.76 25.76A26.0 26.0 0 0 1 8.30 21.30" fill="none" stroke="#a8285f" stroke-opacity="0.43" stroke-width="7"/><path d="M8.40 21.10A26.0 26.0 0 0 1 10.76 17.01" fill="none" stroke="#a8285f" stroke-opacity="0.57" stroke-width="7"/><path d="M10.89 16.83A26.0 26.0 0 0 1 13.98 13.26" fill="none" stroke="#a8285f" stroke-opacity="0.75" stroke-width="7"/><path d="M14.14 13.10A26.0 26.0 0 0 1 17.85 10.19" fill="none" stroke="#a8285f" stroke-opacity="0.91" stroke-width="7"/><path d="M18.04 10.07A26.0 26.0 0 0 1 22.23 7.90" fill="none" stroke="#a8285f" stroke-opacity="1.00" stroke-width="7"/><path d="M22.44 7.82A26.0 26.0 0 0 1 26.97 6.49" fill="none" stroke="#a8285f" stroke-opacity="0.99" stroke-width="7"/><path d="M27.19 6.45A26.0 26.0 0 0 1 31.89 6.00" fill="none" stroke="#a8285f" stroke-opacity="0.88" stroke-width="7"/><line x1="17.3" y1="19.2" x2="7.4" y2="10.7" stroke="#2a1a2f" stroke-width="1.5" stroke-linecap="round"/><circle cx="8.3" cy="42.8" r="5" fill="#fff" stroke="#2a1a2f" stroke-width="2"/></svg></div><div><div class="k">On track</div><h3>6 days</h3><p>Most likely Tue, Dec 29. Likely Dec 27 – Jan 1.</p></div></div>
+<div class="st"><div style="flex:none"><svg width="64" height="64" viewBox="0 0 64 64" role="img" aria-label="Cycle ring"><circle cx="32.0" cy="32.0" r="26.0" fill="none" stroke="#efe8f1" stroke-width="7"/><path d="M55.82 21.57A26.0 26.0 0 0 1 16.25 52.69" fill="none" stroke="#3a56c4" stroke-width="2.0" stroke-dasharray="3 4" stroke-linecap="round"/><path d="M56.43 40.89A26.0 26.0 0 0 1 34.88 57.84" fill="none" stroke="#c9d3f6" stroke-width="7" stroke-linecap="butt"/><path d="M32.41 6.00A26.0 26.0 0 0 1 52.94 16.59" fill="none" stroke="#a8285f" stroke-width="7"/><path d="M6.04 30.65A26.0 26.0 0 0 1 6.71 25.98" fill="none" stroke="#a8285f" stroke-opacity="0.33" stroke-width="7"/><path d="M6.76 25.76A26.0 26.0 0 0 1 8.30 21.30" fill="none" stroke="#a8285f" stroke-opacity="0.43" stroke-width="7"/><path d="M8.40 21.10A26.0 26.0 0 0 1 10.76 17.01" fill="none" stroke="#a8285f" stroke-opacity="0.57" stroke-width="7"/><path d="M10.89 16.83A26.0 26.0 0 0 1 13.98 13.26" fill="none" stroke="#a8285f" stroke-opacity="0.75" stroke-width="7"/><path d="M14.14 13.10A26.0 26.0 0 0 1 17.85 10.19" fill="none" stroke="#a8285f" stroke-opacity="0.91" stroke-width="7"/><path d="M18.04 10.07A26.0 26.0 0 0 1 22.23 7.90" fill="none" stroke="#a8285f" stroke-opacity="1.00" stroke-width="7"/><path d="M22.44 7.82A26.0 26.0 0 0 1 26.97 6.49" fill="none" stroke="#a8285f" stroke-opacity="0.99" stroke-width="7"/><path d="M27.19 6.45A26.0 26.0 0 0 1 31.89 6.00" fill="none" stroke="#a8285f" stroke-opacity="0.88" stroke-width="7"/><line x1="17.3" y1="19.2" x2="7.4" y2="10.7" stroke="#2a1a2f" stroke-width="1.5" stroke-linecap="round"/><circle cx="12.4" cy="15.0" r="5" fill="#fff" stroke="#2a1a2f" stroke-width="2"/></svg></div><div><div class="k">Due</div><h3>Any day now</h3><p>Your period could start any day. Still within your usual range.</p></div></div>
+<div class="st"><div style="flex:none"><svg width="64" height="64" viewBox="0 0 64 64" role="img" aria-label="Cycle ring"><circle cx="32.0" cy="32.0" r="26.0" fill="none" stroke="#efe8f1" stroke-width="7"/><path d="M54.72 19.36A26.0 26.0 0 0 1 23.49 56.57" fill="none" stroke="#3a56c4" stroke-width="2.0" stroke-dasharray="3 4" stroke-linecap="round"/><path d="M57.53 36.92A26.0 26.0 0 0 1 41.28 56.29" fill="none" stroke="#c9d3f6" stroke-width="7" stroke-linecap="butt"/><path d="M32.41 6.00A26.0 26.0 0 0 1 51.65 14.98" fill="none" stroke="#a8285f" stroke-width="7"/><path d="M7.53 40.79A26.0 26.0 0 0 1 6.41 36.63" fill="none" stroke="#a8285f" stroke-opacity="0.20" stroke-width="7"/><path d="M6.38 36.40A26.0 26.0 0 0 1 6.00 32.11" fill="none" stroke="#a8285f" stroke-opacity="0.23" stroke-width="7"/><path d="M6.00 31.89A26.0 26.0 0 0 1 6.38 27.60" fill="none" stroke="#a8285f" stroke-opacity="0.27" stroke-width="7"/><path d="M6.41 27.37A26.0 26.0 0 0 1 7.53 23.21" fill="none" stroke="#a8285f" stroke-opacity="0.31" stroke-width="7"/><path d="M7.61 23.00A26.0 26.0 0 0 1 9.43 19.10" fill="none" stroke="#a8285f" stroke-opacity="0.36" stroke-width="7"/><path d="M9.54 18.90A26.0 26.0 0 0 1 12.01 15.37" fill="none" stroke="#a8285f" stroke-opacity="0.38" stroke-width="7"/><path d="M12.16 15.20A26.0 26.0 0 0 1 15.20 12.16" fill="none" stroke="#a8285f" stroke-opacity="0.38" stroke-width="7"/><circle cx="21.0" cy="8.4" r="5" fill="#fff" stroke="#2a1a2f" stroke-width="2"/></svg></div><div><div class="k">Late</div><h3>6 days late</h3><p>Cycles vary; stress, illness and travel can delay a period. Pregnancy test note shown once.</p></div></div>
+<div class="st"><div style="flex:none"><svg width="64" height="64" viewBox="0 0 64 64" role="img" aria-label="Cycle ring"><circle cx="32.0" cy="32.0" r="26.0" fill="none" stroke="#efe8f1" stroke-width="7"/><path d="M32.41 6.00A26.0 26.0 0 0 1 46.18 10.21" fill="none" stroke="#a8285f" stroke-width="7"/><path d="M36.49 57.61A26.0 26.0 0 0 1 33.65 57.95" fill="none" stroke="#a8285f" stroke-opacity="0.20" stroke-width="7"/><path d="M33.43 57.96A26.0 26.0 0 0 1 30.57 57.96" fill="none" stroke="#a8285f" stroke-opacity="0.23" stroke-width="7"/><path d="M30.35 57.95A26.0 26.0 0 0 1 27.51 57.61" fill="none" stroke="#a8285f" stroke-opacity="0.27" stroke-width="7"/><path d="M27.29 57.57A26.0 26.0 0 0 1 24.52 56.90" fill="none" stroke="#a8285f" stroke-opacity="0.31" stroke-width="7"/><path d="M24.30 56.83A26.0 26.0 0 0 1 21.62 55.84" fill="none" stroke="#a8285f" stroke-opacity="0.36" stroke-width="7"/><path d="M21.42 55.75A26.0 26.0 0 0 1 18.88 54.44" fill="none" stroke="#a8285f" stroke-opacity="0.38" stroke-width="7"/><path d="M18.68 54.33A26.0 26.0 0 0 1 16.31 52.73" fill="none" stroke="#a8285f" stroke-opacity="0.38" stroke-width="7"/><circle cx="27.4" cy="6.4" r="5" fill="#fff" stroke="#2a1a2f" stroke-width="2"/></svg></div><div><div class="k">Very late</div><h3>Did you miss logging a period?</h3><p>It has been 52 days, much longer than your usual 28. Dates are hidden until we know.</p><div class="row"><button class="chipb f">Yes, add it</button><button class="chipb">No, it's just long</button></div></div></div>
+<div class="st"><div style="flex:none"><svg width="64" height="64" viewBox="0 0 64 64" role="img" aria-label="Cycle ring"><circle cx="32.0" cy="32.0" r="26.0" fill="none" stroke="#efe8f1" stroke-width="7"/><path d="M32.41 6.00A26.0 26.0 0 0 1 43.72 8.79" fill="none" stroke="#a8285f" stroke-width="7"/><circle cx="28.2" cy="6.3" r="5" fill="#fff" stroke="#2a1a2f" stroke-width="2"/></svg></div><div><div class="k">60+ days</div><h3>No dates for now</h3><p>It's been 64 days. Did you miss logging a period? If not, and it isn't pregnancy or birth control, it's worth mentioning to a doctor. (Age 40+: this is common around perimenopause.)</p><div class="row"><button class="chipb f">Add a missed period</button><button class="chipb">Not now</button></div></div></div>
+<div class="st"><div style="flex:none"><svg width="64" height="64" viewBox="0 0 64 64" role="img" aria-label="Cycle ring"><circle cx="32.0" cy="32.0" r="26.0" fill="none" stroke="#efe8f1" stroke-width="7"/><path d="M32.41 6.00A26.0 26.0 0 0 1 40.23 7.34" fill="none" stroke="#a8285f" stroke-width="7"/><circle cx="29.4" cy="6.1" r="5" fill="#fff" stroke="#2a1a2f" stroke-width="2"/></svg></div><div><div class="k">90+ days</div><h3>It's been 92 days</h3><p>If that isn't expected (pregnancy, birth control, menopause), it's worth mentioning to a doctor. This app can't diagnose anything.</p><div class="row"><button class="chipb f">Add a missed period</button><button class="chipb">Dismiss</button></div></div></div>
+<div class="st"><div style="flex:none"><div style="width:64px;height:64px;border-radius:32px;background:#f7dce8;color:#a8285f;display:grid;place-items:center"><svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 18.5h10a4 4 0 0 0 .6-8 5.5 5.5 0 0 0-10.7 1.3A3.4 3.4 0 0 0 7 18.5z"/></svg></div></div><div><div class="k">Backup reminder</div><h3>Back up your changes</h3><p>Shown as a one-tap banner above the ring when changes are 7+ days unsynced.</p><div class="row"><button class="chipb f">Back up now</button><button class="chipb">Later</button></div></div></div>
+<div class="st"><div style="flex:none"><svg width="64" height="64" viewBox="0 0 64 64" role="img" aria-label="Cycle ring"><circle cx="32.0" cy="32.0" r="26.0" fill="none" stroke="#efe8f1" stroke-width="7"/><path d="M32.41 6.00A26.0 26.0 0 0 1 52.94 16.59" fill="none" stroke="#a8285f" stroke-width="7"/><path d="M6.25 35.59A26.0 26.0 0 0 1 6.02 30.88" fill="none" stroke="#a8285f" stroke-opacity="0.42" stroke-width="7"/><path d="M6.04 30.65A26.0 26.0 0 0 1 6.71 25.98" fill="none" stroke="#a8285f" stroke-opacity="0.42" stroke-width="7"/><path d="M6.76 25.76A26.0 26.0 0 0 1 8.30 21.30" fill="none" stroke="#a8285f" stroke-opacity="0.42" stroke-width="7"/><path d="M8.40 21.10A26.0 26.0 0 0 1 10.76 17.01" fill="none" stroke="#a8285f" stroke-opacity="0.42" stroke-width="7"/><path d="M10.89 16.83A26.0 26.0 0 0 1 13.98 13.26" fill="none" stroke="#a8285f" stroke-opacity="0.42" stroke-width="7"/><path d="M14.14 13.10A26.0 26.0 0 0 1 17.85 10.19" fill="none" stroke="#a8285f" stroke-opacity="0.42" stroke-width="7"/><path d="M18.04 10.07A26.0 26.0 0 0 1 22.23 7.90" fill="none" stroke="#a8285f" stroke-opacity="0.42" stroke-width="7"/><path d="M22.44 7.82A26.0 26.0 0 0 1 26.97 6.49" fill="none" stroke="#a8285f" stroke-opacity="0.42" stroke-width="7"/><path d="M27.19 6.45A26.0 26.0 0 0 1 31.89 6.00" fill="none" stroke="#a8285f" stroke-opacity="0.42" stroke-width="7"/><circle cx="8.3" cy="42.8" r="5" fill="#fff" stroke="#2a1a2f" stroke-width="2"/></svg></div><div><div class="k">Irregular</div><h3>Between Dec 20 and Jan 9</h3><p>Your cycles vary more than average, so the range is wider and fertile days are hidden.</p></div></div>
+</div></div></div></figure><figure><figcaption>B · Status ladder</figcaption><div class="phone"><div class="scr vb" style="height:1780px"><div class="stt"><h1>Headline at each status</h1>
+<p style="font-size:15px;color:var(--mut);margin-bottom:10px">The sentence carries the state; the runway below it changes to match.</p>
+<div class="s1"><div class="k">During a period</div><h2>Day 2 of your period</h2><p>Usually about 5 days. The red button becomes Period ended.</p><div class="btns"><button class="ob2 f">Period ended</button></div></div>
+<div class="s1"><div class="k">New, no history</div><h2>Period likely in about 3 weeks</h2><p>Based on typical cycles, between Dec 23 and Jan 6. This gets more personal as you log.</p></div>
+<div class="s1"><div class="k">On track</div><h2>Period likely in about 6 days</h2><p>Most likely Tuesday, Dec 29, and probably between Dec 27 and Jan 1.</p></div>
+<div class="s1"><div class="k">Due</div><h2>Your period could start any day now</h2><p>Still within your usual range, which ends Jan 1.</p></div>
+<div class="s1"><div class="k">Late</div><h2>Period is 6 days later than predicted</h2><p>Cycles vary. If pregnancy is possible, a home test is reliable from the first day of a missed period.</p></div>
+<div class="s1"><div class="k">Very late</div><h2>Did you have a period you didn't log?</h2><p>52 days is much longer than your usual 28. We've paused dates until you answer.</p><div class="btns"><button class="ob2 f">Yes, add it</button><button class="ob2">No, it's just long</button></div></div>
+<div class="s1"><div class="k">60+ days</div><h2>No dates for now: 64 days since your last period</h2><p>Did you miss logging one? If not, and it isn't pregnancy or birth control, it's worth mentioning to a doctor. Age 40+: common around perimenopause.</p></div>
+<div class="s1"><div class="k">Backup reminder</div><h2>Your last backup is 9 days older than your changes</h2><p>Shown as a line above the headline with one button.</p><div class="btns"><button class="ob2 f">Back up now</button></div></div>
+<div class="s1"><div class="k">90+ days</div><h2>It's been 92 days since your last logged period</h2><p>If that isn't expected (pregnancy, birth control or menopause), it's worth mentioning to a doctor. This app can't diagnose anything.</p></div>
+<div class="s1"><div class="k">Irregular</div><h2>Next period between Dec 20 and Jan 9</h2><p>Your cycles vary more than average, so we show a wider range and don't estimate ovulation.</p></div>
+</div></div></div></figure><figure><figcaption>C · Status ladder</figcaption><div class="phone"><div class="scr vc" style="height:1760px"><div class="sx"><h1>Status band</h1><p>The band's big line and color at each step. Muted plum once the period is late.</p>
+<div class="mb"><div class="k">During a period</div><h2>Day 2</h2><p>of your period, usually about 5 days. The thumb bar shows Period ended.</p><div class="row"><button class="wb">Period ended</button></div></div>
+<div class="mb"><div class="k">New, no history</div><h2>About 3 weeks</h2><p>Based on typical cycles: likely Dec 23 – Jan 6. This gets more personal as you log.</p></div>
+<div class="mb"><div class="k">On track</div><h2>6 days</h2><p>until your period. Most likely Tue, Dec 29, probably Dec 27 – Jan 1.</p></div>
+<div class="mb"><div class="k">Due</div><h2>Any day now</h2><p>Still within your usual range, which ends Jan 1.</p></div>
+<div class="mb n"><div class="k">Late</div><h2>6 days late</h2><p>Expected around Dec 29. Cycles vary. Pregnancy test note shown once.</p></div>
+<div class="mb n"><div class="k">Very late</div><h2>Missed a log?</h2><p>52 days is much longer than your usual 28. Dates are hidden until you answer.</p><div class="row"><button class="wb">Yes, add it</button><button class="wb g">No, it's just long</button></div></div>
+<div class="mb n"><div class="k">60+ days</div><h2>No dates for now</h2><p>64 days since your last period. Missed a log? If not, and it isn't pregnancy or birth control, it's worth mentioning to a doctor. Age 40+: common around perimenopause.</p><div class="row"><button class="wb">Add a missed period</button><button class="wb g">Not now</button></div></div>
+<div class="mb n"><div class="k">90+ days</div><h2>92 days</h2><p>If that isn't expected (pregnancy, birth control, menopause), it's worth mentioning to a doctor. This app can't diagnose anything.</p></div>
+<div class="mb"><div class="k">Backup reminder</div><h2>Back up?</h2><p>Changes from 9 days ago are only on this phone. Shown as a slim strip under the band.</p><div class="row"><button class="wb">Back up now</button><button class="wb g">Later</button></div></div>
+<div class="mb"><div class="k">Irregular</div><h2>Dec 20 – Jan 9</h2><p>Your cycles vary more than average, so the range is wider and fertile days are hidden.</p></div>
+</div></div></div></figure></div><h2 style="margin:24px 32px 0">Calendar</h2><div class="row"><figure><figcaption>A · Calendar</figcaption><div class="phone"><div class="scr va" style="height:844px">
+<div class="mh"><h1>December</h1><div style="display:flex"><button class="ib" aria-label="Previous month"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14.5 6l-6 6 6 6"/></svg></button><button class="ib" aria-label="Next month"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9.5 6l6 6-6 6"/></svg></button></div></div>
+<div class="wd"><span>S</span><span>M</span><span>T</span><span>W</span><span>T</span><span>F</span><span>S</span></div>
+<div class="grid"><div class="c o"><span>29</span></div><div class="c o"><span>30</span></div><div class="c lg"><span>1</span></div><div class="c lg tg"><span>2</span></div><div class="c lg tg"><span>3</span></div><div class="c lg"><span>4</span></div><div class="c lg"><span>5</span></div><div class="c"><span>6</span></div><div class="c fp"><span>7</span></div><div class="c fp"><span>8</span></div><div class="c fp tg"><span>9</span></div><div class="c fp"><span>10</span></div><div class="c fl"><span>11</span></div><div class="c fl"><span>12</span></div><div class="c fl"><span>13</span></div><div class="c fl"><span>14</span></div><div class="c fl"><span>15</span></div><div class="c fl"><span>16</span></div><div class="c fp"><span>17</span></div><div class="c fp tg sel"><span>18</span></div><div class="c fp"><span>19</span></div><div class="c fp"><span>20</span></div><div class="c tg"><span>21</span></div><div class="c"><span>22</span></div><div class="c td"><span>23</span></div><div class="c"><span>24</span></div><div class="c"><span>25</span></div><div class="c pr"><span style="background:rgba(168,40,95,0.12);border-radius:21px">26</span></div><div class="c pr"><span style="background:rgba(168,40,95,0.16);border-radius:21px">27</span></div><div class="c pr"><span style="background:rgba(168,40,95,0.22);border-radius:21px">28</span></div><div class="c pr ml"><span style="background:rgba(168,40,95,0.29);border-radius:21px">29</span></div><div class="c pr"><span style="background:rgba(168,40,95,0.36);border-radius:21px">30</span></div><div class="c pr"><span style="background:rgba(168,40,95,0.40);border-radius:21px">31</span></div><div class="c o pr"><span style="background:rgba(168,40,95,0.40);border-radius:21px">1</span></div><div class="c o pr"><span style="background:rgba(168,40,95,0.35);border-radius:21px">2</span></div></div>
+<div class="leg">
+<div><i class="sw" style="background:#a8285f"></i>Logged period</div>
+<div><i class="sw" style="border:2px dashed #a8285f;background:rgba(168,40,95,.25)"></i>Predicted, deeper = likelier</div>
+<div><i class="sw" style="background:#e1e7fb"></i>Fertile, most likely</div>
+<div><i class="sw" style="height:3px;border-radius:2px;background:repeating-linear-gradient(90deg,#3a56c4 0 4px,transparent 4px 7px)"></i>Fertile, possible</div>
+</div>
+<div class="day"><h3>Fri, Dec 18 · cycle day 18</h3><div class="tags"><span class="tag">Headache</span><span class="tag">Tired</span></div></div>
+<p class="disc">Estimated fertile days Dec 11–16 (possible Dec 7–20), from dates alone. Don't use this app to prevent pregnancy.</p>
+<nav class="tabs"><a href="#" class=""><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="3"/></svg>Today</a><a href="#" class="on"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3.5" y="5" width="17" height="15" rx="3"/><path d="M3.5 10h17M8 3v4M16 3v4"/></svg>Calendar</a><a href="#" class=""><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M12 2.5v3M12 18.5v3M2.5 12h3M18.5 12h3M5.3 5.3l2.1 2.1M16.6 16.6l2.1 2.1M5.3 18.7l2.1-2.1M16.6 7.4l2.1-2.1"/></svg>Settings</a></nav></div></div></figure><figure><figcaption>B · Calendar and history</figcaption><div class="phone"><div class="scr vb" style="height:844px">
+<div class="mh"><h1>December</h1><button class="ib" aria-label="Previous month"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14.5 6l-6 6 6 6"/></svg></button><button class="ib" aria-label="Next month"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9.5 6l6 6-6 6"/></svg></button></div>
+<div class="wd"><span>Sun</span><span>Mon</span><span>Tue</span><span>Wed</span><span>Thu</span><span>Fri</span><span>Sat</span></div>
+<div class="grid"><div class="c o"><span class="n"><span>29</span></span><i class="fb"></i></div><div class="c o"><span class="n"><span>30</span></span><i class="fb"></i></div><div class="c lg rs"><i class="run"></i><span class="n"><span>1</span></span><i class="fb"></i></div><div class="c lg tg"><i class="run"></i><span class="n"><span>2</span></span><i class="fb"></i></div><div class="c lg tg"><i class="run"></i><span class="n"><span>3</span></span><i class="fb"></i></div><div class="c lg"><i class="run"></i><span class="n"><span>4</span></span><i class="fb"></i></div><div class="c lg re"><i class="run"></i><span class="n"><span>5</span></span><i class="fb"></i></div><div class="c"><span class="n"><span>6</span></span><i class="fb"></i></div><div class="c fp"><span class="n"><span>7</span></span><i class="fb"></i></div><div class="c fp"><span class="n"><span>8</span></span><i class="fb"></i></div><div class="c fp tg"><span class="n"><span>9</span></span><i class="fb"></i></div><div class="c fp"><span class="n"><span>10</span></span><i class="fb"></i></div><div class="c fl"><span class="n"><span>11</span></span><i class="fb"></i></div><div class="c fl"><span class="n"><span>12</span></span><i class="fb"></i></div><div class="c fl"><span class="n"><span>13</span></span><i class="fb"></i></div><div class="c fl"><span class="n"><span>14</span></span><i class="fb"></i></div><div class="c fl"><span class="n"><span>15</span></span><i class="fb"></i></div><div class="c fl"><span class="n"><span>16</span></span><i class="fb"></i></div><div class="c fp"><span class="n"><span>17</span></span><i class="fb"></i></div><div class="c fp tg"><span class="n"><span>18</span></span><i class="fb"></i></div><div class="c fp"><span class="n"><span>19</span></span><i class="fb"></i></div><div class="c fp"><span class="n"><span>20</span></span><i class="fb"></i></div><div class="c tg"><span class="n"><span>21</span></span><i class="fb"></i></div><div class="c"><span class="n"><span>22</span></span><i class="fb"></i></div><div class="c td"><span class="n"><span>23</span></span><i class="fb"></i></div><div class="c"><span class="n"><span>24</span></span><i class="fb"></i></div><div class="c"><span class="n"><span>25</span></span><i class="fb"></i></div><div class="c pr rs"><i class="run" style="opacity:0.38"></i><span class="n"><span>26</span></span><i class="fb"></i></div><div class="c pr"><i class="run" style="opacity:0.47"></i><span class="n"><span>27</span></span><i class="fb"></i></div><div class="c pr"><i class="run" style="opacity:0.60"></i><span class="n"><span>28</span></span><i class="fb"></i></div><div class="c pr"><i class="run" style="opacity:0.77"></i><span class="n"><span>29</span></span><i class="fb"></i></div><div class="c pr"><i class="run" style="opacity:0.92"></i><span class="n"><span>30</span></span><i class="fb"></i></div><div class="c pr"><i class="run" style="opacity:1.00"></i><span class="n"><span>31</span></span><i class="fb"></i></div><div class="c o pr"><i class="run" style="opacity:0.99"></i><span class="n"><span>1</span></span><i class="fb"></i></div><div class="c o pr"><i class="run" style="opacity:0.89"></i><span class="n"><span>2</span></span><i class="fb"></i></div></div>
+<div class="keys"><span><i style="background:#b03a55"></i>Logged</span><span><i style="background:repeating-linear-gradient(135deg,#b03a55 0 2px,transparent 2px 6px)"></i>Predicted, solid = likelier</span><span><i style="height:5px;background:#1f56a8"></i>Fertile, likely</span><span><i style="height:3px;background:repeating-linear-gradient(90deg,#1f56a8 0 3px,transparent 3px 6px)"></i>Fertile, possible</span></div>
+<p class="cap" style="margin-top:8px">Estimated fertile days Dec 11–16, possible Dec 7–20. From dates alone; not birth control.</p>
+<div class="sec"><h2>Recent cycles <em>· usually 27 to 29 days</em></h2><div class="hist"><span>Nov 2</span><div class="t" style="width:83%"><i style="width:17%"></i></div><b>29</b><span>Oct 6</span><div class="t" style="width:77%"><i style="width:15%"></i></div><b>27</b><span>Sep 7</span><div class="t" style="width:83%"><i style="width:17%"></i></div><b>29</b><span>Aug 9</span><div class="t" style="width:83%"><i style="width:17%"></i></div><b>29</b><span>Jul 13</span><div class="t" style="width:77%"><i style="width:15%"></i></div><b>27</b></div></div>
+<div class="acts"><button class="scd" style="flex:1">Back to today</button></div></div></div></figure><figure><figcaption>C · Calendar, day detail</figcaption><div class="phone"><div class="scr vc" style="height:844px"><div class="ch"><div class="top"><button class="ib" aria-label="Back"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14.5 6l-6 6 6 6"/></svg></button><h1>December 2026</h1><button class="ib" aria-label="Next month"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9.5 6l6 6-6 6"/></svg></button></div>
+<div class="wd"><span>S</span><span>M</span><span>T</span><span>W</span><span>T</span><span>F</span><span>S</span></div><div class="grid big"><div class="c o">29</div><div class="c o">30</div><div class="c lg">1</div><div class="c lg tg">2</div><div class="c lg tg">3</div><div class="c lg">4</div><div class="c lg">5</div><div class="c">6</div><div class="c fp">7</div><div class="c fp">8</div><div class="c fp tg">9</div><div class="c fp">10</div><div class="c fl">11</div><div class="c fl">12</div><div class="c fl">13</div><div class="c fl">14</div><div class="c fl">15</div><div class="c fl">16</div><div class="c fp">17</div><div class="c fp tg sel">18</div><div class="c fp">19</div><div class="c fp">20</div><div class="c tg">21</div><div class="c">22</div><div class="c td">23</div><div class="c">24</div><div class="c">25</div><div class="c pr" style="background:rgba(192,36,91,0.09)">26</div><div class="c pr" style="background:rgba(192,36,91,0.13)">27</div><div class="c pr" style="background:rgba(192,36,91,0.19)">28</div><div class="c pr ml" style="background:rgba(192,36,91,0.26)">29</div><div class="c pr" style="background:rgba(192,36,91,0.32)">30</div><div class="c pr" style="background:rgba(192,36,91,0.36)">31</div><div class="c o pr" style="background:rgba(192,36,91,0.36)">1</div><div class="c o pr" style="background:rgba(192,36,91,0.31)">2</div></div></div>
+<div class="lg2">
+<span><i style="background:#c0245b"></i>Logged period</span>
+<span><i style="background:rgba(192,36,91,.22);outline:2px dashed #c0245b;outline-offset:-2px"></i>Predicted, deeper = likelier</span>
+<span><i style="outline:3px solid #221419;outline-offset:-3px"></i>Most likely start</span>
+<span><i style="background:#d8e8f6"></i>Fertile, most likely (estimate)</span>
+<span><i style="background:#fff;box-shadow:inset 0 -4px 0 0 #3f7fc0, inset 0 0 0 1px #e8dde2"></i>Fertile, possible (estimate)</span>
+</div>
+<div class="det"><h3>Friday, Dec 18</h3><div class="m">Cycle day 18 · probably luteal</div>
+<div class="tags"><span class="tag">Headache</span><span class="tag">Tired</span></div>
+<p class="q">"Slept badly, big week at work."</p>
+<div class="row"><button class="b2"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 19l1-4L15.5 5.5l3 3L9 18z"/></svg>Edit this day</button><button class="b2 l">Mark as period</button></div></div>
+<p class="disc">Estimated fertile days Dec 11–16, possible Dec 7–20, from period dates alone. Don't use them to prevent pregnancy.</p></div></div></figure></div><h2 style="margin:24px 32px 0">Daily log</h2><div class="row"><figure><figcaption>A · Daily log</figcaption><div class="phone"><div class="scr va" style="height:844px">
+<div class="dim"></div>
+<div class="sheet"><div class="grab"></div>
+<div class="sh"><h2>Today, Dec 23</h2><span style="font-size:13px;color:var(--mut)">Saves as you tap</span></div>
+<div class="lab">Flow</div><div class="flow"><button class="on"><svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="7" fill="none" stroke="currentColor" stroke-width="2"/><path d="M7 17L17 7" stroke="currentColor" stroke-width="2"/></svg>None</button><button class=""><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3.5c3.5 4.4 6 7.8 6 10.7a6 6 0 0 1-12 0c0-2.9 2.5-6.3 6-10.7z"/></svg>Spotting</button><button class=""><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3.5c3.5 4.4 6 7.8 6 10.7a6 6 0 0 1-12 0c0-2.9 2.5-6.3 6-10.7z"/></svg>Light</button><button class=""><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3.5c3.5 4.4 6 7.8 6 10.7a6 6 0 0 1-12 0c0-2.9 2.5-6.3 6-10.7z"/></svg>Medium</button><button class=""><svg width="23" height="23" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3.5c3.5 4.4 6 7.8 6 10.7a6 6 0 0 1-12 0c0-2.9 2.5-6.3 6-10.7z"/></svg>Heavy</button></div>
+<div class="lab">Symptoms</div><div class="chips"><button class="chip">Cramps</button><button class="chip">Headache</button><button class="chip on">Bloating</button><button class="chip on">Tender breasts</button><button class="chip">Back pain</button><button class="chip">Acne</button><button class="chip on">Tired</button><button class="chip">Cravings</button><button class="chip">Nausea</button><button class="chip">Trouble sleeping</button><button class="chip">Upset stomach</button><button class="chip">Discharge</button></div>
+<div class="lab">Mood</div><div class="chips"><button class="chip mo">Calm</button><button class="chip mo">Happy</button><button class="chip mo">Energetic</button><button class="chip mo on">Sensitive</button><button class="chip mo">Irritable</button><button class="chip mo">Anxious</button><button class="chip mo">Low</button><button class="chip mo">Mood swings</button></div>
+<div class="bot" style="display:flex;gap:10px"><button class="chip" style="height:54px;border-radius:27px;flex:none"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 4h9l3 3v13H6z"/><path d="M9 11h6M9 15h4"/></svg>Add note</button><button class="done" style="flex:1">Done</button></div>
+</div></div></div></figure><figure><figcaption>B · Daily log</figcaption><div class="phone"><div class="scr vb" style="height:1010px">
+<div class="lt"><button class="ib" aria-label="Close"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6.5 6.5l11 11M17.5 6.5l-11 11"/></svg></button><h1>Wed, Dec 23</h1><span style="width:44px"></span></div>
+<div class="week"><button class=""><small>S</small><b>20</b></button><button class=""><small>M</small><b>21</b></button><button class=""><small>T</small><b>22</b></button><button class="on"><small>W</small><b>23</b></button><button class=""><small>T</small><b>24</b></button><button class=""><small>F</small><b>25</b></button><button class=""><small>S</small><b>26</b></button></div>
+<h2 class="lh">Flow</h2><div class="scale"><button class="on">None</button><button class="">Spotting</button><button class="">Light</button><button class="">Medium</button><button class="">Heavy</button></div>
+<h2 class="lh">Symptoms</h2><div class="two"><div class="ck"><i></i>Cramps</div><div class="ck"><i></i>Headache</div><div class="ck on"><i><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></i>Bloating</div><div class="ck on"><i><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></i>Tender breasts</div><div class="ck"><i></i>Back pain</div><div class="ck"><i></i>Acne</div><div class="ck on"><i><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></i>Tired</div><div class="ck"><i></i>Cravings</div><div class="ck"><i></i>Nausea</div><div class="ck"><i></i>Trouble sleeping</div><div class="ck"><i></i>Upset stomach</div><div class="ck"><i></i>Discharge</div></div>
+<h2 class="lh">Mood</h2><div class="pills"><button class="pill">Calm</button><button class="pill">Happy</button><button class="pill">Energetic</button><button class="pill on">Sensitive</button><button class="pill">Irritable</button><button class="pill">Anxious</button><button class="pill">Low</button><button class="pill">Mood swings</button></div>
+<div class="nt">Anything else? (optional)</div>
+<p class="saved"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>Saved as you tap. Tags don't change predictions.</p></div></div></figure><figure><figcaption>C · Daily log</figcaption><div class="phone"><div class="scr vc" style="height:844px"><div class="band" style="padding-bottom:300px"><div class="bt"><span>Wednesday, Dec 23</span></div><div class="bn">6<small>days</small></div></div>
+<div class="dim"></div>
+<div class="ls"><div class="hd"><h2>Wed, Dec 23</h2><button class="done">Done</button></div>
+<div class="lab">Flow</div><div class="fl4"><button class=""><svg width="24" height="24" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="7.5" fill="none" stroke="currentColor" stroke-width="2"/><path d="M7 17L17 7" stroke="currentColor" stroke-width="2"/></svg>None</button><button class=""><span style="display:flex;gap:1px"><svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3.5c3.5 4.4 6 7.8 6 10.7a6 6 0 0 1-12 0c0-2.9 2.5-6.3 6-10.7z"/></svg></span>Spotting</button><button class="on"><span style="display:flex;gap:1px"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3.5c3.5 4.4 6 7.8 6 10.7a6 6 0 0 1-12 0c0-2.9 2.5-6.3 6-10.7z"/></svg></span>Light</button><button class=""><span style="display:flex;gap:1px"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3.5c3.5 4.4 6 7.8 6 10.7a6 6 0 0 1-12 0c0-2.9 2.5-6.3 6-10.7z"/></svg><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3.5c3.5 4.4 6 7.8 6 10.7a6 6 0 0 1-12 0c0-2.9 2.5-6.3 6-10.7z"/></svg></span>Medium</button><button class=""><span style="display:flex;gap:1px"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3.5c3.5 4.4 6 7.8 6 10.7a6 6 0 0 1-12 0c0-2.9 2.5-6.3 6-10.7z"/></svg><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3.5c3.5 4.4 6 7.8 6 10.7a6 6 0 0 1-12 0c0-2.9 2.5-6.3 6-10.7z"/></svg><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3.5c3.5 4.4 6 7.8 6 10.7a6 6 0 0 1-12 0c0-2.9 2.5-6.3 6-10.7z"/></svg></span>Heavy</button></div>
+<div class="lab">Symptoms</div><div class="tiles"><button class="tile">Cramps</button><button class="tile">Headache</button><button class="tile on">Bloating</button><button class="tile on">Tender breasts</button><button class="tile">Back pain</button><button class="tile">Acne</button><button class="tile on">Tired</button><button class="tile">Cravings</button><button class="tile">Nausea</button><button class="tile">Trouble sleeping</button><button class="tile">Upset stomach</button><button class="tile">Discharge</button></div>
+<div class="lab">Mood</div><div class="tiles m"><button class="tile mo">Calm</button><button class="tile mo">Happy</button><button class="tile mo">Energetic</button><button class="tile mo on">Sensitive</button><button class="tile mo">Irritable</button><button class="tile mo">Anxious</button><button class="tile mo">Low</button><button class="tile mo">Mood swings</button></div>
+<div class="nin"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 4h9l3 3v13H6z"/><path d="M9 11h6M9 15h4"/></svg>Add a note</div>
+<p style="margin-top:10px;font-size:13px;color:var(--mut)">Light flow today starts a new period, with an Undo. Spotting never does.</p></div></div></div></figure></div><h2 style="margin:24px 32px 0">Settings and sync</h2><div class="row"><figure><figcaption>A · Settings and sync</figcaption><div class="phone"><div class="scr va" style="height:1400px"><div class="set">
+<h1>Settings</h1>
+<div class="grp"><p>Backup and calendar sync</p><div class="lst">
+<div class="stat"><div class="ic"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 18.5h10a4 4 0 0 0 .6-8 5.5 5.5 0 0 0-10.7 1.3A3.4 3.4 0 0 0 7 18.5z"/><path d="M9.5 14l2 2 3.5-3.5"/></svg></div><div><b>Sync sent 2 days ago</b><span>Mon, Dec 21. Backup about 14 KB, next 3 periods on your calendar. The Shortcut's "Synced" notice is your confirmation.</span></div></div>
+<div class="r btn"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 18.5h10a4 4 0 0 0 .6-8 5.5 5.5 0 0 0-10.7 1.3A3.4 3.4 0 0 0 7 18.5z"/></svg>Back up now</div>
+<div class="r btn"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l7 3v5.5c0 4.5-3 8-7 9.5-4-1.5-7-5-7-9.5V6z"/><path d="M9 12l2 2 4-4"/></svg>Verify backup</div>
+</div></div>
+<div class="grp"><p>Cycle Sync shortcut</p><div class="lst">
+<div class="r">Installed version<span class="v">v3, up to date</span></div>
+<div class="r">App version<span class="v">1.0</span></div>
+</div></div>
+<div class="grp"><p>Calendar</p><div class="lst">
+<div class="r">Calendar<span class="v">Personal (Google)<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9.5 6l6 6-6 6"/></svg></span></div>
+<div class="r">Event name<span class="v">🌸<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9.5 6l6 6-6 6"/></svg></span></div>
+<div class="r">Alert<span class="v">1 day before, 9:00 AM<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9.5 6l6 6-6 6"/></svg></span></div>
+<div class="r">Periods to show<span class="v">Next 3<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9.5 6l6 6-6 6"/></svg></span></div>
+</div></div>
+<div class="grp"><p>About you</p><div class="lst">
+<div class="r">Birth year<span class="v">1994<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9.5 6l6 6-6 6"/></svg></span></div>
+<div class="r">Hormonal birth control<i class="tog"></i></div>
+<div class="r">Pregnant<i class="tog"></i></div>
+<div class="r">Postpartum or breastfeeding<i class="tog"></i></div>
+</div><small>These pause or adjust predictions so they stay honest. Birth year tunes the typical ranges.</small></div>
+<div class="grp"><p>Your data</p><div class="lst">
+<div class="r btn"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 15V4M8 7.5l4-4 4 4"/><path d="M6 11v8.5h12V11"/></svg>Export backup file</div>
+<div class="r btn"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v11M8 11l4 4 4-4"/><path d="M6 19.5h12"/></svg>Restore from backup</div>
+<div class="r">Change backup password<span class="v"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9.5 6l6 6-6 6"/></svg></span></div>
+</div><small>Restore replaces everything on this phone. Your data stays on this phone and in your own iCloud Drive, encrypted.</small></div>
+<div style="height:110px"></div>
+</div><nav class="tabs"><a href="#" class=""><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="3"/></svg>Today</a><a href="#" class=""><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3.5" y="5" width="17" height="15" rx="3"/><path d="M3.5 10h17M8 3v4M16 3v4"/></svg>Calendar</a><a href="#" class="on"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M12 2.5v3M12 18.5v3M2.5 12h3M18.5 12h3M5.3 5.3l2.1 2.1M16.6 16.6l2.1 2.1M5.3 18.7l2.1-2.1M16.6 7.4l2.1-2.1"/></svg>Settings</a></nav></div></div></figure><figure><figcaption>B · Settings and sync</figcaption><div class="phone"><div class="scr vb" style="height:1490px">
+<div class="top"><span></span><button class="ib" aria-label="Close"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6.5 6.5l11 11M17.5 6.5l-11 11"/></svg></button></div>
+<h1 class="sh1">Settings</h1>
+<div class="sg"><h2>Backup</h2>
+<p class="big2">Sync sent 2 days ago</p>
+<p style="margin-top:4px;font-size:15px;color:var(--mut);line-height:1.45">Monday, Dec 21, 8:14 PM. Encrypted, about 14 KB, to iCloud Drive › Shortcuts › Cycle. You saw "Synced" from the Shortcut if it worked.</p>
+<div class="btns"><button class="ob2 f"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 18.5h10a4 4 0 0 0 .6-8 5.5 5.5 0 0 0-10.7 1.3A3.4 3.4 0 0 0 7 18.5z"/></svg>Back up now</button><button class="ob2"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l7 3v5.5c0 4.5-3 8-7 9.5-4-1.5-7-5-7-9.5V6z"/><path d="M9 12l2 2 4-4"/></svg>Verify backup</button></div>
+</div>
+<div class="sg"><h2>Cycle Sync shortcut</h2>
+<div class="sr">Installed<span class="v">Version 3</span></div>
+<div class="sr">This app expects<span class="v">Version 4</span></div>
+<div class="sr"><span class="a">Get the updated shortcut</span><span class="v">Choose Replace, not Keep Both</span></div></div>
+<div class="sg"><h2>Calendar</h2>
+<div class="sr">Calendar<span class="v">Personal (Google)</span></div>
+<div class="sr">Event name<span class="v">🌸</span></div>
+<div class="sr">Alert<span class="v">1 day before, 9:00 AM</span></div>
+<div class="sr">How many periods ahead<span class="v">3</span></div>
+<small>Only predicted dates go to your calendar. History stays in the app.</small></div>
+<div class="sg"><h2>Things that change your cycle</h2>
+<div class="sr">Hormonal birth control<i class="sw2"></i></div>
+<div class="sr">Pregnant<i class="sw2"></i></div>
+<div class="sr">Postpartum or breastfeeding<i class="sw2"></i></div>
+<div class="sr">Birth year<span class="v">1994</span></div>
+<small>Turning one on pauses or adjusts predictions. Birth year tunes the usual ranges.</small></div>
+<div class="sg"><h2>Your data</h2>
+<div class="sr"><span class="a">Export backup file</span></div>
+<div class="sr"><span class="a">Restore from a backup</span><span class="v">Replaces this phone's data</span></div>
+<div class="sr"><span class="a">Change backup password</span></div>
+<small>App 1.0. Nothing leaves this phone except your encrypted backup and the calendar dates.</small></div>
+<div style="height:40px"></div></div></div></figure><figure><figcaption>C · Settings and sync</figcaption><div class="phone"><div class="scr vc" style="height:1330px"><div class="stp"><h1>Settings</h1>
+<div class="sync"><b>Sync sent 2 days ago</b><span>Mon, Dec 21. The Shortcut shows "Synced" when the backup and calendar update worked.</span>
+<div class="row"><button class="wb"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 18.5h10a4 4 0 0 0 .6-8 5.5 5.5 0 0 0-10.7 1.3A3.4 3.4 0 0 0 7 18.5z"/></svg>Back up now</button><button class="wb g"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l7 3v5.5c0 4.5-3 8-7 9.5-4-1.5-7-5-7-9.5V6z"/><path d="M9 12l2 2 4-4"/></svg>Verify</button></div></div></div>
+<div class="gp"><p>Cycle Sync shortcut</p><div class="ls2">
+<div class="upd"><b>Update available: version 4</b>You have version 3. Download it and choose Replace so the name stays the same.</div>
+<div class="r a">Get version 4</div></div></div>
+<div class="gp"><p>Calendar</p><div class="ls2">
+<div class="r">Calendar<span class="v">Personal (Google)</span></div>
+<div class="r">Event name<span class="v">🌸</span></div>
+<div class="r">Alert<span class="v">1 day before, 9:00 AM</span></div>
+<div class="r">Periods ahead<span class="v">3</span></div></div></div>
+<div class="gp"><p>About you</p><div class="ls2">
+<div class="r">Birth year<span class="v">1994</span></div>
+<div class="r">Hormonal birth control<i class="tg2"></i></div>
+<div class="r">Pregnant<i class="tg2"></i></div>
+<div class="r">Postpartum or breastfeeding<i class="tg2"></i></div></div>
+<small>These pause or adjust predictions. Birth year tunes the usual ranges.</small></div>
+<div class="gp"><p>Your data</p><div class="ls2">
+<div class="r a"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 15V4M8 7.5l4-4 4 4"/><path d="M6 11v8.5h12V11"/></svg>Export backup file</div>
+<div class="r a"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v11M8 11l4 4 4-4"/><path d="M6 19.5h12"/></svg>Restore from backup</div>
+<div class="r a"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="8" cy="12" r="3.5"/><path d="M11.5 12H20M17 12v3M20 12v2.5"/></svg>Change backup password</div></div>
+<small>Restore replaces everything on this phone. App 1.0.</small></div>
+<div style="height:30px"></div></div></div></figure></div><h2 style="margin:24px 32px 0">Onboarding: past periods</h2><div class="row"><figure><figcaption>A · Onboarding: past periods</figcaption><div class="phone"><div class="scr va" style="height:844px">
+<div class="prog"><i class="on"></i><i class="on"></i><i class=""></i><i class=""></i><i class=""></i></div>
+<div class="ob"><p class="stp">Step 2 of 5</p><h1>When did your last few periods start?</h1>
+<p>Up to three dates. Predictions start today and get more personal as you log.</p>
+<div class="dt"><span class="n">1</span>Tue, Dec 1, 2026<button class="ib" aria-label="Remove"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6.5 6.5l11 11M17.5 6.5l-11 11"/></svg></button></div><div class="dt"><span class="n">2</span>Mon, Nov 2, 2026<button class="ib" aria-label="Remove"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6.5 6.5l11 11M17.5 6.5l-11 11"/></svg></button></div><div class="dt"><span class="n">3</span>Tue, Oct 6, 2026<button class="ib" aria-label="Remove"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6.5 6.5l11 11M17.5 6.5l-11 11"/></svg></button></div>
+<div class="lab" style="margin-top:22px;font-size:15px;font-weight:650;color:var(--mut)">Usual cycle length, if you know it</div>
+<div class="stepper"><button aria-label="Shorter">−</button><b>28 days</b><button aria-label="Longer">+</button><span>Not sure</span></div>
+</div>
+<div class="obb"><button class="pri">Continue</button><a class="skip" href="#">I don't remember</a></div></div></div></figure><figure><figcaption>B · Onboarding: install Shortcut</figcaption><div class="phone"><div class="scr vb" style="height:844px">
+<div class="top"><button class="ib" aria-label="Back"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14.5 6l-6 6 6 6"/></svg></button><span>Step 4 of 5</span></div>
+<div class="obh"><h1>Add the Cycle Sync shortcut</h1>
+<p>It saves your encrypted backup to your iCloud Drive and puts predicted periods on your calendar. Nothing goes anywhere else.</p></div>
+<ol class="steps">
+<li class="dn"><span class="no"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></span><div><b>Download the shortcut</b><span>Opens in Shortcuts.</span></div></li>
+<li class="dn"><span class="no"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></span><div><b>Tap Add Shortcut</b><span>Keep the name "Cycle Sync".</span></div></li>
+<li><span class="no">3</span><div><b>Run a test sync</b><span>Your phone jumps to Shortcuts. Choose Always Allow, then swipe back here.</span><button class="ob2 f">Run test sync</button></div></li>
+</ol>
+<div class="box"><p>Every sync makes that same quick jump. You'll see a "Synced" notice when it worked.</p></div>
+<div class="acts"><button class="pri" style="background:var(--ink)">I saw "Synced"</button></div></div></div></figure><figure><figcaption>C · Onboarding: backup password</figcaption><div class="phone"><div class="scr vc" style="height:844px"><div class="obt"><div class="bt" style="margin-left:-10px"><button class="ib" aria-label="Back"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14.5 6l-6 6 6 6"/></svg></button><span>Step 3 of 5</span></div>
+<h1>Set a backup password</h1>
+<p>Your backup is locked with it before it leaves this phone. You won't need to type it again here.</p></div>
+<div class="obb">
+<label class="fld" for="pw">Backup password</label>
+<div class="inp" id="pw">••••••••••••<button class="ib" aria-label="Show password"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.5 12s3.5-6.5 9.5-6.5 9.5 6.5 9.5 6.5-3.5 6.5-9.5 6.5S2.5 12 2.5 12z"/><circle cx="12" cy="12" r="2.8"/></svg></button></div>
+<div class="meter"><i class="on"></i><i class="on"></i><i class="on"></i><i></i></div>
+<div class="tip"><span class="ic"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="8" cy="12" r="3.5"/><path d="M11.5 12H20M17 12v3M20 12v2.5"/></svg></span><span><b>Save it in Passwords now.</b> Without it, nobody can open your backup, including you on a new phone.</span></div>
+<div class="chk"><i><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></i>I saved it in Passwords</div>
+</div>
+<div class="obf"><button class="pri">Continue</button></div></div></div></figure></div></body></html>
