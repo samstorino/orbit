@@ -1,0 +1,135 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import {
+  ALERTS, HORIZONS, syncModeOf, editSetting, setSyncMode, validatePassword,
+  activeFactor, startFactor, endFactor, factorSummary, backupStatus, exportFileName, yearsText,
+} from '../src/ui/settings-model.js';
+
+const base = () => ({
+  v: 1, days: {}, answers: {},
+  settings: { eventName: '🌸', alert: '1 day before', horizon: 3, factors: [] },
+  sync: {},
+});
+const TODAY = '2026-12-17';
+
+test('alert values are exactly the five the Shortcut understands', () => {
+  assert.deepEqual(ALERTS, ['None', 'At time of event', '1 day before', '2 days before', '1 week before']);
+  assert.ok(HORIZONS.includes(3));
+});
+
+test('sync mode defaults to manual until set to shortcut', () => {
+  assert.equal(syncModeOf(base()), 'manual');
+  assert.equal(syncModeOf({}), 'manual');
+  assert.equal(syncModeOf({ settings: { syncMode: 'shortcut' } }), 'shortcut');
+  assert.equal(syncModeOf({ settings: { syncMode: 'bogus' } }), 'manual');
+  const s = setSyncMode(base(), 'shortcut');
+  assert.equal(s.settings.syncMode, 'shortcut');
+  assert.equal(setSyncMode(s, 'manual').settings.syncMode, 'manual');
+  assert.throws(() => setSyncMode(s, 'x'));
+});
+
+test('event name: trimmed, required, at most 40 characters; a calendar change', () => {
+  const r = editSetting(base(), 'eventName', '  Period  ', TODAY);
+  assert.equal(r.state.settings.eventName, 'Period');
+  assert.equal(r.change, 'calendarSettings');
+  assert.ok(editSetting(base(), 'eventName', '   ', TODAY).error);
+  assert.ok(editSetting(base(), 'eventName', 'x'.repeat(41), TODAY).error);
+});
+
+test('alert and horizon accept only known values', () => {
+  assert.equal(editSetting(base(), 'alert', '1 week before', TODAY).state.settings.alert, '1 week before');
+  assert.ok(editSetting(base(), 'alert', '3 days before', TODAY).error);
+  const h = editSetting(base(), 'horizon', '5', TODAY);
+  assert.equal(h.state.settings.horizon, 5);
+  assert.equal(h.change, 'calendarSettings');
+  assert.ok(editSetting(base(), 'horizon', '0', TODAY).error);
+  assert.ok(editSetting(base(), 'horizon', '99', TODAY).error);
+});
+
+test('birth year: 8 to 60 years before today, empty clears it; a cycle change', () => {
+  const r = editSetting(base(), 'birthYear', '1994', TODAY);
+  assert.equal(r.state.settings.birthYear, 1994);
+  assert.equal(r.change, 'cycleSettings');
+  assert.ok(editSetting(base(), 'birthYear', '2020', TODAY).error);
+  assert.ok(editSetting(base(), 'birthYear', '1900', TODAY).error);
+  assert.ok(editSetting(base(), 'birthYear', '19x4', TODAY).error);
+  const cleared = editSetting(r.state, 'birthYear', '', TODAY);
+  assert.ok(!('birthYear' in cleared.state.settings));
+});
+
+test('typical length: whole days 21 to 45, empty clears it', () => {
+  assert.equal(editSetting(base(), 'typicalLength', '30', TODAY).state.settings.typicalLength, 30);
+  assert.ok(editSetting(base(), 'typicalLength', '20', TODAY).error);
+  assert.ok(editSetting(base(), 'typicalLength', '46', TODAY).error);
+  assert.ok(editSetting(base(), 'typicalLength', '28.5', TODAY).error);
+  const s = editSetting(base(), 'typicalLength', '30', TODAY).state;
+  assert.ok(!('typicalLength' in editSetting(s, 'typicalLength', ' ', TODAY).state.settings));
+});
+
+test('editSetting does not mutate its input and rejects unknown keys', () => {
+  const s = base();
+  editSetting(s, 'eventName', 'P', TODAY);
+  assert.equal(s.settings.eventName, '🌸');
+  assert.throws(() => editSetting(s, 'syncMode', 'shortcut', TODAY));
+});
+
+test('password: at least 8 characters and both entries match', () => {
+  assert.ok(validatePassword('short', 'short').error);
+  assert.ok(validatePassword('longenough', 'longenougH').error);
+  assert.deepEqual(validatePassword('longenough', 'longenough'), { value: 'longenough' });
+});
+
+test('factors: start an ongoing one, then end it; history kept', () => {
+  const r1 = startFactor(base(), 'contraception', '2026-03-04', TODAY);
+  assert.equal(r1.change, 'cycleSettings');
+  assert.deepEqual(r1.state.settings.factors, [{ type: 'contraception', from: '2026-03-04' }]);
+  assert.deepEqual(activeFactor(r1.state, 'contraception', TODAY), { type: 'contraception', from: '2026-03-04' });
+  assert.equal(activeFactor(r1.state, 'pregnancy', TODAY), null);
+  assert.equal(factorSummary(r1.state, 'contraception', TODAY), 'Since Mar 4, 2026');
+
+  const r2 = endFactor(r1.state, 'contraception', '2026-11-30', TODAY);
+  assert.deepEqual(r2.state.settings.factors, [{ type: 'contraception', from: '2026-03-04', to: '2026-11-30' }]);
+  assert.equal(activeFactor(r2.state, 'contraception', TODAY), null);
+  assert.equal(factorSummary(r2.state, 'contraception', TODAY), 'Last: Mar 4, 2026 – Nov 30, 2026');
+  assert.equal(factorSummary(base(), 'contraception', TODAY), '');
+});
+
+test('factors: dates must be valid, not in the future, and not overlap', () => {
+  assert.ok(startFactor(base(), 'pregnancy', '2026-12-18', TODAY).error, 'future start');
+  assert.ok(startFactor(base(), 'pregnancy', '', TODAY).error);
+  assert.throws(() => startFactor(base(), 'vitamins', '2026-01-01', TODAY));
+  const on = startFactor(base(), 'pregnancy', '2026-05-01', TODAY).state;
+  assert.ok(startFactor(on, 'pregnancy', '2026-06-01', TODAY).error, 'already ongoing');
+  assert.ok(endFactor(on, 'pregnancy', '2026-04-30', TODAY).error, 'end before start');
+  assert.ok(endFactor(on, 'pregnancy', '2026-12-18', TODAY).error, 'future end');
+  assert.ok(endFactor(base(), 'pregnancy', '2026-12-01', TODAY).error, 'nothing ongoing');
+  const ended = endFactor(on, 'pregnancy', '2026-10-01', TODAY).state;
+  assert.ok(startFactor(ended, 'pregnancy', '2026-09-01', TODAY).error, 'overlaps the last one');
+  assert.ok(startFactor(ended, 'pregnancy', '2026-10-02', TODAY).state);
+});
+
+test('backup status, shortcut mode: last sent and trim warnings', () => {
+  const s = setSyncMode(base(), 'shortcut');
+  assert.deepEqual(backupStatus(s), { mode: 'shortcut', title: 'iCloud backup', detail: 'Not sent yet', warning: null });
+  s.sync = { lastSentAt: '2026-12-17T09:12:00', lastTrim: { mode: 'trimmed', droppedYears: [2014, 2015] } };
+  const b = backupStatus(s);
+  assert.match(b.detail, /^Last sent Dec 17, 2026/);
+  assert.match(b.warning, /leaves out 2014–2015/);
+  s.sync.lastTrim = { mode: 'calendar-only', droppedYears: [2014, 2015, 2016] };
+  assert.match(backupStatus(s).warning, /only the calendar was updated/);
+});
+
+test('backup status, manual mode: last export', () => {
+  assert.deepEqual(backupStatus(base()), { mode: 'manual', title: 'Backup file', detail: 'Not exported yet', warning: null });
+  const s = base();
+  s.sync = { lastExportAt: '2026-12-01T20:00:00' };
+  assert.match(backupStatus(s).detail, /^Last exported Dec 1, 2026/);
+});
+
+test('export file name and year ranges', () => {
+  assert.equal(exportFileName('2026-12-17'), 'petal-backup-2026-12-17.enc');
+  assert.equal(yearsText([2014]), '2014');
+  assert.equal(yearsText([2014, 2015, 2016]), '2014–2016');
+  assert.equal(yearsText([2014, 2016]), '2014, 2016');
+  assert.equal(yearsText([]), 'none');
+});

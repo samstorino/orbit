@@ -1,0 +1,176 @@
+// Pure settings logic: allowed values, validation, reducers and status copy for the Settings
+// screen (settings.js) and onboarding. Every reducer returns a new state and never mutates.
+import { toDay } from '../core/dates.js';
+import { trimNotice } from '../core/sync.js';
+import { fmtShort } from './format.js';
+
+// The Shortcut maps exactly these strings to a 9 AM alert (shortcut/README.md).
+export const ALERTS = ['None', 'At time of event', '1 day before', '2 days before', '1 week before'];
+export const HORIZONS = [1, 2, 3, 4, 5, 6];
+export const FACTORS = [
+  { type: 'contraception', label: 'Hormonal contraception' },
+  { type: 'pregnancy', label: 'Pregnant' },
+  { type: 'postpartum', label: 'Postpartum / breastfeeding' },
+];
+const FACTOR_TYPES = new Set(FACTORS.map((f) => f.type));
+const ISO = /^\d{4}-\d{2}-\d{2}$/;
+const MIN_PASSWORD = 8;
+
+// 'shortcut' only after the Petal Sync setup finished; anything else is manual (export files).
+export const syncModeOf = (state) => (state?.settings?.syncMode === 'shortcut' ? 'shortcut' : 'manual');
+
+const withSettings = (state, patch) => {
+  const settings = { ...state.settings, ...patch };
+  for (const k of Object.keys(patch)) if (patch[k] === undefined) delete settings[k];
+  return { ...state, settings };
+};
+
+export function setSyncMode(state, mode) {
+  if (mode !== 'shortcut' && mode !== 'manual') throw new Error(`unknown sync mode ${mode}`);
+  return withSettings(state, { syncMode: mode });
+}
+
+// Optional whole number in [min, max]; '' clears.
+function optionalInt(raw, min, max, msg) {
+  const s = String(raw ?? '').trim();
+  if (!s) return { value: undefined };
+  if (!/^\d+$/.test(s)) return { error: msg };
+  const n = Number(s);
+  return n >= min && n <= max ? { value: n } : { error: msg };
+}
+
+const yearOf = (iso) => Number(iso.slice(0, 4));
+
+const EDITORS = {
+  eventName: {
+    change: 'calendarSettings',
+    check: (raw) => {
+      const v = String(raw ?? '').trim();
+      if (!v) return { error: 'Enter a name for the calendar events.' };
+      if (v.length > 40) return { error: 'Keep it under 40 characters.' };
+      return { value: v };
+    },
+  },
+  alert: {
+    change: 'calendarSettings',
+    check: (raw) => (ALERTS.includes(raw) ? { value: raw } : { error: 'Pick one of the alert options.' }),
+  },
+  horizon: {
+    change: 'calendarSettings',
+    check: (raw) => {
+      const n = Number(raw);
+      return HORIZONS.includes(n) ? { value: n } : { error: `Pick 1 to ${HORIZONS.at(-1)} periods.` };
+    },
+  },
+  birthYear: {
+    change: 'cycleSettings',
+    check: (raw, today) => {
+      const y = yearOf(today);
+      return optionalInt(raw, y - 60, y - 8, `Enter a year between ${y - 60} and ${y - 8}.`);
+    },
+  },
+  typicalLength: {
+    change: 'cycleSettings',
+    check: (raw) => optionalInt(raw, 21, 45, 'Enter a whole number of days from 21 to 45.'),
+  },
+};
+
+// Returns { state, change } (change is what app.js commit() expects) or { error }.
+export function editSetting(state, key, raw, todayIso) {
+  const ed = EDITORS[key];
+  if (!ed) throw new Error(`not an editable setting: ${key}`);
+  const r = ed.check(raw, todayIso);
+  if (r.error) return r;
+  return { state: withSettings(state, { [key]: r.value }), change: ed.change };
+}
+
+export function validatePassword(password, confirm) {
+  if (String(password ?? '').length < MIN_PASSWORD) return { error: `Use at least ${MIN_PASSWORD} characters.` };
+  if (password !== confirm) return { error: "The two passwords don't match." };
+  return { value: password };
+}
+
+// ---------- cycle factors ----------
+
+const factorsOf = (state) => state.settings?.factors ?? [];
+const checkType = (type) => { if (!FACTOR_TYPES.has(type)) throw new Error(`unknown factor ${type}`); };
+
+export function activeFactor(state, type, todayIso) {
+  return factorsOf(state).find((f) => f.type === type && (!f.to || f.to >= todayIso)) ?? null;
+}
+
+export function startFactor(state, type, fromIso, todayIso) {
+  checkType(type);
+  if (!ISO.test(fromIso ?? '')) return { error: 'Pick a start date.' };
+  if (fromIso > todayIso) return { error: "The start date can't be in the future." };
+  if (activeFactor(state, type, todayIso)) return { error: 'This is already on.' };
+  if (factorsOf(state).some((f) => f.type === type && f.to && f.to >= fromIso)) {
+    return { error: 'That overlaps an earlier time. Pick a date after it ended.' };
+  }
+  const factors = [...factorsOf(state), { type, from: fromIso }];
+  return { state: withSettings(state, { factors }), change: 'cycleSettings' };
+}
+
+export function endFactor(state, type, toIso, todayIso) {
+  checkType(type);
+  const on = activeFactor(state, type, todayIso);
+  if (!on) return { error: 'This is not on.' };
+  if (!ISO.test(toIso ?? '')) return { error: 'Pick an end date.' };
+  if (toIso > todayIso) return { error: "The end date can't be in the future." };
+  if (toIso < on.from) return { error: 'The end date is before it started.' };
+  const factors = factorsOf(state).map((f) => (f === on ? { ...f, to: toIso } : f));
+  return { state: withSettings(state, { factors }), change: 'cycleSettings' };
+}
+
+export const fmtDate = (iso) => `${fmtShort(toDay(iso))}, ${iso.slice(0, 4)}`;
+
+export function factorSummary(state, type, todayIso) {
+  const on = activeFactor(state, type, todayIso);
+  if (on) return `Since ${fmtDate(on.from)}`;
+  const past = factorsOf(state).filter((f) => f.type === type).sort((a, b) => (a.from < b.from ? -1 : 1)).at(-1);
+  return past ? `Last: ${fmtDate(past.from)} – ${fmtDate(past.to)}` : '';
+}
+
+// ---------- backup status ----------
+
+export function yearsText(years) {
+  if (!years.length) return 'none';
+  if (years.length === 1) return String(years[0]);
+  const contiguous = years.every((y, i) => i === 0 || y === years[i - 1] + 1);
+  return contiguous ? `${years[0]}–${years.at(-1)}` : years.join(', ');
+}
+
+const pad = (n) => String(n).padStart(2, '0');
+const localIso = (d) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+
+// "Dec 17, 2026, 9:12 AM" in local time, without Intl (locale-independent copy).
+export function fmtStamp(isoStamp) {
+  const d = new Date(isoStamp);
+  const h = d.getHours();
+  return `${fmtDate(localIso(d))}, ${h % 12 || 12}:${pad(d.getMinutes())} ${h < 12 ? 'AM' : 'PM'}`;
+}
+
+export function backupStatus(state) {
+  const sync = state.sync ?? {};
+  if (syncModeOf(state) === 'manual') {
+    return {
+      mode: 'manual', title: 'Backup file',
+      detail: sync.lastExportAt ? `Last exported ${fmtStamp(sync.lastExportAt)}` : 'Not exported yet',
+      warning: null,
+    };
+  }
+  const trim = trimNotice(sync);
+  let warning = null;
+  if (trim?.mode === 'calendar-only') {
+    warning = 'Your history is too big to send, so only the calendar was updated. Export a file to keep it safe.';
+  } else if (trim) {
+    warning = `Your iCloud backup leaves out ${yearsText(trim.years)} to fit. They're still on this phone; export a file to keep them.`;
+  }
+  return {
+    mode: 'shortcut', title: 'iCloud backup',
+    detail: sync.lastSentAt ? `Last sent ${fmtStamp(sync.lastSentAt)}` : 'Not sent yet',
+    warning,
+  };
+}
+
+export const exportFileName = (todayIso) => `petal-backup-${todayIso}.enc`;

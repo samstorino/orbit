@@ -1,0 +1,87 @@
+// Pure onboarding step machine. The current step and the choices made so far live in the route
+// params (#/onboarding?step=…&path=…&mode=…&flow=…), so a re-render or a trip to Shortcuts and back
+// lands on the same step.
+//
+//   flow 'first'    (first run):   [install] → welcome → (periods → password | restore) → mode
+//                                   → [shortcut → allowDelete → testSync → calendar] → done
+//   flow 'shortcut' (from Settings): shortcut → allowDelete → testSync → calendar → done
+import { toDay } from '../core/dates.js';
+import { startPeriod } from '../core/periods.js';
+
+export const SHORTCUT_STEPS = ['shortcut', 'allowDelete', 'testSync', 'calendar'];
+const ISO = /^\d{4}-\d{2}-\d{2}$/;
+const MIN_APART = 10; // closer starts merge into one period (core/periods.js MIN_CYCLE_DAYS)
+const MAX_STARTS = 3;
+
+export const isFirstRun = (state, key) => !key && Object.keys(state?.days ?? {}).length === 0;
+
+export function onboardingSteps({ flow = 'first', standalone, path = 'new', mode } = {}) {
+  const shortcut = mode === 'shortcut' ? SHORTCUT_STEPS : [];
+  if (flow === 'shortcut') return [...SHORTCUT_STEPS, 'done'];
+  return [
+    ...(standalone ? [] : ['install']),
+    'welcome',
+    ...(path === 'restore' ? ['restore'] : ['periods', 'password']),
+    'mode',
+    ...shortcut,
+    'done',
+  ];
+}
+
+export function parseOnboarding(params = {}, standalone = false) {
+  const o = {
+    flow: params.flow === 'shortcut' ? 'shortcut' : 'first',
+    path: params.path === 'restore' ? 'restore' : 'new',
+    mode: params.mode === 'shortcut' || params.mode === 'manual' ? params.mode : undefined,
+    standalone: Boolean(standalone),
+  };
+  const steps = onboardingSteps(o);
+  return { ...o, steps, step: steps.includes(params.step) ? params.step : steps[0] };
+}
+
+function toParams(o, step) {
+  return {
+    step,
+    ...(o.flow === 'shortcut' ? { flow: 'shortcut' } : {}),
+    ...(o.path === 'restore' ? { path: 'restore' } : {}),
+    ...(o.mode ? { mode: o.mode } : {}),
+  };
+}
+
+// Params for the step after this one, applying choices made on this step ({path} or {mode}).
+// null at the end.
+export function nextParams(o, choice = {}) {
+  const n = { ...o, ...choice };
+  const steps = onboardingSteps(n);
+  const next = steps[steps.indexOf(o.step) + 1];
+  return next ? toParams(n, next) : null;
+}
+
+export function backParams(o) {
+  const i = o.steps.indexOf(o.step);
+  return i > 0 ? toParams(o, o.steps[i - 1]) : null;
+}
+
+export function progress(o) {
+  const real = o.steps.filter((s) => s !== 'done');
+  return { n: real.indexOf(o.step) + 1, of: real.length };
+}
+
+// 1–3 past period start dates, far enough apart to be separate periods. Blanks are ignored.
+export function validatePeriodStarts(values, todayIso) {
+  if (values.length > MAX_STARTS) return { error: `Enter up to ${MAX_STARTS} dates.` };
+  const dates = values.map((v) => String(v ?? '').trim()).filter(Boolean);
+  if (!dates.length) return { error: 'Enter at least one start date, or skip this step.' };
+  if (dates.some((d) => !ISO.test(d))) return { error: 'One of the dates isn\'t valid.' };
+  if (dates.some((d) => d > todayIso)) return { error: "Start dates can't be in the future." };
+  const sorted = [...new Set(dates)].sort();
+  if (sorted.length !== dates.length) return { error: 'The same date is in twice.' };
+  for (let i = 1; i < sorted.length; i++) {
+    if (toDay(sorted[i]) - toDay(sorted[i - 1]) < MIN_APART) {
+      return { error: `Start dates need to be at least ${MIN_APART} days apart. Closer bleeding counts as the same period.` };
+    }
+  }
+  return { value: sorted };
+}
+
+export const applyPeriodStarts = (days, isos) => isos.reduce((acc, iso) => startPeriod(acc, iso), days);

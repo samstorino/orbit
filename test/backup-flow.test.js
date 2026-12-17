@@ -1,0 +1,196 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import {
+  summarizeState, openBackup, replaceText, verifyText, restoreFromFile, exportBackup, deliverFile,
+  changePassword, checkPassword,
+} from '../src/ui/backup-flow.js';
+import { newKeyMaterial, encryptState, BackupError } from '../src/core/backup.js';
+
+const day = (flow) => ({ flow, symptoms: [], moods: [] });
+const current = () => ({
+  v: 1,
+  days: { '2026-11-02': day('medium'), '2026-12-01': day('heavy') },
+  answers: {},
+  settings: { eventName: '🌸', alert: '1 day before', horizon: 3, factors: [], syncMode: 'shortcut' },
+  sync: { lastSentAt: '2026-12-01T09:00:00.000Z' },
+});
+const incoming = () => ({
+  v: 1,
+  days: { '2024-03-01': day('light'), '2025-06-10': day('medium'), '2026-10-05': { symptoms: ['cramps'], moods: [] } },
+  answers: { '2025-06-10': 'confirmedReal' },
+  settings: { eventName: 'P', alert: 'None', horizon: 2, factors: [], syncMode: 'manual', birthYear: 1990 },
+  sync: { lastSentAt: '2026-10-05T09:00:00.000Z', lastTrim: { mode: 'trimmed', droppedYears: [2014] } },
+});
+
+function fakeStore(state = current(), key = { old: true }) {
+  const log = [];
+  return {
+    log, state, key,
+    async loadState() { return structuredClone(this.state); },
+    async saveState(s) { log.push('saveState'); this.state = s; },
+    async loadKey() { return this.key; },
+    async saveKey(k) { log.push('saveKey'); this.key = k; },
+  };
+}
+
+test('summarizeState: logged days, years and newest log date', () => {
+  assert.deepEqual(summarizeState(incoming()), { days: 3, years: [2024, 2025, 2026], newest: '2026-10-05', periods: 2 });
+  assert.deepEqual(summarizeState({ days: {} }), { days: 0, years: [], newest: null, periods: 0 });
+});
+
+test('openBackup: real encrypted text round-trips; wrong password and junk are reported', async () => {
+  const km = await newKeyMaterial('correct horse', 1000);
+  const text = await encryptState(incoming(), km);
+  const ok = await openBackup(text, 'correct horse');
+  assert.equal(ok.ok, true);
+  assert.deepEqual(ok.summary.years, [2024, 2025, 2026]);
+  assert.equal(ok.state.settings.birthYear, 1990);
+
+  const bad = await openBackup(text, 'wrong');
+  assert.equal(bad.ok, false);
+  assert.equal(bad.error, 'wrong_password');
+  assert.match(bad.message, /password/i);
+
+  const junk = await openBackup('hello', 'x');
+  assert.equal(junk.error, 'bad_format');
+  assert.match(junk.message, /Petal backup/);
+});
+
+test('openBackup rejects decrypted data that is not a Petal state', async () => {
+  const r = await openBackup('x', 'pw', { decrypt: async () => ({ state: { hello: 1 }, years: [] }) });
+  assert.equal(r.error, 'bad_format');
+});
+
+test('replaceText names what is on the phone and what the backup has', () => {
+  const t = replaceText(summarizeState(current()), summarizeState(incoming()));
+  assert.match(t, /2 days logged on this phone \(2026\)/);
+  assert.match(t, /3 days \(2024–2026,/);
+  assert.match(t, /newest Oct 5, 2026/);
+  assert.match(replaceText(summarizeState({ days: {} }), summarizeState(incoming())), /nothing logged on this phone yet/i);
+});
+
+test('verifyText reports the newest date and years, and warns when the phone has newer logs', () => {
+  const t = verifyText(summarizeState(incoming()), summarizeState(current()));
+  assert.match(t, /newest log Oct 5, 2026/);
+  assert.match(t, /2024–2026/);
+  assert.match(t, /newer logs \(Dec 1, 2026\)/);
+  assert.doesNotMatch(verifyText(summarizeState(current()), summarizeState(current())), /newer/);
+});
+
+test('restore with the wrong password leaves existing data and key untouched', async () => {
+  const store = fakeStore();
+  const before = structuredClone(store.state);
+  const confirm = async () => { throw new Error('must not ask'); };
+  const r = await restoreFromFile({
+    store, text: 'CT1...', password: 'nope', confirm,
+    decrypt: async () => { throw new BackupError('wrong_password'); },
+    derive: async () => { throw new Error('must not derive'); },
+  });
+  assert.equal(r.error, 'wrong_password');
+  assert.deepEqual(store.log, []);
+  assert.deepEqual(store.state, before);
+  assert.deepEqual(store.key, { old: true });
+});
+
+test('restore canceled at the confirm step changes nothing', async () => {
+  const store = fakeStore();
+  let asked;
+  const r = await restoreFromFile({
+    store, text: 't', password: 'pw', confirm: async (text) => { asked = text; return false; },
+    decrypt: async () => ({ state: incoming(), years: [2024, 2025, 2026] }), derive: async () => ({}),
+  });
+  assert.equal(r.canceled, true);
+  assert.match(asked, /2 days logged on this phone/);
+  assert.deepEqual(store.log, []);
+});
+
+test('confirmed restore saves the backup state and a key from the password; keeps this phone\'s sync mode', async () => {
+  const store = fakeStore();
+  const r = await restoreFromFile({
+    store, text: 't', password: 'pw-1234', confirm: async () => true,
+    decrypt: async (text, pw) => { assert.equal(pw, 'pw-1234'); return { state: incoming(), years: [2024, 2025, 2026] }; },
+    derive: async (pw) => ({ derivedFrom: pw }),
+  });
+  assert.deepEqual(r.years, [2024, 2025, 2026]);
+  assert.deepEqual(store.log, ['saveState', 'saveKey']);
+  assert.deepEqual(store.key, { derivedFrom: 'pw-1234' });
+  assert.deepEqual(store.state.days, incoming().days);
+  assert.deepEqual(store.state.answers, incoming().answers);
+  assert.equal(store.state.settings.birthYear, 1990);
+  assert.equal(store.state.settings.syncMode, 'shortcut', "this phone's mode, not the backup's");
+  assert.deepEqual(store.state.sync, {}, 'old phone sync history dropped');
+});
+
+test('restored state gets defaults for missing fields', async () => {
+  const store = fakeStore({ v: 1, days: {}, answers: {}, settings: {}, sync: {} }, null);
+  await restoreFromFile({
+    store, text: 't', password: 'pw', confirm: async () => true,
+    decrypt: async () => ({ state: { v: 1, days: {} }, years: [] }), derive: async () => ({}),
+  });
+  assert.deepEqual(store.state.answers, {});
+  assert.equal(store.state.settings.eventName, '🌸');
+  assert.deepEqual(store.state.settings.factors, []);
+  assert.equal(store.state.settings.syncMode, 'manual');
+});
+
+test('exportBackup: encrypts with the stored key, delivers the named file, records lastExportAt', async () => {
+  const store = fakeStore();
+  const delivered = [];
+  const r = await exportBackup({
+    store, state: current(), todayIso: '2026-12-17', now: () => new Date('2026-12-17T10:00:00.000Z'),
+    askPassword: async () => { throw new Error('key is stored'); },
+    encrypt: async (s, k) => { assert.deepEqual(k, { old: true }); return `ENC(${Object.keys(s.days).length})`; },
+    deliver: async (text, name) => { delivered.push([text, name]); return 'shared'; },
+  });
+  assert.deepEqual(delivered, [['ENC(2)', 'petal-backup-2026-12-17.enc']]);
+  assert.equal(r.how, 'shared');
+  assert.equal(r.state.sync.lastExportAt, '2026-12-17T10:00:00.000Z');
+  assert.equal(r.state.sync.lastSentAt, '2026-12-01T09:00:00.000Z');
+});
+
+test('exportBackup: no key asks for the password; cancel or a canceled share records nothing', async () => {
+  const store = fakeStore(current(), null);
+  const common = { store, state: current(), todayIso: '2026-12-17', encrypt: async () => 'E', now: () => new Date() };
+  assert.equal(await exportBackup({ ...common, askPassword: async () => null, deliver: async () => 'shared' }), null);
+  assert.deepEqual(store.log, []);
+  const r = await exportBackup({ ...common, askPassword: async () => 'pw', derive: async (pw) => ({ d: pw }), deliver: async () => null });
+  assert.equal(r, null);
+  assert.deepEqual(store.key, { d: 'pw' }, 'derived key is kept for next time');
+});
+
+test('deliverFile: share sheet when files can be shared, download otherwise', async () => {
+  const calls = [];
+  const nav = { canShare: ({ files }) => files.length === 1, share: async (d) => { calls.push(['share', d.files[0].name, await d.files[0].text()]); } };
+  assert.equal(await deliverFile('DATA', 'a.enc', { nav, download: () => calls.push(['dl']) }), 'shared');
+  assert.deepEqual(calls, [['share', 'a.enc', 'DATA']]);
+
+  const aborted = { canShare: () => true, share: async () => { throw Object.assign(new Error('x'), { name: 'AbortError' }); } };
+  assert.equal(await deliverFile('D', 'a.enc', { nav: aborted, download: () => {} }), null);
+
+  const blocked = { canShare: () => true, share: async () => { throw Object.assign(new Error('x'), { name: 'NotAllowedError' }); } };
+  assert.equal(await deliverFile('D', 'a.enc', { nav: blocked, download: () => {} }), 'needs_tap');
+
+  const dl = [];
+  assert.equal(await deliverFile('D', 'a.enc', { nav: {}, download: (file) => dl.push(file.name) }), 'downloaded');
+  assert.deepEqual(dl, ['a.enc']);
+});
+
+test('checkPassword tells the current password from a wrong one', async () => {
+  const km = await newKeyMaterial('first-pass', 1000);
+  assert.equal(await checkPassword(km, 'first-pass'), true);
+  assert.equal(await checkPassword(km, 'other-pass'), false);
+});
+
+test('changePassword: validates, checks the current one, stores new key material', async () => {
+  const store = fakeStore(current(), { k: 'old' });
+  const deps = { store, derive: async (pw) => ({ k: pw }), check: async (key, pw) => pw === 'current-pw' };
+  assert.match((await changePassword({ ...deps, current: 'current-pw', next: 'short', confirm: 'short' })).error, /8/);
+  assert.match((await changePassword({ ...deps, current: 'wrong-pw!', next: 'newpass-1', confirm: 'newpass-1' })).error, /current password/);
+  assert.deepEqual(store.log, []);
+  assert.deepEqual(await changePassword({ ...deps, current: 'current-pw', next: 'newpass-1', confirm: 'newpass-1' }), { ok: true });
+  assert.deepEqual(store.key, { k: 'newpass-1' });
+
+  const noKey = fakeStore(current(), null);
+  const r = await changePassword({ store: noKey, derive: async (pw) => ({ k: pw }), check: async () => false, current: '', next: 'newpass-2', confirm: 'newpass-2' });
+  assert.deepEqual(r, { ok: true }, 'no stored key: nothing to check against');
+});
