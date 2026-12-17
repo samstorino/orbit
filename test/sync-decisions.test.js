@@ -38,17 +38,15 @@ test('syncModeOf: manual unless the Shortcut was set up', () => {
   assert.equal(syncModeOf({}), 'manual');
 });
 
-test('syncGate: skip, manual, no key, fewer periods, send', () => {
-  const base = { change: 'period', mode: 'shortcut', hasKey: true, periodCount: 7, lastSentPeriodCount: 7 };
+test('syncGate: skip, manual, no key, send (no period-count guard)', () => {
+  const base = { change: 'period', mode: 'shortcut', hasKey: true };
   assert.equal(syncGate({ ...base, change: 'tags' }), 'skip');
   assert.equal(syncGate({ ...base, mode: 'manual' }), 'manual');
   assert.equal(syncGate({ ...base, mode: 'manual', change: 'backupNow' }), 'manual');
   assert.equal(syncGate({ ...base, hasKey: false }), 'no_key', 'never derive a key behind an automatic sync');
   assert.equal(syncGate({ ...base, hasKey: false, change: 'backupNow' }), 'no_key');
-  assert.equal(syncGate({ ...base, periodCount: 2 }), 'fewer_periods', 'automatic sync never shrinks the backup');
-  assert.equal(syncGate({ ...base, periodCount: 2, change: 'backupNow' }), 'confirm_fewer');
-  assert.equal(syncGate({ ...base, periodCount: 8 }), 'send');
-  assert.equal(syncGate({ ...base, lastSentPeriodCount: undefined, periodCount: 0 }), 'send');
+  assert.equal(syncGate(base), 'send');
+  assert.equal(syncGate({ ...base, change: 'backupNow' }), 'send');
 });
 
 test('trimNotice: calendar-only wins; dropped years listed; none otherwise', () => {
@@ -78,8 +76,8 @@ test('calendarEvents: while late, upcoming[0] is omitted', () => {
 test('applySyncResult: records lastSentAt and the trim, without mutating the input', () => {
   const state = { v: 1, days: {}, sync: { lastChangeAt: 'x', lastTrim: { mode: 'full', droppedYears: [2010] } } };
   const now = '2026-12-17T09:00:00.000Z';
-  const a = applySyncResult(state, { mode: 'full', droppedYears: [] }, now, 6);
-  assert.deepEqual(a.sync, { lastChangeAt: 'x', lastSentAt: now, lastSentPeriodCount: 6 });
+  const a = applySyncResult(state, { mode: 'full', droppedYears: [] }, now);
+  assert.deepEqual(a.sync, { lastChangeAt: 'x', lastSentAt: now });
   const b = applySyncResult(state, { mode: 'calendar-only', droppedYears: [] }, now);
   assert.deepEqual(b.sync.lastTrim, { mode: 'calendar-only', droppedYears: [] });
   const c = applySyncResult(state, { mode: 'full', droppedYears: [2012] }, now);

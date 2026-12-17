@@ -3,7 +3,6 @@
 import { todayIso } from '../core/dates.js';
 import { shouldSync } from '../core/sync.js';
 import { newKeyMaterial } from '../core/backup.js';
-import { buildPeriods } from '../core/periods.js';
 import * as db from '../store/db.js';
 import { APP_VERSION } from '../version.js';
 import { predictFromState, pruneAnswers } from './model.js';
@@ -13,7 +12,8 @@ import { askPassword, esc, icon, openSheet, toast } from './dom.js';
 import './home.js';
 import './placeholders.js';
 // Task 9 screens go here, after placeholders.js, so they replace them:
-// import './calendar.js'; import './log.js';
+import './calendar.js';
+import './log.js';
 import './settings.js';
 import './onboarding.js';
 import { isFirstRun } from './onboarding-model.js';
@@ -39,11 +39,7 @@ async function pickStore() {
   if (seed && isDev) {
     const { seedState } = await import('./dev-seed.js');
     const s = seedState(seed, todayIso());
-    if (s) {
-      // &lastsent=N: pretend the last sent backup held N periods (exercises the fewer-periods guard).
-      if (url.searchParams.has('lastsent')) s.sync.lastSentPeriodCount = Number(url.searchParams.get('lastsent'));
-      return { store: memoryStore(s, { noKey: url.searchParams.has('nokey') }), dev: seed };
-    }
+    if (s) return { store: memoryStore(s, { noKey: url.searchParams.has('nokey') }), dev: seed };
   } else if (url.searchParams.has('seed')) {
     url.searchParams.delete('seed'); // ignored outside localhost
     history.replaceState(null, '', url);
@@ -69,9 +65,17 @@ async function boot() {
   // iOS can refuse a shortcuts:// navigation that doesn't come straight from a tap (we get here
   // after several awaits). If the page is still showing 1.5 s later, offer a real button.
   function openSyncLink(url) {
+    let left = false;
+    const onLeave = () => { left = true; };
+    const onHidden = () => { if (document.visibilityState === 'hidden') left = true; };
+    window.addEventListener('pagehide', onLeave, { once: true });
+    document.addEventListener('visibilitychange', onHidden);
     location.href = url;
     setTimeout(() => {
-      if (document.visibilityState !== 'visible') return;
+      window.removeEventListener('pagehide', onLeave);
+      document.removeEventListener('visibilitychange', onHidden);
+      // Shortcuts opened (even briefly): the link worked, so no fallback button.
+      if (left || document.visibilityState !== 'visible') return;
       openSheet({
         title: 'Send to Petal Sync',
         body: '<p>Tap to open Petal Sync and finish the backup.</p>' +
@@ -110,31 +114,18 @@ async function boot() {
       (change === 'backupNow' ? 'entering your password instead replaces the backup in iCloud with what is on this phone.' : 'nothing was sent.'), buttons);
   }
 
-  const periodCounts = () => [buildPeriods(state.days ?? {}).periods.length, state.sync?.lastSentPeriodCount];
-
-  async function sync(change = 'backupNow', opts = {}) {
+  async function sync(change = 'backupNow') {
     let r;
     try {
-      r = await triggerSync(change, model.prediction, opts);
+      r = await triggerSync(change, model.prediction);
     } catch (e) {
       console.error(e);
       toast("Couldn't start the backup. Try again from Settings.");
       return;
     }
-    const [now, last] = periodCounts();
     switch (r.outcome) {
       case 'sent': state = r.state; refresh(); break;
       case 'no_key': restoreOrSetup(change); break;
-      case 'fewer_periods':
-        choice('Backup not sent', `This phone has ${now} periods but your last backup had ${last}, so Petal didn't replace it. ` +
-          'If data is missing, restore your backup. If you deleted periods on purpose, use Back up now in Settings.',
-        [{ label: 'Restore from backup', run: () => ctx().action('restore') }, { label: 'Export backup', run: () => ctx().action('export') }]);
-        break;
-      case 'confirm_fewer':
-        choice('Send a smaller backup?', `Your last backup had ${last} periods; this phone has ${now}. Sending replaces that backup.`,
-          [{ label: 'Send anyway', run: () => sync('backupNow', { confirmed: true }) },
-            { label: 'Restore from backup', run: () => ctx().action('restore') }]);
-        break;
       case 'manual': if (change === 'backupNow') ctx().action('export'); break;
       default: break;
     }
@@ -152,7 +143,8 @@ async function boot() {
   const navigate = (name, params) => { location.hash = routeHash(name, params); };
   const ctx = () => ({
     state, model, today: model.today, todayIso: today, commit, sync, navigate, dev, version: APP_VERSION, store,
-    back: () => navigate(lastTab),
+    // Closing a sheet returns to the tab as it was (e.g. the calendar's month and selected day).
+    back: () => navigate(lastTab, current?.name === lastTab ? current.params : {}),
     action: (name, ...args) => {
       const fn = getAction(name);
       return fn ? fn(ctx(), ...args) : toast('Not available yet.');

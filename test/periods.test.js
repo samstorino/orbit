@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { buildPeriods, startPeriod, endPeriod, answersToDays } from '../src/core/periods.js';
+import { buildPeriods, startPeriod, endPeriod, endDateProblem, answersToDays } from '../src/core/periods.js';
 import { toDay } from '../src/core/dates.js';
 
 const flow = (flowType = 'medium') => ({ flow: flowType, symptoms: [], moods: [] });
@@ -135,4 +135,14 @@ test('end marker on a spotting day still closes the period', () => {
   const out = endPeriod(days, '2026-03-11');
   assert.equal(out['2026-03-11'].flow, 'spotting');
   assert.equal(buildPeriods(out).periods[0].closed, true);
+});
+
+test('endDateProblem: before the last logged flow day, outside the current period, or fine', () => {
+  const days = build({ '2026-03-10': 'medium', '2026-03-11': 'heavy', '2026-03-12': 'light' });
+  assert.equal(endDateProblem(days, '2026-03-11'), 'before_last_flow');
+  assert.equal(endDateProblem(days, '2026-03-12'), null);
+  assert.equal(endDateProblem(days, '2026-03-14'), null, 'within the 2-day slack');
+  assert.equal(endDateProblem(days, '2026-03-15'), 'outside');
+  assert.equal(endDateProblem(days, '2026-03-09'), 'outside', 'before the period started');
+  assert.equal(endDateProblem({}, '2026-03-12'), 'outside', 'no period at all');
 });

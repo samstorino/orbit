@@ -52,6 +52,18 @@ export function startPeriod(days, iso) {
   return { ...days, [iso]: { ...emptyDay(), ...days[iso], flow: 'unspecified' } };
 }
 
+// Why iso can't end the latest period, or null if it can:
+//   'before_last_flow'  earlier than the last logged period day
+//   'outside'           no period, before it started, or more than 2 days after its last flow day
+export function endDateProblem(days, iso) {
+  const day = toDay(iso);
+  const { periods } = buildPeriods(days);
+  const open = periods[periods.length - 1];
+  if (!open || day < open.start || day - open.end > OPEN_PERIOD_SLACK) return 'outside';
+  if (day < open.end) return 'before_last_flow';
+  return null;
+}
+
 // Records iso as the last day of the latest period: fills unlogged days up to it with
 // 'unspecified' (never an invented intensity) and moves the periodEnd marker there.
 // Returns `days` itself when nothing would change.

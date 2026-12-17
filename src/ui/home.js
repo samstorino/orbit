@@ -1,6 +1,6 @@
 // Today screen (design/v2/variant-1.html "Home" frames). Copy and state logic live in the pure
 // home-model.js; this file only draws it and wires the buttons.
-import { startPeriod, endPeriod } from '../core/periods.js';
+import { startPeriod, endPeriod, endDateProblem } from '../core/periods.js';
 import { registerRoute } from './registry.js';
 import { homeModel } from './home-model.js';
 import { retagAsSpotting } from './model.js';
@@ -66,8 +66,9 @@ function handlers(ctx, rerender) {
   const { state } = ctx;
   const answer = (start, value) => ctx.commit({ ...state, answers: { ...state.answers, [start]: value } }, 'answer');
   const endOn = async (iso) => {
+    if (endDateProblem(state.days, iso) === 'outside') return toast("That's not within your current period.");
     const days = endPeriod(state.days, iso);
-    if (days === state.days) return; // nothing changed: no toast, no sync
+    if (days === state.days) return; // already recorded: no toast, no sync
     toast('Period end saved.');
     await ctx.commit({ ...state, days }, 'period');
   };
@@ -75,7 +76,11 @@ function handlers(ctx, rerender) {
     logPeriod: () => logPeriodSheet(ctx),
     endToday: () => endOn(ctx.todayIso),
     endOther: async () => {
-      const iso = await pickDate({ title: 'Period ended', text: 'Pick the last day you bled.', max: ctx.todayIso });
+      const iso = await pickDate({
+        title: 'Period ended', text: 'Pick the last day you bled.', max: ctx.todayIso,
+        validate: (v) => (endDateProblem(state.days, v) === 'before_last_flow'
+          ? 'Pick a day on or after your last logged period day.' : null),
+      });
       if (iso) endOn(iso);
     },
     settings: () => ctx.navigate('settings'),
