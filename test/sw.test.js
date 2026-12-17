@@ -17,3 +17,16 @@ test('service worker precaches every app file (dev seed excluded) and nothing mi
   assert.ok(!listed.includes('src/ui/dev-seed.js'));
   for (const f of listed.filter((x) => x !== './')) assert.ok(existsSync(join(root, f)), `listed but missing: ${f}`);
 });
+
+test('sw.js carries APP_VERSION literally, so a release changes its bytes and installed apps update', async () => {
+  const { APP_VERSION } = await import('../src/version.js');
+  assert.equal(sw.match(/const VERSION = '([^']+)';/)?.[1], APP_VERSION);
+  const app = readFileSync(join(root, 'src/ui/app.js'), 'utf8');
+  assert.match(app, /register\('\.\/sw\.js'\)/, 'registered without a query string');
+  assert.match(sw, /cache: 'reload'/, 'precache bypasses the HTTP cache');
+});
+
+test('only scope-root and index.html navigations get the app shell', () => {
+  assert.match(sw, /isShell/);
+  assert.doesNotMatch(sw, /req\.mode === 'navigate' \? caches\.match\('\.\/'/);
+});
