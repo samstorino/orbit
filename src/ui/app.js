@@ -97,13 +97,13 @@ async function boot() {
       `${t.route === active ? ' aria-current="page"' : ''}>${icon(t.icon, 26)}${t.label}</a>`).join('');
   }
 
-  function drawScreen(name) {
+  function drawScreen(name, params = {}) {
     current?.cleanup?.();
     const route = getRoute(name) ?? getRoute('home');
     const fresh = document.createElement('main');
     screen.replaceWith(fresh);
     screen = fresh;
-    current = { name, cleanup: route.render(screen, ctx(), {}) };
+    current = { name, params, cleanup: route.render(screen, ctx(), params) };
     drawTabs(name);
   }
 
@@ -118,14 +118,14 @@ async function boot() {
     }
     if (sheet) { const s = sheet; sheet = null; s.cleanup?.(); }
     lastTab = def ? name : 'home';
-    drawScreen(lastTab);
+    drawScreen(lastTab, def ? params : {});
     window.scrollTo(0, 0);
   }
 
   // Re-render the visible tab with fresh state (keeps an open sheet open).
   function refresh() {
     model = predictFromState(state, today);
-    drawScreen(current?.name ?? lastTab);
+    drawScreen(current?.name ?? lastTab, current?.params);
   }
 
   document.addEventListener('visibilitychange', () => {

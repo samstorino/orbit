@@ -1,8 +1,10 @@
 // Extension points for screens. No imports, so any screen module can register itself.
 //
-//   registerRoute(name, { render(root, ctx), sheet?: boolean, tab?: string })
-//     render() draws into `root` (a fresh element) and may return a cleanup function.
-//     sheet: true routes (e.g. 'log') draw over the current tab as a bottom sheet.
+//   registerRoute(name, { render(root, ctx, params), sheet?: boolean })
+//     render() draws into `root` (a fresh <main>; set root.className = 'screen ...') and may return
+//     a cleanup function. params come from the hash (#/log?date=2027-01-08).
+//     sheet: true routes (e.g. 'log') get root = null and open their own sheet (dom.js openSheet)
+//     over the current tab; call ctx.back() when it closes.
 //   registerAction(name, fn(ctx, ...args)) — shared commands, e.g. 'export' (Settings, Task 9).
 //
 // ctx (built by app.js):
