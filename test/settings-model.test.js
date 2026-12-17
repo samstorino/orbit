@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
   ALERTS, HORIZONS, syncModeOf, editSetting, setSyncMode, validatePassword,
-  activeFactor, startFactor, endFactor, factorSummary, backupStatus, exportFileName, yearsText,
+  activeFactor, startFactor, needsFirstSyncConfirm, endFactor, factorSummary, backupStatus, exportFileName, yearsText,
 } from '../src/ui/settings-model.js';
 
 const base = () => ({
@@ -131,6 +131,12 @@ test('backup status, manual mode: last export', () => {
   const s = base();
   s.sync = { lastExportAt: '2026-12-01T20:00:00' };
   assert.match(backupStatus(s).detail, /^Last exported Dec 1, 2026/);
+});
+
+test('first Shortcut sync from this phone needs a confirm (it overwrites the iCloud backup)', () => {
+  assert.equal(needsFirstSyncConfirm(base()), true);
+  assert.equal(needsFirstSyncConfirm({ ...base(), sync: { lastSentAt: '2026-12-01T09:00:00Z' } }), false);
+  assert.equal(needsFirstSyncConfirm({ ...base(), sync: { restoredAt: '2026-12-01T09:00:00Z' } }), false, 'data came from the backup');
 });
 
 test('export file name and year ranges', () => {

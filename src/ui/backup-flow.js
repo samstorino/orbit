@@ -53,9 +53,10 @@ export function verifyText(backup, phone) {
   return head + behind;
 }
 
-// Fill in anything an older backup lacks. Sync mode belongs to this phone (the Shortcut setup is
-// per device); the backup's sync history described the old phone, so it starts empty.
-function normalize(incoming, phoneState) {
+// Fill in anything an older backup lacks. The backup's settings come back as they were, sync mode
+// included. Its sync history described the old phone, so only restoredAt is kept (the data now
+// matches a backup, so the first sync from here needs no overwrite confirm).
+function normalize(incoming, nowIso) {
   const d = defaultState();
   return {
     ...d,
@@ -63,20 +64,22 @@ function normalize(incoming, phoneState) {
     v: 1,
     days: incoming.days ?? {},
     answers: incoming.answers ?? {},
-    settings: { ...d.settings, ...incoming.settings, factors: incoming.settings?.factors ?? [], syncMode: syncModeOf(phoneState) },
-    sync: {},
+    settings: { ...d.settings, ...incoming.settings, factors: incoming.settings?.factors ?? [], syncMode: syncModeOf(incoming) },
+    sync: { restoredAt: nowIso },
   };
 }
 
 // Restore handler. Nothing is written unless the password opens the file and confirm() says yes.
 // → { state, years } | { error, message } | { canceled: true }
-export async function restoreFromFile({ store, text, password, confirm, decrypt = decryptBackup, derive = newKeyMaterial }) {
+export async function restoreFromFile({
+  store, text, password, confirm, decrypt = decryptBackup, derive = newKeyMaterial, now = () => new Date(),
+}) {
   const opened = await openBackup(text, password, { decrypt });
   if (!opened.ok) return { error: opened.error, message: opened.message };
   const phone = await store.loadState();
   if (!(await confirm(replaceText(summarizeState(phone), opened.summary), opened))) return { canceled: true };
   const key = await derive(password); // slow; do it before writing anything
-  const state = normalize(opened.state, phone);
+  const state = normalize(opened.state, now().toISOString());
   await store.saveState(state);
   await store.saveKey(key);
   return { state, years: opened.years };

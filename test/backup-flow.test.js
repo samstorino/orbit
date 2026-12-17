@@ -104,7 +104,7 @@ test('restore canceled at the confirm step changes nothing', async () => {
   assert.deepEqual(store.log, []);
 });
 
-test('confirmed restore saves the backup state and a key from the password; keeps this phone\'s sync mode', async () => {
+test('confirmed restore saves the backup state and a key from the password', async () => {
   const store = fakeStore();
   const r = await restoreFromFile({
     store, text: 't', password: 'pw-1234', confirm: async () => true,
@@ -117,8 +117,8 @@ test('confirmed restore saves the backup state and a key from the password; keep
   assert.deepEqual(store.state.days, incoming().days);
   assert.deepEqual(store.state.answers, incoming().answers);
   assert.equal(store.state.settings.birthYear, 1990);
-  assert.equal(store.state.settings.syncMode, 'shortcut', "this phone's mode, not the backup's");
-  assert.deepEqual(store.state.sync, {}, 'old phone sync history dropped');
+  assert.equal(store.state.settings.syncMode, 'manual', "the backup's settings, sync mode included");
+  assert.deepEqual(Object.keys(store.state.sync), ['restoredAt'], 'old phone sync history dropped');
 });
 
 test('restored state gets defaults for missing fields', async () => {
@@ -131,6 +131,14 @@ test('restored state gets defaults for missing fields', async () => {
   assert.equal(store.state.settings.eventName, '🌸');
   assert.deepEqual(store.state.settings.factors, []);
   assert.equal(store.state.settings.syncMode, 'manual');
+});
+
+test('a backup made in Shortcut mode restores Shortcut mode', async () => {
+  const store = fakeStore({ v: 1, days: {}, answers: {}, settings: {}, sync: {} }, null);
+  const inc = incoming();
+  inc.settings.syncMode = 'shortcut';
+  await restoreFromFile({ store, text: 't', password: 'pw', confirm: async () => true, decrypt: async () => ({ state: inc, years: [] }), derive: async () => ({}) });
+  assert.equal(store.state.settings.syncMode, 'shortcut');
 });
 
 test('exportBackup: encrypts with the stored key, delivers the named file, records lastExportAt', async () => {

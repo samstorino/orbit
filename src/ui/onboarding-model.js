@@ -15,9 +15,11 @@ const MAX_STARTS = 3;
 
 export const isFirstRun = (state, key) => !key && Object.keys(state?.days ?? {}).length === 0;
 
-export function onboardingSteps({ flow = 'first', standalone, path = 'new', mode } = {}) {
+// empty: this phone has no logged periods (new or wiped phone). Shortcut setup then offers a
+// restore first, before the first sync can overwrite the iCloud backup.
+export function onboardingSteps({ flow = 'first', standalone, path = 'new', mode, empty = false } = {}) {
   const shortcut = mode === 'shortcut' ? SHORTCUT_STEPS : [];
-  if (flow === 'shortcut') return [...SHORTCUT_STEPS, 'done'];
+  if (flow === 'shortcut') return [...(empty ? ['restoreOffer'] : []), ...SHORTCUT_STEPS, 'done'];
   return [
     ...(standalone ? [] : ['install']),
     'welcome',
@@ -28,8 +30,9 @@ export function onboardingSteps({ flow = 'first', standalone, path = 'new', mode
   ];
 }
 
-export function parseOnboarding(params = {}, standalone = false) {
+export function parseOnboarding(params = {}, standalone = false, { empty = false } = {}) {
   const o = {
+    empty: Boolean(empty),
     flow: params.flow === 'shortcut' ? 'shortcut' : 'first',
     path: params.path === 'restore' ? 'restore' : 'new',
     mode: params.mode === 'shortcut' || params.mode === 'manual' ? params.mode : undefined,

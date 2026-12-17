@@ -28,6 +28,11 @@ test('steps: restore path replaces dates + password with the restore step', () =
     ['welcome', 'restore', 'mode', 'shortcut', 'allowDelete', 'testSync', 'calendar', 'done']);
 });
 
+test('steps: Shortcut setup on a phone with no periods offers Restore first', () => {
+  assert.deepEqual(onboardingSteps({ flow: 'shortcut', empty: true }), ['restoreOffer', 'shortcut', 'allowDelete', 'testSync', 'calendar', 'done']);
+  assert.equal(parseOnboarding({ flow: 'shortcut' }, true, { empty: true }).step, 'restoreOffer');
+});
+
 test('steps: the Settings entry runs only the Shortcut setup', () => {
   assert.deepEqual(onboardingSteps({ flow: 'shortcut', standalone: false }), ['shortcut', 'allowDelete', 'testSync', 'calendar', 'done']);
 });

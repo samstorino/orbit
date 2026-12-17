@@ -25,6 +25,11 @@ const withSettings = (state, patch) => {
   return { ...state, settings };
 };
 
+// The first Petal Sync from this phone overwrites whatever backup.enc is in iCloud, so it needs an
+// explicit confirm. Not needed once this phone has sent, or when its data came from a restore.
+export const needsFirstSyncConfirm = (state) => !state?.sync?.lastSentAt && !state?.sync?.restoredAt;
+export const FIRST_SYNC_WARNING = "This will replace any existing Petal backup in iCloud with what's on this phone.";
+
 export function setSyncMode(state, mode) {
   if (mode !== 'shortcut' && mode !== 'manual') throw new Error(`unknown sync mode ${mode}`);
   return withSettings(state, { syncMode: mode });
