@@ -426,3 +426,44 @@ test('estimated (filled-in) periods are not period-length samples, so the stated
   const logged = [{ start: 184, end: 186 }]; // one real 3-day period: (2·7 + 3) / 3 = 5.67 → 6
   assert.equal(estimatePeriodLength([...est, ...logged], 200, 7), 6);
 });
+
+// ---------- fertile windows for upcoming cycles (§2.8 offsets, anchored on each predicted start) ----------
+
+const relFert = (p) => p.upcoming.map((u) => u.fertility && [
+  u.fertility.ovulation - u.start,
+  ...u.fertility.likely.map((x) => x - u.start),
+  ...u.fertility.possible.map((x) => x - u.start),
+]);
+
+test('upcoming cycles: each predicted start gets the same ovulation offset and bands as the current cycle', () => {
+  const { p, last } = scenario(H4, 10); // due 28, offset 13 → ovulation on cycle day 16; u = 4
+  assert.equal(p.fertility.ovulation - last, 15);
+  assert.deepEqual(relFert(p), [[15, 10, 15, 6, 19], [15, 10, 15, 6, 19], [15, 10, 15, 6, 19]]);
+  const n = scenario([], 0).p; // no history: due 29, offset 13, u = 7 (matches §5 #1)
+  assert.deepEqual(relFert(n), [[16, 11, 16, 4, 23], [16, 11, 16, 4, 23], [16, 11, 16, 4, 23]]);
+});
+
+test('upcoming cycles: no fertile window when the current one is hidden for the person (variable, postpartum, wide spread)', () => {
+  const v = scenario([35, 48, 29, 62, 40, 33, 55, 38], 0).p; // variable label
+  assert.equal(v.upcoming.length, 3);
+  assert.deepEqual(relFert(v), [null, null, null]);
+  const s = scenario(H4, 10);
+  const pp = predict(s.periods, s.today, {}, { factors: [{ type: 'postpartum', from: s.startOf(11) + 5 }] });
+  assert.deepEqual(relFert(pp), [null, null, null]);
+  const wide = predict(s.periods.slice(-1), s.periods.at(-1).start + 2, {}, { sigma0: 8 }); // s_ov > 6
+  assert.equal(wide.fertility, null);
+  assert.deepEqual(relFert(wide), [null, null, null]);
+});
+
+test('upcoming cycles: late hides only this cycle\'s ovulation; later cycles keep theirs', () => {
+  const { p } = scenario(H4, 33);
+  assert.equal(p.status, 'late');
+  assert.equal(p.fertility, null);
+  assert.deepEqual(relFert(p), [[15, 10, 15, 6, 19], [15, 10, 15, 6, 19], [15, 10, 15, 6, 19]]);
+});
+
+test('no upcoming periods → no upcoming fertile windows (very_late, no_prediction, paused)', () => {
+  for (const d of [50, 95]) assert.deepEqual(scenario(H4, d).p.upcoming, []);
+  const s = scenario(H4, 10);
+  assert.deepEqual(predict(s.periods, s.today, {}, { factors: [{ type: 'contraception', from: s.last }] }).upcoming, []);
+});

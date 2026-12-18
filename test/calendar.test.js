@@ -78,7 +78,8 @@ test('calendarMonth on track: logged, predicted with most likely start, fertile,
   assert.equal(at('2027-01-15').kind, 'pred-ml');
   assert.equal(at('2027-01-11').kind, 'pred');
   assert.equal(at('2027-01-18').kind, 'pred');
-  assert.equal(at('2027-01-19').kind, '');
+  assert.equal(at('2027-01-19').kind, 'pred'); // last day of the predicted span Jan 15 – 19
+  assert.equal(at('2027-01-20').kind, '');
   assert.equal(at(TODAY).today, true);
   assert.equal(at(TODAY).tagged, true); // seed has Bloating, Tender breasts, Calm today
   assert.equal(at('2027-01-07').tagged, false);
@@ -100,14 +101,15 @@ test('calendarMonth: no prev before the 2-year floor, no next after the last pre
   assert.equal(calendarMonth(c, '2030-01').month, '2027-03');
 });
 
-test('late: today onward in the late range is grey dotted, no fertile days', () => {
+test('late: today onward in the late range is grey dotted, no fertile days this cycle', () => {
   const m = calendarMonth(seed('late'), '2027-01');
   const at = (iso) => m.cells.find((c) => c.iso === iso);
   assert.equal(at('2027-01-08').kind, 'late');
   assert.equal(at('2027-01-09').kind, 'late');
   assert.equal(at('2027-01-07').kind, '');
-  assert.equal(m.fertile, false);
-  assert.ok(!m.cells.some((c) => ['fert', 'poss', 'ov'].includes(c.kind)));
+  // This cycle's ovulation is unknown once late; the cycle after the overdue period has its own.
+  const next = seed('late').prediction.upcoming[0].start;
+  assert.ok(!m.cells.some((c) => c.day < next && ['fert', 'poss', 'ov'].includes(c.kind)));
 });
 
 test('cellKind: spotting-only days show as spotting, never as a period', () => {
@@ -147,7 +149,7 @@ test('dayInfo: logged period day, fertile day, predicted day', () => {
 
   const ml = dayInfo(c, D('2027-01-15'));
   assert.equal(ml.title, 'Fri, Jan 15');
-  assert.deepEqual(ml.lines, ['Next period most likely starts (est.)']);
+  assert.deepEqual(ml.lines, ['Predicted period · most likely start (est.)', 'Could start Jan 11 – 18']);
   assert.equal(ml.canLog, false);
 });
 
@@ -160,8 +162,8 @@ test('dayInfo: spotting and late days', () => {
 });
 
 test('dayInfo: a future day between predicted periods names the next one', () => {
-  const i = dayInfo(seed('on_track'), D('2027-01-25'));
-  assert.deepEqual(i.lines, ['Next period most likely Feb 12 (est.)']);
+  const i = dayInfo(seed('on_track'), D('2027-02-05'));
+  assert.deepEqual(i.lines, ['Luteal phase (est.) · Next period most likely Feb 12']);
 });
 
 test('calendarMonth: prev/next across the year boundary', () => {
@@ -218,4 +220,160 @@ test('togglePeriodDay across a month boundary builds one period; isPeriodDay', (
   assert.equal(isPeriodDay({ flow: 'spotting' }), false);
   assert.equal(isPeriodDay(undefined), false);
   assert.equal(isPeriodDay({ flow: 'light' }), true);
+});
+
+// ---------- future cycles: predicted start, fertile window, ovulation ----------
+
+// The owner's case: one period logged Dec 15 – 17 from a fresh install, viewed on Dec 17.
+// Predicted starts Jan 13 (Jan 6 – 20), Feb 11 (Feb 1 – 21), Mar 12 (Feb 27 – Mar 25), period 5 days.
+const OWNER_TODAY = '2026-12-17';
+function ownerState(extra = {}) {
+  const st = seedState('no_data', OWNER_TODAY, NOW);
+  for (const iso of ['2026-12-15', '2026-12-16', '2026-12-17']) st.days[iso] = { flow: 'medium', symptoms: [], moods: [] };
+  Object.assign(st.settings, extra);
+  return st;
+}
+const ownerCtx = (st = ownerState(), today = OWNER_TODAY) => ({ state: st, ...predictFromState(st, today) });
+const kindsOf = (m) => Object.fromEntries(m.cells.map((c) => [c.iso, c.kind]));
+
+test('calendarMonth two cycles ahead: predicted start stands out, then the estimated fertile window and ovulation', () => {
+  const c = ownerCtx();
+  const m = calendarMonth(c, '2027-02');
+  const k = kindsOf(m);
+  assert.equal(k['2027-02-11'], 'pred-ml', 'most likely start of the 2nd predicted period');
+  for (const iso of ['2027-02-12', '2027-02-13', '2027-02-14', '2027-02-15']) assert.equal(k[iso], 'pred', iso);
+  assert.equal(k['2027-02-10'], '', 'range of later periods is in the panel, not the grid');
+  assert.equal(k['2027-02-16'], 'poss');
+  assert.equal(k['2027-02-22'], 'fert');
+  assert.equal(k['2027-02-26'], 'fert');
+  assert.equal(k['2027-02-27'], 'ov');
+  assert.equal(k['2027-02-05'], 'poss', "end of the cycle starting Jan 13's possible band");
+  assert.equal(k['2027-02-06'], '');
+  assert.equal(m.fertile, true, 'fertile note shows');
+
+  const jan = kindsOf(calendarMonth(c, '2027-01'));
+  assert.equal(jan['2027-01-13'], 'pred-ml');
+  assert.equal(jan['2027-01-06'], 'pred', 'first period still shows its range');
+  assert.equal(jan['2027-01-24'], 'fert');
+  assert.equal(jan['2027-01-29'], 'ov');
+
+  const mar = calendarMonth(c, '2027-03');
+  assert.equal(mar.next, null, 'browsing stops at the last predicted period');
+  const mk = kindsOf(mar);
+  assert.equal(mk['2027-03-12'], 'pred-ml');
+  assert.equal(mk['2027-03-28'], 'ov');
+  assert.equal(mar.fertile, true);
+});
+
+test('future predicted days match the events sent to the phone calendar', async () => {
+  const { calendarEvents } = await import('../src/core/sync.js');
+  for (const [st, today] of [[ownerState(), OWNER_TODAY], [seedState('late', TODAY, NOW), TODAY]]) {
+    const c = ownerCtx(st, today);
+    const p = c.prediction;
+    for (const u of calendarEvents(p, 3).filter((x) => x !== p.upcoming[0])) {
+      for (let d = u.start; d < u.start + p.periodLen; d++) {
+        assert.ok(['pred-ml', 'pred'].includes(cellKind(d, c)), `${fromDay(d)} is a predicted day`);
+      }
+      assert.equal(cellKind(u.start, c), 'pred-ml');
+      assert.equal(cellKind(u.start - 1, c) === 'pred', false, 'nothing predicted before a later start');
+    }
+  }
+});
+
+test('first predicted period covers its whole predicted span, even past a narrow range', () => {
+  const c = seed('on_track'); // Jan 15, range Jan 11 – 18, period 5 days → Jan 15 – 19 is sent
+  assert.equal(cellKind(D('2027-01-19'), c), 'pred');
+  assert.equal(cellKind(D('2027-01-20'), c), '');
+});
+
+test('late: the overdue cycle has no fertile band, later cycles keep theirs', () => {
+  const c = seed('late'); // last start Dec 4, 35 days in
+  const p = c.prediction;
+  assert.equal(p.fertility, null);
+  const u1 = p.upcoming[1];
+  assert.equal(cellKind(u1.start, c), 'pred-ml');
+  assert.equal(cellKind(u1.fertility.ovulation, c), 'ov');
+  assert.equal(calendarMonth(c, '2027-01').cells.some((x) => x.day < p.upcoming[0].start && ['fert', 'poss', 'ov'].includes(x.kind)), false);
+});
+
+test('irregular history: later periods still show their start, but no fertile days in any cycle', () => {
+  const st = seedState('no_data', TODAY, NOW);
+  let s = D('2026-04-01');
+  for (const len of [35, 48, 29, 62, 40, 33, 55, 38, 0]) {
+    for (let i = 0; i < 4; i++) st.days[fromDay(s + i)] = { flow: 'medium', symptoms: [], moods: [] };
+    s += len;
+  }
+  const today = fromDay(s - 38 + 5);
+  const c = ownerCtx(st, today);
+  assert.equal(c.prediction.label, 'variable');
+  const months = [];
+  for (let m = calendarMonth(c, today.slice(0, 7)); m; m = m.next && calendarMonth(c, m.next)) months.push(m);
+  assert.ok(months.length >= 3);
+  assert.ok(months.every((m) => !m.fertile && !m.cells.some((x) => ['fert', 'poss', 'ov'].includes(x.kind))));
+  assert.ok(months.some((m) => m.cells.some((x) => x.kind === 'pred-ml' && x.day === c.prediction.upcoming[2].start)));
+  const between = c.prediction.upcoming[1].start + c.prediction.periodLen + 1;
+  assert.equal(cellKind(between, c), '');
+  assert.match(dayInfo(c, between).lines[0], /^Next period most likely \w{3} \d+ \(est\.\)$/, 'no phase name');
+});
+
+test('no_prediction and paused: no predicted or fertile days ahead', () => {
+  for (const name of ['no_prediction', 'paused']) {
+    const c = seed(name);
+    for (const mo of ['2027-01', '2027-02']) {
+      const m = calendarMonth(c, mo);
+      assert.ok(m.cells.every((x) => !['pred', 'pred-ml', 'fert', 'poss', 'ov', 'late'].includes(x.kind)), `${name} ${mo}`);
+      assert.equal(m.fertile, false);
+    }
+  }
+});
+
+test('cell precedence: logged > spotting > predicted start > predicted > ovulation > fertile > possible', async () => {
+  const { dayKind } = await import('../src/ui/home-model.js');
+  const X = D('2027-03-10');
+  const prediction = (over) => ({
+    status: 'on_track', periodLen: 5, fertility: null, phase: null,
+    upcoming: [{ start: X - 40, earliest: X - 42, latest: X - 38, length: 5, fertility: null }, ...over],
+  });
+  const ctx = (days, up, fertility = null) => ({
+    state: { days }, today: D(TODAY), periods: [{ start: D('2026-12-17'), end: D('2026-12-21') }],
+    prediction: { ...prediction(up), fertility },
+  });
+  const win = (ov) => ({ ovulation: ov, likely: [ov - 5, ov], possible: [ov - 9, ov + 4] });
+  const startAt = { start: X, earliest: X - 6, latest: X + 6, length: 5, fertility: null };
+  const spanOver = { start: X - 2, earliest: X - 8, latest: X + 4, length: 5, fertility: null };
+  const f = { days: {} }; // no logged days
+  assert.equal(cellKind(X, ctx({ [fromDay(X)]: { flow: 'heavy' } }, [startAt])), 'logged');
+  assert.equal(cellKind(X, ctx({ [fromDay(X)]: { flow: 'spotting' } }, [startAt])), 'spot');
+  assert.equal(dayKind(X, ctx(f.days, [spanOver, startAt])), 'pred-ml', 'a start beats another period\'s span');
+  assert.equal(dayKind(X, ctx(f.days, [spanOver], win(X))), 'pred', 'predicted beats ovulation');
+  assert.equal(dayKind(X, ctx(f.days, [{ ...spanOver, start: X - 30, fertility: win(X + 2) }], win(X))), 'ov', 'ovulation beats another window\'s fertile day');
+  assert.equal(dayKind(X, ctx(f.days, [{ ...spanOver, start: X - 30, fertility: win(X + 8) }], win(X + 2))), 'fert', 'fertile beats possible');
+  assert.equal(dayKind(X, ctx(f.days, [{ ...spanOver, start: X - 30, fertility: win(X + 9) }])), 'poss');
+});
+
+test('dayInfo for predicted days: most likely start, day N, and the range when the grid does not show it', () => {
+  const c = ownerCtx();
+  const ml = dayInfo(c, D('2027-02-11'));
+  assert.deepEqual(ml.lines, ['Predicted period · most likely start (est.)', 'Could start Feb 1 – 21. Later dates are less certain.']);
+  const d3 = dayInfo(c, D('2027-02-13'));
+  assert.deepEqual(d3.lines, ['Predicted period · day 3 (est.)', 'Could start Feb 1 – 21. Later dates are less certain.']);
+  const first = dayInfo(c, D('2027-01-13'));
+  assert.deepEqual(first.lines, ['Predicted period · most likely start (est.)', 'Could start Jan 6 – 20']);
+  const early = dayInfo(c, D('2027-01-08'));
+  assert.deepEqual(early.lines, ['Period could start this day (est.)', 'Most likely Jan 13 · could start Jan 6 – 20']);
+  const cur = dayInfo(c, D('2026-12-18')); // rest of the period in progress
+  assert.deepEqual(cur.lines, ['Predicted period · day 4 (est.)']);
+  assert.equal(ml.fertileNote, false);
+});
+
+test('dayInfo for future cycles: fertile days and phases are estimates', () => {
+  const c = ownerCtx();
+  const ov = dayInfo(c, D('2027-02-27'));
+  assert.deepEqual(ov.lines, ['Ovulation (est.)']);
+  assert.equal(ov.fertileNote, true);
+  assert.deepEqual(dayInfo(c, D('2027-02-08')).lines, ['Luteal phase (est.) · Next period most likely Feb 11']);
+  const r = seed('on_track'); // regular: period Feb 12 – 16, possibly fertile from Feb 18
+  assert.equal(cellKind(D('2027-02-17'), r), '');
+  assert.deepEqual(dayInfo(r, D('2027-02-17')).lines, ['Follicular phase (est.) · Next period most likely Mar 12']);
+  assert.deepEqual(dayInfo(c, D('2027-03-09')).lines, ['Luteal phase (est.) · Next period most likely Mar 12']);
 });

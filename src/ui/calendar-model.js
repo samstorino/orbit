@@ -4,7 +4,7 @@
 import { toDay, fromDay, HISTORY_YEARS } from '../core/dates.js';
 import { PERIOD_FLOWS } from '../core/periods.js';
 import { phaseFor } from '../core/predict.js';
-import { dayKind, PHASES } from './home-model.js';
+import { dayKind, predictedSpan, PHASES } from './home-model.js';
 import { fmtShort, fmtWeekday, fmtRange, weekdayOf } from './format.js';
 
 const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September',
@@ -80,12 +80,42 @@ export function calendarMonth(ctx, wanted) {
   };
 }
 
+// Phase of a day in a cycle with an ovulation estimate (§2.9 steps 4–6, menstrual handled by the caller).
+function phaseAround(day, f) {
+  if (day >= f.ovulation - 1 && day <= f.ovulation + 1) return 'ovulation';
+  return day > f.ovulation + 1 ? 'luteal' : 'follicular';
+}
+
+// Lines for a predicted period day (kind 'pred' or 'pred-ml'): which upcoming period it belongs
+// to, its day number, and the range of start dates. The first period's range is drawn on the grid;
+// later ones' only here.
+function predictedLines(day, kind, ctx) {
+  const { periods, prediction: p } = ctx;
+  const up = p.upcoming ?? [];
+  const k = up.findIndex((u, i) => {
+    const [a, b] = predictedSpan(u, i, p.periodLen);
+    return day >= a && day <= b;
+  });
+  if (k < 0) { // rest of the period in progress
+    const last = periods[periods.length - 1];
+    return [`Predicted period · day ${day - last.start + 1} (est.)`];
+  }
+  const u = up[k];
+  const range = fmtRange(u.earliest, u.latest);
+  const head = kind === 'pred-ml' ? 'Predicted period · most likely start (est.)'
+    : day > u.start && day < u.start + p.periodLen ? `Predicted period · day ${day - u.start + 1} (est.)`
+      : null;
+  if (!head) return ['Period could start this day (est.)', `Most likely ${fmtShort(u.start)} · could start ${range}`];
+  return [head, k === 0 ? `Could start ${range}` : `Could start ${range}. Later dates are less certain.`];
+}
+
 // Text for the selected-day panel under the month.
 export function dayInfo(ctx, day) {
   const { state, today, periods, prediction: p } = ctx;
   const entry = state.days?.[fromDay(day)];
   const kind = cellKind(day, ctx);
-  const u0 = p.upcoming?.[0];
+  const up = p.upcoming ?? [];
+  const u0 = up[0];
   const cycle = [...periods].reverse().find((x) => x.start <= day);
   const showCycleDay = cycle && (day <= today || (u0 && day < u0.start));
   const title = fmtWeekday(day) + (showCycleDay ? ` · Cycle day ${day - cycle.start + 1}` : '');
@@ -96,8 +126,8 @@ export function dayInfo(ctx, day) {
     case 'logged': lines.push(FLOW_LABEL[entry.flow] ?? 'Period'); break;
     case 'spot': lines.push('Spotting'); break;
     case 'late': lines.push('Your period is late. It could still start any day.'); break;
-    case 'pred-ml': lines.push('Next period most likely starts (est.)'); break;
-    case 'pred': lines.push('Predicted period (est.)'); break;
+    case 'pred-ml':
+    case 'pred': lines.push(...predictedLines(day, kind, ctx)); break;
     case 'ov': lines.push('Ovulation (est.)'); break;
     case 'fert': lines.push('Fertile, most likely (est.)'); break;
     case 'poss': lines.push('Possibly fertile (est.)'); break;
@@ -106,9 +136,17 @@ export function dayInfo(ctx, day) {
       if (u0 && last && p.status !== 'late' && day >= today && day < u0.start) {
         const phase = phaseFor(day, last, p.periodLen, p.fertility, p.status);
         lines.push(phase && phase !== 'menstrual' ? `${PHASES[phase].title} (est.) · ${nextLine}` : nextLine);
+        break;
       }
-      const later = day > today && (p.upcoming ?? []).find((u) => u.start > day);
-      if (!lines.length && later) lines.push(`Next period most likely ${fmtShort(later.start)} (est.)`);
+      if (day <= today) break;
+      // A day in a later cycle: the cycle an upcoming period starts, and the period after it.
+      const k = up.findLastIndex((u) => u.start <= day);
+      const later = up.find((u) => u.start > day);
+      const f = up[k]?.fertility;
+      const phase = f ? PHASES[phaseAround(day, f)].title + ' (est.)' : '';
+      if (phase && later) lines.push(`${phase} · Next period most likely ${fmtShort(later.start)}`);
+      else if (phase) lines.push(phase);
+      else if (later) lines.push(`Next period most likely ${fmtShort(later.start)} (est.)`);
     }
   }
   return {

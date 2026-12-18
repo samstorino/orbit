@@ -349,13 +349,19 @@ export function predict(periodsIn, today, answers = {}, settings = {}) {
   });
 
   // 8. ovulation, fertile window (§2.8). Hidden when variable and for the first cycles postpartum (§3).
+  //    Each upcoming period starts a cycle of its own: its window uses the same offset and bands,
+  //    anchored on that predicted start (upcoming[k].fertility). Being late hides only the current
+  //    cycle's window (§2.8 "for this cycle"); the person-level rules hide all of them.
   const offset = m < 25 ? 12 : m <= 30 ? 13 : 14;
   const sOv = Math.sqrt(s * s + C.LUT_SD ** 2), u = Math.round(C.Z80 * sOv);
-  const ov = last.start + due - offset;
   const postpartumSettling = settling.some((f) => f.type === 'postpartum');
-  const fertility = sOv > 6 || label === 'variable' || postpartumSettling || (status !== 'on_track' && status !== 'due')
-    ? null
-    : { ovulation: ov, likely: [ov - 5, ov], possible: [ov - 5 - u, ov + u] };
+  const fertileShown = !(sOv > 6 || label === 'variable' || postpartumSettling);
+  const windowFrom = (start) => {
+    const ov = start + due - offset;
+    return { ovulation: ov, likely: [ov - 5, ov], possible: [ov - 5 - u, ov + u] };
+  };
+  const fertility = fertileShown && (status === 'on_track' || status === 'due') ? windowFrom(last.start) : null;
+  for (const up of upcoming) up.fertility = fertileShown ? windowFrom(up.start) : null;
 
   // 9. prompts: suspected missed logs, very short cycles, and the open cycle once it is past T
   //    (§2.10: very_late / long_gap / no_prediction all ask about a missed log).

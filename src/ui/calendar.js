@@ -18,7 +18,7 @@ let editDays = null;
 let revealPanel = false;
 
 const LABEL = {
-  logged: 'period', spot: 'spotting', pred: 'predicted period', 'pred-ml': 'period most likely starts',
+  logged: 'period', spot: 'spotting', pred: 'predicted period', 'pred-ml': 'predicted start, most likely',
   late: 'period expected', fert: 'fertile, most likely', poss: 'possibly fertile', ov: 'ovulation, estimated',
 };
 const FLOW_NAME = { light: 'Light', medium: 'Medium', heavy: 'Heavy' };
@@ -42,6 +42,7 @@ function editCellHtml(c, days) {
 
 const LEGEND = (fertile) => '<div class="legend">' +
   '<span><em class="lg-period"></em>Period</span>' +
+  '<span><em class="lg-pred-ml"></em>Predicted start</span>' +
   '<span><em class="lg-pred"></em>Predicted</span>' +
   '<span><em class="lg-spot"></em>Spotting</span>' +
   (fertile ? '<span><em class="lg-fert"></em>Fertile, most likely</span>' +
