@@ -9,7 +9,7 @@ import {
   validateLastStart, validateEarlierStarts, stepValue, fillLength, CYCLE_RANGE, PERIOD_RANGE,
 } from './onboarding-model.js';
 import { historyFormHtml, wireHistoryForm } from './history-form.js';
-import { ALERTS, HORIZONS, editSetting, setSyncMode, syncModeOf, yearsText } from './settings-model.js';
+import { ALERTS, HORIZONS, editSetting, setSyncMode, syncModeOf, yearsText, REMOVAL_WARNING } from './settings-model.js';
 import { filePasswordForm, wireFileForm, runRestore, confirmFirstSync, restoreSheet, protectSheet } from './backup-sheets.js';
 import { buildPeriods } from '../core/periods.js';
 import { SHORTCUT_URL, DEFAULT_CALENDAR_HELP } from './settings.js';
@@ -60,7 +60,8 @@ function stepView(o, ctx) {
         `In Safari, tap <b>⋯</b> and then <b>Share</b>. On older iOS, tap the Share button <span class="kbd">${icon('share', 16)}</span>.`,
         'Scroll down and tap <b>Add to Home Screen</b>, then <b>Add</b>.',
         'Open <b>Petal</b> from your Home Screen to continue there.',
-      ]) + '<p class="ob-note">Moving from another phone? Install first, then choose <b>Restore from backup</b>.</p>',
+      ]) + '<p class="ob-note">Moving from another phone? Install first, then choose <b>Restore from backup</b>.</p>' +
+        `<p class="ob-note">${REMOVAL_WARNING}</p>`,
       foot: '<button class="btn link" data-act="next">Continue in Safari anyway</button>',
     };
     case 'welcome': return {

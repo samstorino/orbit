@@ -1,0 +1,63 @@
+<!-- Petal app icon (candidate A "Bloom", revision 2). Rendered to PNGs by scripts/render-icons.mjs. -->
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="1024" height="1024" viewBox="0 0 1024 1024">
+<defs>
+<path id="p" d="M0 0 C-150 -80 -170 -292 -48 -330 Q-18 -338 0 -304 Q18 -338 48 -330 C170 -292 150 -80 0 0Z"/>
+<linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+<stop offset="0" stop-color="#f98bab"/>
+<stop offset=".5" stop-color="#e23a74"/>
+<stop offset="1" stop-color="#b3124d"/>
+</linearGradient>
+<radialGradient id="glow" cx=".5" cy=".48" r=".62">
+<stop offset="0" stop-color="#fff" stop-opacity=".42"/>
+<stop offset="1" stop-color="#fff" stop-opacity="0"/>
+</radialGradient>
+<radialGradient id="back" cx="0" cy="0" r="330" gradientUnits="userSpaceOnUse">
+<stop offset=".1" stop-color="#ff9fbd"/>
+<stop offset="1" stop-color="#ffe0ea"/>
+</radialGradient>
+<radialGradient id="front" cx="0" cy="0" r="290" gradientUnits="userSpaceOnUse">
+<stop offset=".12" stop-color="#ffc4d6"/>
+<stop offset=".65" stop-color="#fff"/>
+</radialGradient>
+<radialGradient id="heart" cx="-.2" cy="-.25" r="1">
+<stop offset="0" stop-color="#fff4d6"/>
+<stop offset=".55" stop-color="#ffc1a1"/>
+<stop offset="1" stop-color="#f27a8f"/>
+</radialGradient>
+</defs>
+<rect width="1024" height="1024" fill="url(#bg)"/>
+<rect width="1024" height="1024" fill="url(#glow)"/>
+<g id="mark" transform="translate(512 530) scale(1)">
+<g transform="scale(1.02)">
+<g transform="translate(0 16)" fill="#8c0f3d" opacity=".22">
+<use href="#p" transform="rotate(36) scale(1)" />
+<use href="#p" transform="rotate(108) scale(1)" />
+<use href="#p" transform="rotate(180) scale(1)" />
+<use href="#p" transform="rotate(252) scale(1)" />
+<use href="#p" transform="rotate(324) scale(1)" />
+</g>
+<g fill="url(#back)" opacity=".9">
+<use href="#p" transform="rotate(36) scale(1)" />
+<use href="#p" transform="rotate(108) scale(1)" />
+<use href="#p" transform="rotate(180) scale(1)" />
+<use href="#p" transform="rotate(252) scale(1)" />
+<use href="#p" transform="rotate(324) scale(1)" />
+</g>
+<g transform="translate(0 10)" fill="#a3134a" opacity=".18">
+<use href="#p" transform="rotate(0) scale(0.8)" />
+<use href="#p" transform="rotate(72) scale(0.8)" />
+<use href="#p" transform="rotate(144) scale(0.8)" />
+<use href="#p" transform="rotate(216) scale(0.8)" />
+<use href="#p" transform="rotate(288) scale(0.8)" />
+</g>
+<g fill="url(#front)">
+<use href="#p" transform="rotate(0) scale(0.8)" />
+<use href="#p" transform="rotate(72) scale(0.8)" />
+<use href="#p" transform="rotate(144) scale(0.8)" />
+<use href="#p" transform="rotate(216) scale(0.8)" />
+<use href="#p" transform="rotate(288) scale(0.8)" />
+</g>
+<circle r="58" fill="url(#heart)"/>
+</g>
+</g>
+</svg>

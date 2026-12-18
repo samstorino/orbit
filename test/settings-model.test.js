@@ -194,7 +194,8 @@ test('setProtection: password | none only', () => {
 });
 
 test('backup footer: says whether files are protected and how to view history elsewhere', () => {
-  const tail = 'Backup files open only in Petal. To view your history elsewhere, export a spreadsheet.';
+  const tail = 'Backup files open only in Petal. To view your history elsewhere, export a spreadsheet. ' +
+    'Removing Petal from your Home Screen deletes its data on this phone. Back up first.';
   assert.equal(backupFoot(setProtection(base(), 'password')), `Backup files are encrypted with your backup password. Save them to Files or iCloud Drive. ${tail}`);
   assert.equal(backupFoot(setProtection(base(), 'none')), `Backup files aren't password-protected. Save them to Files or iCloud Drive. ${tail}`);
   assert.equal(backupFoot(base()), `Save backup files to Files or iCloud Drive. ${tail}`);

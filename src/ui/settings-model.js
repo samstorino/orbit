@@ -66,6 +66,8 @@ export const turnOffText = (state) => (syncModeOf(state) === 'shortcut' ? `${TUR
 // The protect form's Copy button works only once both fields hold the same valid password.
 export const copyablePassword = (password, confirm) => validatePassword(password, confirm).value ?? null;
 
+// iOS deletes a Home Screen web app's storage along with the icon.
+export const REMOVAL_WARNING = 'Removing Petal from your Home Screen deletes its data on this phone. Back up first.';
 const VIEW_ELSEWHERE = 'Backup files open only in Petal. To view your history elsewhere, export a spreadsheet.';
 
 export function backupFoot(state) {
@@ -78,7 +80,7 @@ export function backupFoot(state) {
   } else if (p === 'password') head = 'Backup files are encrypted with your backup password. Save them to Files or iCloud Drive.';
   else if (p === 'none') head = "Backup files aren't password-protected. Save them to Files or iCloud Drive.";
   else head = 'Save backup files to Files or iCloud Drive.';
-  return `${head} ${VIEW_ELSEWHERE}`;
+  return `${head} ${VIEW_ELSEWHERE} ${REMOVAL_WARNING}`;
 }
 
 export function setSyncMode(state, mode) {
