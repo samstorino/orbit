@@ -9,6 +9,7 @@ import { predictFromState } from '../src/ui/model.js';
 import { buildSyncLink, applySyncResult } from '../src/core/sync.js';
 import { endDateProblem, startPeriod, buildPeriods } from '../src/core/periods.js';
 import { toDay, fromDay, addDays } from '../src/core/dates.js';
+import { fmtShort, fmtRange } from '../src/ui/format.js';
 
 const D = toDay;
 const flow = (f = 'medium', extra = {}) => ({ flow: f, symptoms: [], moods: [], ...extra });
@@ -43,8 +44,10 @@ test('C1: day 4 after logging Heavy on day 2 is still the period (end buttons, p
   }
   const ctx = ctxAt(s, '2027-01-13');
   assert.equal(ctx.prediction.periodLen, 5, 'the running period is not a 2-day sample');
-  assert.equal(kindOf(s, '2027-01-13', '2027-01-12'), 'logged', 'unlogged past day of the running period');
-  assert.equal(kindOf(s, '2027-01-13', '2027-01-13'), 'logged', 'today');
+  // Release QA re-run N2: the run has flow after its start, so it will end at its last flow day
+  // (Jan 11); unlogged days after it are dotted until flow is logged on them.
+  assert.equal(kindOf(s, '2027-01-13', '2027-01-12'), 'pred', 'unlogged past day after the last flow day');
+  assert.equal(kindOf(s, '2027-01-13', '2027-01-13'), 'pred', 'today');
   assert.equal(kindOf(s, '2027-01-13', '2027-01-14'), 'pred', 'rest of the usual length');
   assert.equal(kindOf(s, '2027-01-13', '2027-01-15'), '');
 });
@@ -128,10 +131,11 @@ test('I2: once due, Today, the week strip and the Calendar panel use the same da
     assert.equal(u.start, D('2027-02-08'), `${iso}: fixed`);
     assert.equal(u.earliest, D(iso), `${iso}: clipped to today`);
     const m = homeModel(ctx, { now: Date.parse(`${iso}T12:00:00`) });
+    // Today names the end of the clipped range (release QA re-run N3); the panel shows the range.
     const range = `${m.circle.lines[1]}`;
     const panel = dayInfo(ctx, D(iso)).lines.join(' ');
-    const want = /(\w{3} \d+(?: – (?:\w{3} )?\d+)?)\b/;
-    assert.equal(range.match(want)[1], panel.match(want)[1], `${iso}: Today "${range}" vs Calendar "${panel}"`);
+    assert.ok(range.includes(`until <span class="nw">${fmtShort(u.latest)}</span>`), `${iso}: Today "${range}"`);
+    assert.ok(panel.includes(fmtRange(u.earliest, u.latest)), `${iso}: Calendar "${panel}"`);
     // Week strip and calendar grid agree with dayKind (one source).
     const cal = calendarMonth(ctx, '2027-02');
     for (const w of weekStrip(ctx)) {
@@ -302,13 +306,15 @@ test('a short multi-day run never ended stays in progress for the window, then e
 
 // Fix round 1 ruling 6: a start-only open run paints start..start + usual − 1 only; the 2 grace days
 // are not painted unless flow is logged on them.
-test('open start-only period: no painting beyond the usual length during the grace days', () => {
+// Release QA re-run N1 replaces "grace days unpainted": unlogged grace days up to today are dotted
+// (so the calendar agrees with Today's "Period · Day 6"); none are painted after today.
+test('open start-only period: unlogged grace days up to today are dotted, never solid', () => {
   const s = mkState(startPeriod({}, '2027-02-07'));
-  for (const today of ['2027-02-12', '2027-02-13']) {
-    assert.equal(kindOf(s, today, '2027-02-11'), 'logged', `${today}: day 5`);
-    assert.equal(kindOf(s, today, '2027-02-12'), '', `${today}: day 6 unlogged`);
-    assert.equal(kindOf(s, today, '2027-02-13'), '', `${today}: day 7 unlogged`);
-  }
+  assert.equal(kindOf(s, '2027-02-12', '2027-02-11'), 'logged', 'day 5');
+  assert.equal(kindOf(s, '2027-02-12', '2027-02-12'), 'pred', 'day 6 (today) unlogged');
+  assert.equal(kindOf(s, '2027-02-12', '2027-02-13'), '', 'day 7 (tomorrow) unlogged');
+  assert.equal(kindOf(s, '2027-02-13', '2027-02-12'), 'pred', 'day 6 unlogged');
+  assert.equal(kindOf(s, '2027-02-13', '2027-02-13'), 'pred', 'day 7 (today) unlogged');
   const logged = mkState({ ...startPeriod({}, '2027-02-07'), '2027-02-12': flow('light') });
   assert.equal(kindOf(logged, '2027-02-13', '2027-02-12'), 'logged');
   // Day 3 of 5 today: days 4–5 are predicted.

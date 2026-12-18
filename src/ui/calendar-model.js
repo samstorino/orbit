@@ -98,7 +98,10 @@ function predictedLines(day, kind, ctx) {
   });
   if (k < 0) { // rest of the period in progress
     const last = periods[periods.length - 1];
-    return [`Predicted period · day ${day - last.start + 1} (est.)`];
+    const n = day - last.start + 1;
+    // A past or current day drawn dotted: nothing logged after the last flow day, or a grace day
+    // (release QA re-run N1/N2).
+    return [day <= ctx.today ? `Period · day ${n}? Nothing logged yet.` : `Predicted period · day ${n} (est.)`];
   }
   const u = up[k];
   const range = fmtRange(u.earliest, u.latest);

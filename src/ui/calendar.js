@@ -156,9 +156,11 @@ registerRoute('calendar', {
     const dctx = { ...ctx, selected };
     root.className = `screen cal${editing ? ' editing' : ''}`;
     let pager = null;
+    let pages = { cur: m }; // the months drawn on each page, for redrawing grids after an edit tap
     const paint = () => {
       pager?.destroy();
       const [pm, nm] = neighbors();
+      pages = { prev: pm, cur: m, next: nm };
       root.innerHTML = draw(dctx, m, pm, nm, editing);
       pager = attachPager(root.querySelector('.pager'), {
         canPrev: Boolean(m.prev), canNext: Boolean(m.next), reduced: reducedMotion,
@@ -196,10 +198,15 @@ registerRoute('calendar', {
       }
       editDays = r.days;
       saveDraft(ctx.state);
-      // Only the shown month changes; the neighbors stay as drawn (review finding 6).
-      const grid = root.querySelector('.page.cur .grid');
-      if (grid) grid.innerHTML = m.cells.map((c) => editCellHtml(c, editDays)).join('');
-      else paint();
+      // Only the grids showing that day are redrawn: the shown month, and a neighbor whose spill-over
+      // days include it (review finding 6; release QA re-run parked Minor).
+      const cur = root.querySelector('.page.cur .grid');
+      if (!cur) return paint();
+      for (const k of ['prev', 'cur', 'next']) {
+        const pm = pages[k];
+        const grid = root.querySelector(`.page.${k} .grid`);
+        if (pm && grid && pm.cells.some((c) => c.iso === iso)) grid.innerHTML = pm.cells.map((c) => editCellHtml(c, editDays)).join('');
+      }
     };
 
     const actions = {

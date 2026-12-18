@@ -116,11 +116,19 @@ function handlers(ctx, rerender) {
     export: () => ctx.action('export'),
     openLog: () => ctx.navigate('log', { date: ctx.todayIso }),
     addHistory: () => historySheet(ctx),
-    // "Yes" writes no answer: the user picks the day, logs the missed period there, and the long
-    // cycle splits in two.
+    // "Yes" writes no answer: the user picks the day and a period start is saved there at once
+    // (flow 'unspecified', like "Log period"), so the long cycle splits in two even if the Log sheet
+    // that opens next is closed (release QA re-run N5). The sheet is for optional details; undo is
+    // the usual edit flows.
     missedYes: async (card) => {
       const iso = await missedDate(card, 'When did it start?');
-      if (iso) ctx.navigate('log', { date: iso });
+      if (!iso) return;
+      const days = startPeriod(state.days, iso);
+      if (days !== state.days) {
+        if (!(await ctx.commit({ ...state, days }, 'period'))) return;
+        toast(`Added a period on ${fmtShort(toDay(iso))}.`);
+      }
+      ctx.navigate('log', { date: iso });
     },
     // A past gap: the missed period is added like "Add past periods" (filled to the usual length,
     // marked estimated).

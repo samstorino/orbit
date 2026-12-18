@@ -77,7 +77,7 @@ test('due: any day, within the usual range', () => {
   assert.equal(m.circle.kicker, 'Period expected');
   assert.equal(m.circle.big, 'Any day');
   assert.equal(m.circle.lines[0], 'Your period could start any day now.');
-  assert.match(m.circle.lines[1], /^Still within your usual range, <span class="nw">\w{3} \d+ – .+<\/span>\.$/);
+  assert.match(m.circle.lines[1], /^Still within your usual range \(until <span class="nw">\w{3} \d+<\/span>\)\.$/);
 });
 
 test('long gap and no prediction: one short line in the circle, doctor text in a card', () => {

@@ -45,11 +45,18 @@ export function dayKind(day, ctx) {
   const flow = state.days?.[fromDay(day)]?.flow;
   if (PERIOD_FLOWS.has(flow)) return 'logged';
   if (flow === 'spotting') return 'spot'; // spotting stays spotting inside any span (= calendar)
-  // The span is start..max(last flow day, start + usual − 1): the 2 grace days of the end window are
-  // painted only when flow is logged on them (fix round 1 ruling 6).
+  // The open period paints start..max(last flow day, start + usual − 1), plus the grace days up to
+  // today. Solid ('logged') only for what will stay a period day once it closes (release QA re-run
+  // N1/N2): a multi-day run ends at its last flow day, so days after it are dotted; a start-only
+  // run becomes an estimated period of the usual length, so start..today within it is solid. Grace
+  // days with no flow are dotted, so the calendar agrees with Today's "Period · Day N".
   const cur = p.current;
-  if (p.inProgress && cur && day >= cur.start && day <= Math.max(cur.end, cur.start + p.periodLen - 1)) {
-    return day <= today ? 'logged' : 'pred';
+  if (p.inProgress && cur && day >= cur.start) {
+    const usualEnd = Math.max(cur.end, cur.start + p.periodLen - 1);
+    if (day <= usualEnd || day <= today) {
+      const solidTo = cur.end > cur.start ? cur.end : Math.min(today, usualEnd);
+      return day <= solidTo ? 'logged' : 'pred';
+    }
   }
   if ((p.estimatedEnds ?? []).some((e) => day >= e.start && day <= e.end)) return 'logged';
   const up = p.upcoming ?? [];
@@ -126,7 +133,11 @@ function circle(ctx) {
   const est = (prefix = 'Estimate') => `${prefix} · cycle day ${p.cycleDay}`;
 
   if (inPeriod(ctx)) {
-    return { tone: 'mens', kicker: 'Period', big: `Day ${p.cycleDay}`, lines: [`Usually lasts about ${plural(p.periodLen, 'day')}`],
+    // Past the usual length with nothing logged today (the 2 grace days): ask (release QA re-run N1).
+    const cur = p.current;
+    const grace = cur && today > Math.max(cur.end, cur.start + p.periodLen - 1);
+    return { tone: 'mens', kicker: 'Period', big: `Day ${p.cycleDay}`,
+      lines: [`Usually lasts about ${plural(p.periodLen, 'day')}`, ...(grace ? ['Still bleeding? Log today, or tap Period ended.'] : [])],
       actions: [btn('endToday', 'Period ended today', 'w'), btn('endOther', 'Ended another day', 'link')] };
   }
   switch (p.status) {
@@ -140,7 +151,9 @@ function circle(ctx) {
       const u = p.upcoming[0];
       return { tone: '', kicker: 'Period expected', big: 'Any day', size: 'md',
         lines: ['Your period could start any day now.',
-          `Still within your usual range, <span class="nw">${fmtRange(u.earliest, u.latest)}</span>.`],
+          // The range starts today (clipped), so name only its end (release QA re-run N3).
+          u.latest <= today ? 'Today is the last day of your usual range.'
+            : `Still within your usual range (until <span class="nw">${fmtShort(u.latest)}</span>).`],
         estimate: est(), actions: [LOG] };
     }
     case 'late':
@@ -237,8 +250,10 @@ function cards(ctx, opts) {
   }
   // The open cycle's missed-log question was answered (release QA I6): say what happens now.
   const answer = last && ['very_late', 'long_gap', 'no_prediction'].includes(p.status) ? state.answers?.[fromDay(last.start)] : null;
+  // Once a doctor card is due (long gap, 90+ days, a health nudge) it replaces this one: the two
+  // never stack (release QA re-run N4; filtered at the end).
   if (answer === 'confirmedReal' || answer === 'excluded') {
-    out.push({ title: 'Long cycle', text: answer === 'confirmedReal'
+    out.push({ ack: true, title: 'Long cycle', text: answer === 'confirmedReal'
       ? 'Got it. When your period comes, this counts as one long cycle. Log your period when it starts.'
       : "Got it. This cycle won't count toward your averages. Log your period when it starts." });
   }
@@ -281,7 +296,8 @@ function cards(ctx, opts) {
     if (opts.dismissed?.has(dismissKey)) continue;
     out.push({ title: 'Worth knowing', text: f.text, flag: f.id, dismissKey });
   }
-  return out;
+  const doctor = out.some((c) => /doctor|clinician/.test(c.text));
+  return doctor ? out.filter((c) => !c.ack) : out;
 }
 
 function todayLog({ state, todayIso, prediction: p }) {

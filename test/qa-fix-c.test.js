@@ -1,0 +1,167 @@
+// Release QA re-run (ab155c5) minors N1–N4, controller rulings in qa-fix-C-brief.md.
+// N5 and the edit-mode spill-over fix are UI wiring (home.js, calendar.js), checked in the browser.
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { homeModel, dayKind, weekStrip } from '../src/ui/home-model.js';
+import { calendarMonth, dayInfo } from '../src/ui/calendar-model.js';
+import { predictFromState } from '../src/ui/model.js';
+import { seedState } from '../src/ui/dev-seed.js';
+import { startPeriod, endPeriod } from '../src/core/periods.js';
+import { toDay, fromDay, addDays } from '../src/core/dates.js';
+
+const D = toDay;
+const flow = (f = 'medium') => ({ flow: f, symptoms: [], moods: [] });
+const mkState = (days = {}, settings = {}) => ({
+  v: 1, days, answers: {},
+  settings: { eventName: 'Period (est.)', alert: '1 day before', horizon: 3, factors: [], typicalPeriodLength: 5, ...settings },
+  sync: {},
+});
+const ctxAt = (state, iso) => ({ state, ...predictFromState(state, iso) });
+const home = (state, iso) => homeModel(ctxAt(state, iso), { now: Date.parse(`${iso}T12:00:00`) });
+const kindOf = (state, todayIso, iso) => dayKind(D(iso), ctxAt(state, todayIso));
+const calKind = (state, todayIso, iso) => calendarMonth(ctxAt(state, todayIso), iso.slice(0, 7)).cells.find((c) => c.iso === iso).kind;
+const stripKind = (state, todayIso, iso) => weekStrip(ctxAt(state, todayIso)).find((w) => w.day === D(iso))?.kind;
+const HINT = 'Still bleeding? Log today, or tap Period ended.';
+
+// ---------- N1: grace days of an open period ----------
+
+test('N1: start-only period, grace days 6 and 7 with nothing logged: today is predicted (dotted), hero hints', () => {
+  const s = mkState(startPeriod({}, '2026-12-10'));
+  for (const today of ['2026-12-15', '2026-12-16']) {
+    const m = home(s, today);
+    assert.equal(m.circle.kicker, 'Period', today);
+    assert.equal(m.circle.big, `Day ${D(today) - D('2026-12-10') + 1}`, today);
+    assert.ok(m.circle.lines.includes(HINT), `${today}: hint line`);
+    assert.equal(kindOf(s, today, today), 'pred', `${today}: today dotted`);
+    assert.equal(calKind(s, today, today), 'pred', `${today}: calendar agrees`);
+    assert.equal(stripKind(s, today, today), 'pred', `${today}: week strip agrees`);
+    // The usual length stays solid (it becomes the estimated period); grace days before today dotted.
+    for (let d = D('2026-12-10'); d <= D('2026-12-14'); d++) assert.equal(kindOf(s, today, fromDay(d)), 'logged');
+    assert.equal(kindOf(s, today, '2026-12-17'), '', `${today}: nothing past the window`);
+  }
+  assert.equal(kindOf(s, '2026-12-16', '2026-12-15'), 'pred', 'yesterday (grace, unlogged) stays dotted');
+  // Day 5: inside the usual length, no hint.
+  assert.ok(!home(s, '2026-12-14').circle.lines.includes(HINT));
+  // Day 8: closed at the usual length, grace days not painted.
+  assert.equal(kindOf(s, '2026-12-17', '2026-12-15'), '');
+  assert.equal(kindOf(s, '2026-12-17', '2026-12-14'), 'logged');
+});
+
+test('N1: flow logged on a grace day paints it solid and drops the hint', () => {
+  const s = mkState({ ...startPeriod({}, '2026-12-10'), '2026-12-15': flow('light') });
+  const m = home(s, '2026-12-15');
+  assert.equal(m.circle.kicker, 'Period');
+  assert.ok(!m.circle.lines.includes(HINT));
+  assert.equal(kindOf(s, '2026-12-15', '2026-12-15'), 'logged');
+});
+
+test('N1: the calendar panel for an unlogged grace day says it is not logged', () => {
+  const s = mkState(startPeriod({}, '2026-12-10'));
+  const info = dayInfo(ctxAt(s, '2026-12-15'), D('2026-12-15'));
+  assert.match(info.lines[0], /^Period · day 6\? Nothing logged yet\.$/);
+});
+
+// ---------- N2: open multi-day run ----------
+
+test('N2: flow Dec 10–12, never ended: days after the last flow day are dotted, never solid', () => {
+  const s = mkState({ '2026-12-10': flow(), '2026-12-11': flow(), '2026-12-12': flow('light') });
+  for (const today of ['2026-12-13', '2026-12-14']) {
+    for (const iso of ['2026-12-10', '2026-12-11', '2026-12-12']) assert.equal(kindOf(s, today, iso), 'logged', `${today} ${iso}`);
+    assert.equal(kindOf(s, today, '2026-12-13'), 'pred', `${today}: Dec 13`);
+    assert.equal(kindOf(s, today, '2026-12-14'), 'pred', `${today}: Dec 14`);
+    assert.equal(calKind(s, today, today), 'pred');
+    assert.equal(stripKind(s, today, today), 'pred');
+    assert.equal(home(s, today).circle.kicker, 'Period');
+  }
+  // Grace day: hint line too.
+  assert.ok(home(s, '2026-12-15').circle.lines.includes(HINT));
+  // Closed on Dec 17 at the last flow day: nothing solid disappears.
+  for (const iso of ['2026-12-10', '2026-12-11', '2026-12-12']) assert.equal(kindOf(s, '2026-12-17', iso), 'logged');
+  assert.equal(kindOf(s, '2026-12-17', '2026-12-13'), '');
+});
+
+test('N2: an unlogged gap day before the last flow day stays solid (it is part of the period)', () => {
+  const s = mkState({ '2026-12-10': flow(), '2026-12-12': flow() });
+  assert.equal(kindOf(s, '2026-12-13', '2026-12-11'), 'logged');
+  assert.equal(kindOf(s, '2026-12-13', '2026-12-13'), 'pred');
+});
+
+test('N2: start-only run keeps start..today solid and the rest of the usual length dotted', () => {
+  const s = mkState(startPeriod({}, '2026-12-10'));
+  for (const iso of ['2026-12-10', '2026-12-11', '2026-12-12']) assert.equal(kindOf(s, '2026-12-12', iso), 'logged');
+  assert.equal(kindOf(s, '2026-12-12', '2026-12-13'), 'pred');
+  assert.equal(kindOf(s, '2026-12-12', '2026-12-14'), 'pred');
+});
+
+test('N2: ending the period with the button still fills the days (unchanged)', () => {
+  const s = mkState({ '2026-12-10': flow(), '2026-12-11': flow() });
+  const days = endPeriod(s.days, '2026-12-13', { periodLen: 5 });
+  const e = mkState(days);
+  assert.equal(kindOf(e, '2026-12-13', '2026-12-12'), 'logged');
+  assert.equal(kindOf(e, '2026-12-13', '2026-12-13'), 'logged');
+});
+
+// ---------- N3: range copy ----------
+
+// Regular 28-day cycles; walk the due days of the next one.
+function dueDays() {
+  const days = {};
+  for (const start of ['2026-08-01', '2026-08-29', '2026-09-26', '2026-10-24', '2026-11-21']) {
+    for (let i = 0; i < 5; i++) days[addDays(start, i)] = flow();
+    days[addDays(start, 4)].periodEnd = true;
+  }
+  return mkState(days);
+}
+
+test('N3: due copy names the end of the range, and the last day says so', () => {
+  const s = dueDays();
+  let sawLast = false, sawUntil = false;
+  for (let d = D('2026-12-12'); d <= D('2026-12-31'); d++) {
+    const iso = fromDay(d);
+    const ctx = ctxAt(s, iso);
+    if (ctx.prediction.status !== 'due') continue;
+    const u = ctx.prediction.upcoming[0];
+    const line = homeModel(ctx).circle.lines[1];
+    if (u.latest === d) {
+      sawLast = true;
+      assert.equal(line, 'Today is the last day of your usual range.', iso);
+    } else {
+      sawUntil = true;
+      assert.match(line, /^Still within your usual range \(until <span class="nw">\w{3} \d+<\/span>\)\.$/, iso);
+    }
+  }
+  assert.ok(sawLast && sawUntil, 'both variants exercised');
+});
+
+test('N3: one-day ranges elsewhere read as a single date', () => {
+  const s = dueDays();
+  for (let d = D('2026-12-12'); d <= D('2026-12-31'); d++) {
+    const ctx = ctxAt(s, fromDay(d));
+    if (ctx.prediction.status !== 'due') continue;
+    const u = ctx.prediction.upcoming[0];
+    if (u.latest !== d) continue;
+    const json = JSON.stringify([homeModel(ctx), dayInfo(ctx, d), dayInfo(ctx, d + 1)]);
+    assert.doesNotMatch(json, /(\w{3} \d+) – \1\b/);
+    assert.doesNotMatch(json, /\(\w{3} \d+\)/, 'no bare one-date parenthetical');
+  }
+});
+
+// ---------- N4: never stack "Long cycle" and the doctor card ----------
+
+test('N4: after "No, it\'s just a long cycle", the doctor card replaces the acknowledgment', () => {
+  const TODAY = '2027-01-08';
+  const state = seedState('very_late', TODAY, new Date(`${TODAY}T12:00:00`));
+  const start = fromDay(predictFromState(state, TODAY).periods.at(-1).start);
+  for (const answer of ['confirmedReal', 'excluded']) {
+    const s = { ...state, answers: { ...state.answers, [start]: answer } };
+    const vl = home(s, TODAY);
+    assert.ok(vl.cards.some((c) => c.title === 'Long cycle'), `${answer}: ack while very late`);
+    for (const later of [addDays(TODAY, 15), addDays(TODAY, 45)]) {
+      const ctx = ctxAt(s, later);
+      assert.ok(['long_gap', 'no_prediction'].includes(ctx.prediction.status), later);
+      const m = homeModel(ctx, { now: Date.parse(`${later}T12:00:00`) });
+      assert.ok(m.cards.some((c) => /doctor/.test(c.text)), `${answer} ${later}: doctor card`);
+      assert.ok(!m.cards.some((c) => c.title === 'Long cycle'), `${answer} ${later}: no ack`);
+    }
+  }
+});
