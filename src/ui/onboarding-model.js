@@ -7,7 +7,7 @@
 //                                   → [shortcut → allowDelete → testSync → calendar] → done
 //   flow 'shortcut' (from Settings): shortcut → allowDelete → testSync → calendar → done
 import { toDay, fromDay, HISTORY_YEARS } from '../core/dates.js';
-import { startPeriod, buildPeriods } from '../core/periods.js';
+import { startPeriod, buildPeriods, MIN_GAP_DAYS } from '../core/periods.js';
 import { fmtShort } from './format.js';
 
 export const SHORTCUT_STEPS = ['shortcut', 'allowDelete', 'testSync', 'calendar'];
@@ -181,6 +181,24 @@ export function addMissedStart(days, iso, { todayIso } = {}) {
   const out = startPeriod(days, iso);
   if (out === days) return { days, problem: 'already' };
   if (buildPeriods(out).periods.length <= buildPeriods(days).periods.length) return { days, problem: 'joins' };
+  return { days: out, problem: null };
+}
+
+// "Add the missed period" for a past gap (QA fix C round 1, concern 1): adds the period filled to
+// periodLen (applyPeriodStarts), but only if it stays a separate period: one more period than
+// before, at least MIN_GAP_DAYS after the previous period's last flow day, and its filled end at
+// least MIN_GAP_DAYS before the next period's start (an end marker would otherwise keep two
+// touching periods apart). → { days, problem } as addMissedStart.
+export function addMissedPeriod(days, iso, { periodLen, todayIso } = {}) {
+  if (todayIso && iso > todayIso) return { days, problem: 'future' };
+  if (startPeriod(days, iso) === days) return { days, problem: 'already' };
+  const day = toDay(iso), end = day + Math.max(1, periodLen ?? 1) - 1;
+  const before = buildPeriods(days).periods;
+  const prev = before.filter((p) => p.start < day).at(-1);
+  const next = before.find((p) => p.start > day);
+  if ((prev && day - prev.end < MIN_GAP_DAYS) || (next && next.start - end < MIN_GAP_DAYS)) return { days, problem: 'joins' };
+  const out = applyPeriodStarts(days, [iso], { periodLen, todayIso });
+  if (buildPeriods(out).periods.length <= before.length) return { days, problem: 'joins' };
   return { days: out, problem: null };
 }
 

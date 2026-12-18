@@ -8,7 +8,7 @@ import { esc, icon, openSheet, pickDate, toast } from './dom.js';
 import { toDay } from '../core/dates.js';
 import { fmtShort } from './format.js';
 import { historySheet } from './history-form.js';
-import { startShortcutSetup, applyPeriodStarts, fillLength, addMissedStart } from './onboarding-model.js';
+import { startShortcutSetup, fillLength, addMissedStart, addMissedPeriod } from './onboarding-model.js';
 
 const DISMISS_KEY = 'petal.dismissed';
 const loadDismissed = () => {
@@ -88,7 +88,7 @@ function handlers(ctx, rerender) {
   const MISSED_PROBLEMS = {
     future: "That's in the future. Pick today or an earlier day.",
     already: 'That day is already logged as a period day.',
-    joins: 'That day runs into the period before it. Pick a later day.',
+    joins: 'That would run into a period next to it. Pick a day further away.',
   };
   const missedProblem = (v) => MISSED_PROBLEMS[addMissedStart(state.days, v, { todayIso: ctx.todayIso }).problem] ?? null;
   // periodLen lets an open period end on day 4 or 5 even when only its start was logged.
@@ -139,12 +139,13 @@ function handlers(ctx, rerender) {
     },
     // A past gap: the missed period is added like "Add past periods" (filled to the usual length,
     // marked estimated).
+    // The date sheet refuses a day whose filled period would touch a neighbor (addMissedPeriod), inline.
     missedAdd: async (card) => {
-      const iso = await missedDate(card, 'Missed period');
+      const opts = { periodLen: fillLength(state.settings?.typicalPeriodLength, ctx.model.prediction.periodLen), todayIso: ctx.todayIso };
+      const iso = await missedDate(card, 'Missed period', (v) => MISSED_PROBLEMS[addMissedPeriod(state.days, v, opts).problem] ?? null);
       if (!iso) return;
-      const periodLen = fillLength(state.settings?.typicalPeriodLength, ctx.model.prediction.periodLen);
-      const days = applyPeriodStarts(state.days, [iso], { periodLen, todayIso: ctx.todayIso });
-      if (days === state.days) return toast('That day is already logged as a period day.');
+      const { days, problem } = addMissedPeriod(state.days, iso, opts);
+      if (problem) return toast(MISSED_PROBLEMS[problem]); // unreachable: validate already refused it
       if (await ctx.commit({ ...state, days }, 'period')) toast(`Added the period on ${fmtShort(toDay(iso))}.`);
     },
     missedNo: (card) => answer(card.dataset.start, 'confirmedReal', card.dataset.open === '1'

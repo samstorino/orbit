@@ -6,6 +6,7 @@ import { activeFactor } from '../core/predict.js';
 import { staleBackup, trimNotice, syncModeOf } from '../core/sync.js';
 import { PERIOD_FLOWS, MIN_GAP_DAYS } from '../core/periods.js';
 import { yearsText, shortcutOutdated } from './settings-model.js';
+import { fillLength } from './onboarding-model.js';
 import { fmtShort, fmtWeekday, fmtLong, fmtRange, plural, weekdayOf } from './format.js';
 
 const FLOW_LABEL = { unspecified: 'Period', spotting: 'Spotting', light: 'Light flow', medium: 'Medium flow', heavy: 'Heavy flow' };
@@ -194,7 +195,7 @@ const fmtDate = (day, today, withYear = needsYear(day, today)) => fmtShort(day) 
 // "an 85-day gap", "an 11-day gap", "a 648-day gap".
 const aOrAn = (n) => (/^8/.test(String(n)) || n === 11 || n === 18 ? 'an' : 'a');
 
-function prompts({ periods, today, prediction: p }) {
+function prompts({ state, periods, today, prediction: p }) {
   const nextAfter = (start) => periods.find((x) => x.start > start);
   const last = periods[periods.length - 1];
   return p.prompts.map((q) => {
@@ -215,7 +216,10 @@ function prompts({ periods, today, prediction: p }) {
     // gap), e.g. after a never-ended 9-day period (QA fix C review finding 1).
     const own = periods.find((x) => x.start === q.cycleStart);
     const minDay = Math.max(q.cycleStart + MIN_APART, (own?.end ?? q.cycleStart) + MIN_GAP_DAYS);
-    const maxDay = open ? today : next.start - MIN_APART;
+    // A past gap's missed period is filled to the usual length (home.js missedAdd): it must end at
+    // least MIN_GAP_DAYS before the next start, or it would touch that period (addMissedPeriod).
+    const fill = fillLength(state.settings?.typicalPeriodLength, p.periodLen);
+    const maxDay = open ? today : Math.min(next.start - MIN_APART, next.start - MIN_GAP_DAYS - fill + 1);
     const guess = Math.min(maxDay, Math.max(minDay, q.cycleStart + p.typicalCycle));
     const range = { guessIso: fromDay(guess), minIso: fromDay(minDay), maxIso: fromDay(maxDay) };
     if (open) {

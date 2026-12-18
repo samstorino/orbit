@@ -7,7 +7,7 @@ import { calendarMonth, dayInfo } from '../src/ui/calendar-model.js';
 import { predictFromState } from '../src/ui/model.js';
 import { seedState, SEEDS } from '../src/ui/dev-seed.js';
 import { startPeriod, endPeriod, buildPeriods } from '../src/core/periods.js';
-import { addMissedStart } from '../src/ui/onboarding-model.js';
+import { addMissedStart, addMissedPeriod } from '../src/ui/onboarding-model.js';
 import { toDay, fromDay, addDays } from '../src/core/dates.js';
 
 const D = toDay;
@@ -232,4 +232,44 @@ test('N5: addMissedStart saves a start only when it makes a new period', () => {
   // Spotting on the day is kept as a period start (startPeriod upgrades it).
   const sp = { ...days, '2026-11-20': flow('spotting') };
   assert.equal(addMissedStart(sp, '2026-11-20', { todayIso: '2027-01-05' }).problem, null);
+});
+
+// ---------- Past gap "Add the missed period": the filled period must stay separate ----------
+
+// Two periods 120 days apart (a past gap), then a recent one; usual length 9 (filled length).
+function pastGapState(len = 9) {
+  const days = {};
+  for (const s of ['2026-03-01', '2026-06-29', '2026-07-27']) {
+    for (let i = 0; i < 5; i++) days[addDays(s, i)] = flow();
+    days[addDays(s, 4)].periodEnd = true;
+  }
+  return mkState(days, { typicalPeriodLength: len });
+}
+
+test('past gap prompt: the latest date leaves MIN_GAP_DAYS after the filled period', () => {
+  const s = pastGapState(9);
+  const p = home(s, '2026-08-10').prompts.find((x) => x.type === 'missed_log?' && !x.open);
+  assert.ok(p, 'past-gap prompt shown');
+  // next start Jun 29; a 9-day fill from Jun 18 ends Jun 26, 3 days before. Jun 19 would end Jun 27.
+  assert.equal(p.maxIso, '2026-06-18');
+  const short = home(pastGapState(5), '2026-08-10').prompts.find((x) => x.type === 'missed_log?' && !x.open);
+  assert.equal(short.maxIso, '2026-06-19', 'a 5-day fill keeps the usual next.start − 10');
+});
+
+test('addMissedPeriod: adds a separate filled period, refuses ones that would touch a neighbor', () => {
+  const s = pastGapState(9);
+  const opts = { periodLen: 9, todayIso: '2026-08-10' };
+  const n = buildPeriods(s.days).periods.length;
+  const ok = addMissedPeriod(s.days, '2026-05-01', opts);
+  assert.equal(ok.problem, null);
+  assert.equal(buildPeriods(ok.days).periods.length, n + 1);
+  assert.equal(ok.days['2026-05-09'].flow, 'unspecified');
+  // Fill would end Jun 27, 2 days before Jun 29 (kept apart only by its end marker): refused.
+  const late = addMissedPeriod(s.days, '2026-06-19', opts);
+  assert.equal(late.problem, 'joins');
+  assert.equal(late.days, s.days);
+  // Too close after the previous period.
+  assert.equal(addMissedPeriod(s.days, '2026-03-07', opts).problem, 'joins');
+  assert.equal(addMissedPeriod(s.days, '2026-03-03', opts).problem, 'already');
+  assert.equal(addMissedPeriod(s.days, '2026-08-11', opts).problem, 'future');
 });
