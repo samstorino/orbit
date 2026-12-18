@@ -1,5 +1,5 @@
 // Small DOM helpers shared by every screen: escaping, icons, bottom sheets, toasts.
-import { dragStart, dragMove, dragEnd } from './sheet-drag.js';
+import { dragStart, dragMove, dragEnd, holdsScroll } from './sheet-drag.js';
 
 export const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 
@@ -49,7 +49,7 @@ const SPRING = 'transform .28s cubic-bezier(.2, .9, .3, 1)';
 // Swipe down on the grabber/header, or on the body while it's scrolled to the top, to close
 // (sheet-drag.js decides). Uses touch events: only a non-passive touchmove can stop iOS from
 // scrolling while the sheet follows the finger.
-function wireDrag(el, dim, close) {
+function wireDrag(el, dim, requestClose) {
   let g = null;
   const setY = (y, anim) => {
     el.style.transition = anim && !reducedMotion() ? SPRING : 'none';
@@ -60,27 +60,33 @@ function wireDrag(el, dim, close) {
   el.addEventListener('touchstart', (e) => {
     if (e.touches.length !== 1) { g = null; return; }
     const t = e.touches[0];
-    g = dragStart({ y: t.clientY, t: e.timeStamp, inHead: Boolean(e.target.closest('.grab, .sh-top')), scrollTop: el.scrollTop });
+    g = dragStart({
+      y: t.clientY, t: e.timeStamp, scrollTop: el.scrollTop,
+      inHead: Boolean(e.target.closest('.grab, .sh-top')), inField: Boolean(e.target.closest('input, textarea, select')),
+    });
     g.x0 = t.clientX;
   }, { passive: true });
   el.addEventListener('touchmove', (e) => {
     if (!g) return;
     const t = e.touches[0];
-    const x0 = g.x0;
-    g = { ...dragMove(g, { dx: t.clientX - x0, y: t.clientY, t: e.timeStamp }), x0 };
-    if (g.mode === 'drag') {
-      e.preventDefault();
-      setY(g.offset, false);
-    }
+    const x0 = g.x0, dx = t.clientX - x0;
+    if (holdsScroll(g, { dx, y: t.clientY })) e.preventDefault();
+    g = { ...dragMove(g, { dx, y: t.clientY, t: e.timeStamp }), x0 };
+    if (g.mode === 'drag') setY(g.offset, false);
   }, { passive: false });
   const end = () => {
     if (!g) return;
     const r = dragEnd(g, el.offsetHeight);
     g = null;
     if (r === 'close') {
-      if (reducedMotion()) return close();
-      setY(el.offsetHeight, true);
-      setTimeout(close, 200);
+      requestClose({
+        slide: (done) => {
+          if (reducedMotion()) return done();
+          setY(el.offsetHeight, true);
+          setTimeout(done, 200);
+        },
+        keep: () => setY(0, true), // "Keep editing": spring back
+      });
     } else if (r === 'back') setY(0, true);
   };
   el.addEventListener('touchend', end);
@@ -89,7 +95,9 @@ function wireDrag(el, dim, close) {
 
 // Bottom sheet. `body` is trusted HTML. Buttons with data-act call onAction(act, button, sheet).
 // Returns { el, close }. Closing via the X, the dim area, a swipe down or close() calls onClose once.
-export function openSheet({ title, body, full = false, onAction = () => {}, onClose = () => {} }) {
+// canClose (optional): asked before the X, the dim area or a swipe closes the sheet (not close());
+// resolves to false to keep it open, e.g. after "Discard changes?" → Keep editing.
+export function openSheet({ title, body, full = false, onAction = () => {}, onClose = () => {}, canClose = null }) {
   const dim = document.createElement('div');
   dim.className = 'dim';
   const el = document.createElement('div');
@@ -108,19 +116,45 @@ export function openSheet({ title, body, full = false, onAction = () => {}, onCl
     unlockScroll();
     onClose();
   };
-  dim.addEventListener('click', close);
+  // The user's own ways out (X, dim, swipe) all go through here, so they behave the same.
+  let asking = false;
+  const requestClose = async ({ slide = (done) => done(), keep = () => {} } = {}) => {
+    if (closed || asking) return;
+    if (canClose) {
+      asking = true;
+      const ok = await canClose();
+      asking = false;
+      if (!ok) return keep();
+    }
+    slide(close);
+  };
+  dim.addEventListener('click', () => requestClose());
   // Touches on the dim area never scroll the page behind.
   dim.addEventListener('touchmove', (e) => e.preventDefault(), { passive: false });
   el.addEventListener('click', (e) => {
-    if (e.target.closest('[data-close]')) return close();
+    if (e.target.closest('[data-close]')) return requestClose();
     const b = e.target.closest('[data-act]');
     if (b) onAction(b.dataset.act, b, { el, close });
   });
-  wireDrag(el, dim, close);
+  wireDrag(el, dim, requestClose);
   lockScroll();
   document.body.append(dim, el);
   el.querySelector('input:not(.vh)')?.focus(); // .vh: a visually hidden username field for iOS autofill
   return { el, close };
+}
+
+// "Discard changes?" for a sheet with unsaved edits. Resolves to true to discard.
+export function confirmDiscard() {
+  return new Promise((resolve) => {
+    let discard = false;
+    openSheet({
+      title: 'Discard changes?',
+      body: "<p>Your changes to this day haven't been applied.</p>" +
+        '<button class="btn danger block" data-act="discard">Discard</button><button class="btn o block" data-act="keep">Keep editing</button>',
+      onAction: (act, _b, { close }) => { discard = act === 'discard'; close(); },
+      onClose: () => resolve(discard),
+    });
+  });
 }
 
 const showErr = (el, msg) => { el.querySelector('.err').textContent = msg; };

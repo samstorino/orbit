@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { dragStart, dragMove, dragEnd, DRAG_SLOP } from '../src/ui/sheet-drag.js';
+import { dragStart, dragMove, dragEnd, holdsScroll, DRAG_SLOP } from '../src/ui/sheet-drag.js';
 
 const H = 600; // sheet height
 
@@ -12,7 +12,7 @@ test('dragStart: the grabber/header always can drag; the body only when scrolled
 
 test('dragMove: undecided inside the slop, then drags only for a mostly-downward move', () => {
   let g = dragStart({ y: 100, t: 0, inHead: false, scrollTop: 0 });
-  g = dragMove(g, { x: 0, dx: 2, y: 100 + DRAG_SLOP - 1, t: 10 });
+  g = dragMove(g, { dx: 2, y: 100 + DRAG_SLOP - 1, t: 10 });
   assert.equal(g.mode, null);
   g = dragMove(g, { dx: 2, y: 130, t: 20 });
   assert.equal(g.mode, 'drag');
@@ -56,4 +56,22 @@ test('dragEnd: a quick downward flick closes even when short', () => {
 test('dragEnd: no drag means nothing to do', () => {
   assert.equal(dragEnd(dragStart({ y: 0, t: 0, inHead: false, scrollTop: 5 }), H), null);
   assert.equal(dragEnd(dragMove(dragStart({ y: 0, t: 0, inHead: true, scrollTop: 0 }), { dx: 0, y: -30, t: 5 }), H), null);
+});
+
+test('dragStart: a touch in a text field never arms a body drag (the header still can)', () => {
+  assert.equal(dragStart({ y: 0, t: 0, inHead: false, scrollTop: 0, inField: true }).armed, false);
+  assert.equal(dragStart({ y: 0, t: 0, inHead: true, scrollTop: 0, inField: true }).armed, true);
+});
+
+test('holdsScroll: an armed, undecided gesture moving down holds iOS scrolling even inside the slop', () => {
+  const g = dragStart({ y: 100, t: 0, inHead: false, scrollTop: 0 });
+  assert.equal(holdsScroll(g, { dx: 1, y: 103 }), true);
+  assert.equal(holdsScroll(g, { dx: 3, y: 103 }), true); // dy >= |dx|
+  assert.equal(holdsScroll(g, { dx: 5, y: 103 }), false); // sideways: the symptom rows scroll
+  assert.equal(holdsScroll(g, { dx: 0, y: 97 }), false); // upward: the sheet scrolls
+  assert.equal(holdsScroll(g, { dx: 0, y: 100 }), false); // no movement
+  const scrolled = dragStart({ y: 100, t: 0, inHead: false, scrollTop: 40 });
+  assert.equal(holdsScroll(scrolled, { dx: 0, y: 110 }), false);
+  assert.equal(holdsScroll(dragMove(g, { dx: 0, y: 130, t: 10 }), { dx: 0, y: 140 }), true); // dragging
+  assert.equal(holdsScroll(dragMove(g, { dx: 30, y: 102, t: 10 }), { dx: 0, y: 140 }), false); // decided: scroll
 });

@@ -7,9 +7,20 @@ export const DRAG_SLOP = 8;        // px before a direction is decided
 export const CLOSE_FRACTION = 0.25; // of the sheet's height
 export const FLICK_SPEED = 0.5;    // px/ms downward at release
 
-export const dragStart = ({ y, t, inHead, scrollTop }) => ({
-  armed: inHead || scrollTop <= 0, mode: null, y0: y, y, t, vy: 0, offset: 0,
+// inField: the touch began in a text field (the note), which keeps its own touch behavior.
+export const dragStart = ({ y, t, inHead, scrollTop, inField = false }) => ({
+  armed: inHead || (scrollTop <= 0 && !inField), mode: null, y0: y, y, t, vy: 0, offset: 0,
 });
+
+// Whether this touchmove must be preventDefault()ed. iOS commits to scrolling (or rubber-banding)
+// on the first moves, inside the slop, so an armed gesture heading down (dy > 0, dy >= |dx|) holds
+// scrolling from the start. Sideways moves (the symptom rows) and upward ones are left alone.
+export function holdsScroll(g, { dx, y }) {
+  if (g.mode === 'drag') return true;
+  if (g.mode || !g.armed) return false;
+  const dy = y - g.y0;
+  return dy > 0 && dy >= Math.abs(dx);
+}
 
 export function dragMove(g, { dx, y, t }) {
   if (g.mode === 'scroll') return g;

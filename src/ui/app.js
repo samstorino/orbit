@@ -203,10 +203,7 @@ async function boot() {
     nav.hidden = name === 'onboarding'; // full-screen setup flow
     // The status-bar area matches this screen's top tint (pink, or gray when late).
     const tint = getComputedStyle(screen).getPropertyValue('--tint').trim();
-    if (tint) {
-      document.querySelector('meta[name="theme-color"]')?.setAttribute('content', tint);
-      document.documentElement.style.background = tint; // top overscroll area
-    }
+    if (tint) document.querySelector('meta[name="theme-color"]')?.setAttribute('content', tint);
   }
 
   function route() {
@@ -218,10 +215,14 @@ async function boot() {
       sheet = { name, cleanup: def.render(null, ctx(), params) };
       return;
     }
+    // Closing a sheet back onto the tab it opened over keeps that page where it was scrolled
+    // (the sheet's scroll lock restored it); any other navigation starts at the top.
+    const closingOnto = sheet && def && name === lastTab;
     if (sheet) { const s = sheet; sheet = null; s.cleanup?.(); }
     lastTab = def ? name : 'home';
+    const y = window.scrollY;
     drawScreen(lastTab, def ? params : {});
-    window.scrollTo(0, 0);
+    window.scrollTo(0, closingOnto ? y : 0);
   }
 
   // Re-render the visible tab with fresh state (keeps an open sheet open).

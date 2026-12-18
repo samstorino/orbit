@@ -58,6 +58,12 @@ export function draftFor(state, iso) {
   return { flow: e.flow ?? null, symptoms: [...(e.symptoms ?? [])], moods: [...(e.moods ?? [])], note: e.note ?? '' };
 }
 
+// Unsaved edits in the Log sheet? Tag order and note whitespace at the ends don't count.
+export function draftChanged(a, b) {
+  const key = (d) => JSON.stringify([d.flow ?? null, [...d.symptoms].sort(), [...d.moods].sort(), String(d.note ?? '').trim()]);
+  return key(a) !== key(b);
+}
+
 export const toggleFlow = (draft, id) => ({ ...draft, flow: draft.flow === id ? null : id });
 
 export function toggleTag(draft, list, label) {

@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  FLOWS, SYMPTOMS, MOODS, GLYPHS, draftFor, toggleFlow, toggleTag, applyDraft, logChange, sheetTitle, validDate, matches,
+  FLOWS, SYMPTOMS, MOODS, GLYPHS, draftFor, toggleFlow, toggleTag, applyDraft, logChange, sheetTitle, validDate, matches, draftChanged,
 } from '../src/ui/log-model.js';
 import { seedState } from '../src/ui/dev-seed.js';
 import { addDays } from '../src/core/dates.js';
@@ -131,4 +131,16 @@ test('logging or changing a day\'s flow drops the estimated marker; tags alone k
   assert.ok(!('est' in applyDraft(state, TODAY, toggleFlow(toggleTag(d, 'moods', 'Calm'), 'spotting')).days[TODAY]));
   assert.ok(!('est' in applyDraft(state, TODAY, toggleTag({ ...d, flow: null }, 'moods', 'Calm')).days[TODAY]));
   assert.equal(applyDraft(state, TODAY, toggleTag(d, 'moods', 'Calm')).days[TODAY].est, true);
+});
+
+test('draftChanged: compares flow, tags (any order) and note, ignoring note whitespace at the ends', () => {
+  const a = { flow: 'medium', symptoms: ['Cramps', 'Acne'], moods: ['Calm'], note: 'hi' };
+  assert.equal(draftChanged(a, { ...a }), false);
+  assert.equal(draftChanged(a, { ...a, symptoms: ['Acne', 'Cramps'] }), false);
+  assert.equal(draftChanged(a, { ...a, note: ' hi ' }), false);
+  assert.equal(draftChanged(a, { ...a, flow: null }), true);
+  assert.equal(draftChanged(a, { ...a, moods: [] }), true);
+  assert.equal(draftChanged(a, { ...a, note: 'hello' }), true);
+  // toggling a tag on and off again is no change
+  assert.equal(draftChanged(a, toggleTag(toggleTag(a, 'moods', 'Low'), 'moods', 'Low')), false);
 });

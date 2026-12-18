@@ -28,7 +28,7 @@
 }
 
 *, *::before, *::after { box-sizing: border-box; }
-html { -webkit-text-size-adjust: 100%; background: var(--tint); } /* tints the top overscroll and status-bar area */
+html { -webkit-text-size-adjust: 100%; background: #fff; }
 body { margin: 0; min-height: 100%; font: 15px/1.4 var(--font); color: var(--ink); background: #fff; -webkit-tap-highlight-color: transparent; }
 h1, h2, h3, p { margin: 0; }
 button { font-family: inherit; cursor: pointer; }
@@ -48,6 +48,8 @@ button { font-family: inherit; cursor: pointer; }
    scrolls under it (html.scrolled, set in app.js). */
 .hdr { position: sticky; top: 0; z-index: 5; background: var(--tint); padding-top: var(--safe-top); transition: box-shadow .15s; }
 .scrolled .hdr { box-shadow: 0 1px 0 rgba(60, 40, 60, .1); }
+/* Pulling down past the top shows the tint (rubber band) instead of white; the bottom stays white. */
+.hdr::before { content: ""; position: absolute; left: 0; right: 0; bottom: 100%; height: 100vh; background: var(--tint); pointer-events: none; }
 
 .top { display: flex; align-items: center; justify-content: space-between; padding: 4px 12px 0; min-height: 44px; }
 .top h1 { font-size: 17px; font-weight: 600; text-align: center; flex: 1; }
@@ -138,7 +140,7 @@ button.card { width: 100%; text-align: left; border: 0; font: inherit; color: in
 .dim { position: fixed; inset: 0; background: rgba(20, 10, 20, .35); z-index: 20; }
 .sheet { position: fixed; left: 0; right: 0; bottom: 0; max-height: calc(100dvh - var(--safe-top) - 14px); overflow: auto; background: #fff;
   border-radius: 22px 22px 0 0; z-index: 21; padding: 0 0 calc(16px + var(--safe-bottom)); box-shadow: 0 -6px 24px rgba(0, 0, 0, .1);
-  overscroll-behavior: contain; -webkit-overflow-scrolling: touch; }
+  overscroll-behavior: contain; overscroll-behavior-y: none; -webkit-overflow-scrolling: touch; }
 .dim { touch-action: none; }
 /* The grabber and header only ever drag the sheet (swipe down to close). */
 .grab, .sh-top { touch-action: none; }
@@ -300,6 +302,9 @@ select.field { -webkit-appearance: none; appearance: none; }
 /* 2 rows that scroll as one: the grid fills column by column (Symptoms 6 columns, Mood 4). */
 .scr-x.two { display: grid; grid-template-rows: repeat(2, auto); grid-auto-flow: column; grid-auto-columns: 76px; column-gap: 4px; row-gap: 10px;
   overscroll-behavior-x: contain; }
+/* Narrow phones (iPhone SE 1st gen, 320pt): narrower columns so the next one peeks in and the row
+   reads as scrollable. */
+@media (max-width: 360px) { .scr-x.two { grid-auto-columns: 64px; } .scr-x.two .ch { width: 64px; } }
 .ch { flex: none; width: 76px; display: flex; flex-direction: column; align-items: center; gap: 6px; font-size: 12px; text-align: center; line-height: 1.2;
   color: var(--ink-2); border: 0; background: none; padding: 0; font-family: inherit; }
 .ch .o { width: 56px; height: 56px; border-radius: 28px; display: grid; place-items: center; position: relative; }

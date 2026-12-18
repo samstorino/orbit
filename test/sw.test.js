@@ -11,10 +11,12 @@ const walk = (dir) => readdirSync(join(root, dir), { withFileTypes: true })
   .flatMap((e) => (e.isDirectory() ? walk(`${dir}/${e.name}`) : [`${dir}/${e.name}`]));
 
 test('service worker precaches every app file (dev seed excluded) and nothing missing', () => {
-  const want = [...walk('src'), ...walk('icons')].filter((f) => !f.endsWith('dev-seed.js') && !f.endsWith('.DS_Store'));
+  // icons/*.svg is the icon's source art (scripts/render-icons.mjs), not served to the app.
+  const want = [...walk('src'), ...walk('icons')].filter((f) => !f.endsWith('dev-seed.js') && !f.endsWith('.DS_Store') && !f.endsWith('.svg'));
   for (const f of want) assert.ok(listed.includes(f), `sw.js APP_FILES lacks ${f}`);
   for (const f of ['./', 'index.html', 'manifest.webmanifest', 'shortcut/Petal Sync.shortcut']) assert.ok(listed.includes(f), f);
   assert.ok(!listed.includes('src/ui/dev-seed.js'));
+  assert.ok(!listed.includes('icons/icon.svg'), 'icon source art is not precached');
   for (const f of listed.filter((x) => x !== './')) assert.ok(existsSync(join(root, f)), `listed but missing: ${f}`);
 });
 

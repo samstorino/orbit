@@ -3,9 +3,9 @@
 // periods moved (syncs), 'tags' otherwise (never syncs).
 import { registerRoute } from './registry.js';
 import {
-  FLOWS, SYMPTOMS, MOODS, GLYPHS, draftFor, toggleFlow, toggleTag, applyDraft, logChange, sheetTitle, validDate, matches,
+  FLOWS, SYMPTOMS, MOODS, GLYPHS, draftFor, toggleFlow, toggleTag, applyDraft, logChange, sheetTitle, validDate, matches, draftChanged,
 } from './log-model.js';
-import { esc, icon, openSheet } from './dom.js';
+import { esc, icon, openSheet, confirmDiscard } from './dom.js';
 
 const glyph = (label) => `<svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" ` +
   `stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${GLYPHS[label]}</svg>`;
@@ -35,7 +35,8 @@ registerRoute('log', {
   render(_root, ctx, params) {
     const iso = validDate(params.date) ? params.date : ctx.todayIso;
     const future = iso > ctx.todayIso;
-    let draft = draftFor(ctx.state, iso);
+    const saved = draftFor(ctx.state, iso);
+    let draft = saved;
     let leaving = false; // closed by the router: don't navigate again
 
     const sync = (el) => {
@@ -53,6 +54,11 @@ registerRoute('log', {
       body: body(draft, future),
       full: !future,
       onClose: () => { if (!leaving) ctx.back(); },
+      // X, dim area or swipe with unsaved edits: ask first.
+      canClose: () => {
+        const note = sheet?.el.querySelector('.note')?.value ?? draft.note;
+        return future || !draftChanged(saved, { ...draft, note }) || confirmDiscard();
+      },
       onAction: async (act, b, { el, close }) => {
         if (act === 'flow') draft = toggleFlow(draft, b.dataset.v);
         else if (act === 'clearflow') draft = { ...draft, flow: null };
