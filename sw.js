@@ -4,7 +4,7 @@
 // app change updates it. VERSION must equal APP_VERSION in src/version.js (also checked). Keep
 // APP_FILES in sync with the repo (also checked). dev-seed.js is never cached.
 const VERSION = '0.1.0';
-const BUILD = '2b928d30fbea7a57';
+const BUILD = '04521e8386f0a78e';
 const CACHE = `petal-${VERSION}-${BUILD}`;
 const APP_FILES = [
   './',
@@ -41,6 +41,7 @@ const APP_FILES = [
   'src/ui/registry.js',
   'src/ui/settings-model.js',
   'src/ui/settings.js',
+  'src/ui/sheet-drag.js',
   'src/ui/styles.css',
   'src/ui/sync-trigger.js',
 ];

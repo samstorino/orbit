@@ -184,7 +184,7 @@ function draw(o, ctx) {
   const bar = o.step === 'done' ? '' : `<div class="ob-prog" role="progressbar" aria-valuemin="1" aria-valuemax="${p.of}" aria-valuenow="${p.n}"` +
     ` aria-label="Step ${p.n} of ${p.of}"><i style="width:${Math.round((p.n / p.of) * 100)}%"></i></div>`;
   return `<div class="bg"></div><div class="in">
-<div class="top ob-top">${back ? `<button class="ib" data-act="back" aria-label="Back">${icon('chevl')}</button>` : '<span class="side"></span>'}${bar}<span class="side"></span></div>
+<header class="hdr"><div class="top ob-top">${back ? `<button class="ib" data-act="back" aria-label="Back">${icon('chevl')}</button>` : '<span class="side"></span>'}${bar}<span class="side"></span></div></header>
 ${v.icon ? `<div class="ob-hero">${glyph(v.icon)}</div>` : ''}<h1 class="ob-h${v.icon ? '' : ' nohero'}">${v.title}</h1><p class="ob-lead">${v.lead}</p>
 <div class="ob-body">${v.body}</div><div class="ob-foot">${v.foot}</div></div>`;
 }

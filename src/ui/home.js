@@ -41,7 +41,7 @@ function draw(m) {
     `${k.action ? `<div class="q">${btnHtml(k.action, 'sm')}</div>` : ''}</div>`).join('');
 
   return `<div class="bg"></div><div class="in">
-<div class="top"><span class="side"></span><h1>${esc(m.title)}</h1><span class="side"></span></div>
+<header class="hdr"><div class="top"><span class="side"></span><h1>${esc(m.title)}</h1><span class="side"></span></div></header>
 <div class="wk">${week}</div>${m.weekNote ? `<p class="wk-note">${esc(m.weekNote)}</p>` : ''}${banners}
 <div class="circ ${c.tone}"><div class="k">${esc(c.kicker)}</div><div class="n ${c.size ?? ''}">${esc(c.big)}</div>
 <div class="s">${c.lines.join('<br>')}</div>${c.estimate ? `<div class="e">${esc(c.estimate)}</div>` : ''}

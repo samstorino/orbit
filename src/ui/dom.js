@@ -1,4 +1,5 @@
 // Small DOM helpers shared by every screen: escaping, icons, bottom sheets, toasts.
+import { dragStart, dragMove, dragEnd } from './sheet-drag.js';
 
 export const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 
@@ -23,8 +24,71 @@ export function icon(name, size = 24, sw = 1.8) {
     `stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${P[name] ?? ''}</svg>`;
 }
 
+// Background scroll lock while any sheet is open (counted: sheets can stack). iOS ignores
+// overflow:hidden on body for touch scrolling, so the body is pinned with position:fixed at the
+// current offset and the scroll position is restored when the last sheet closes.
+let locks = 0;
+let lockedY = 0;
+function lockScroll() {
+  if (locks++) return;
+  lockedY = window.scrollY;
+  const b = document.body.style;
+  Object.assign(b, { position: 'fixed', top: `-${lockedY}px`, left: '0', right: '0', width: '100%' });
+}
+function unlockScroll() {
+  if (--locks > 0) return;
+  locks = 0;
+  const b = document.body.style;
+  Object.assign(b, { position: '', top: '', left: '', right: '', width: '' });
+  window.scrollTo(0, lockedY);
+}
+
+const reducedMotion = () => window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+const SPRING = 'transform .28s cubic-bezier(.2, .9, .3, 1)';
+
+// Swipe down on the grabber/header, or on the body while it's scrolled to the top, to close
+// (sheet-drag.js decides). Uses touch events: only a non-passive touchmove can stop iOS from
+// scrolling while the sheet follows the finger.
+function wireDrag(el, dim, close) {
+  let g = null;
+  const setY = (y, anim) => {
+    el.style.transition = anim && !reducedMotion() ? SPRING : 'none';
+    el.style.transform = y ? `translateY(${y}px)` : '';
+    dim.style.transition = el.style.transition.replace('transform', 'opacity');
+    dim.style.opacity = y ? String(Math.max(0, 1 - y / el.offsetHeight)) : '';
+  };
+  el.addEventListener('touchstart', (e) => {
+    if (e.touches.length !== 1) { g = null; return; }
+    const t = e.touches[0];
+    g = dragStart({ y: t.clientY, t: e.timeStamp, inHead: Boolean(e.target.closest('.grab, .sh-top')), scrollTop: el.scrollTop });
+    g.x0 = t.clientX;
+  }, { passive: true });
+  el.addEventListener('touchmove', (e) => {
+    if (!g) return;
+    const t = e.touches[0];
+    const x0 = g.x0;
+    g = { ...dragMove(g, { dx: t.clientX - x0, y: t.clientY, t: e.timeStamp }), x0 };
+    if (g.mode === 'drag') {
+      e.preventDefault();
+      setY(g.offset, false);
+    }
+  }, { passive: false });
+  const end = () => {
+    if (!g) return;
+    const r = dragEnd(g, el.offsetHeight);
+    g = null;
+    if (r === 'close') {
+      if (reducedMotion()) return close();
+      setY(el.offsetHeight, true);
+      setTimeout(close, 200);
+    } else if (r === 'back') setY(0, true);
+  };
+  el.addEventListener('touchend', end);
+  el.addEventListener('touchcancel', end);
+}
+
 // Bottom sheet. `body` is trusted HTML. Buttons with data-act call onAction(act, button, sheet).
-// Returns { el, close }. Closing via the X, the dim area or close() calls onClose once.
+// Returns { el, close }. Closing via the X, the dim area, a swipe down or close() calls onClose once.
 export function openSheet({ title, body, full = false, onAction = () => {}, onClose = () => {} }) {
   const dim = document.createElement('div');
   dim.className = 'dim';
@@ -41,14 +105,19 @@ export function openSheet({ title, body, full = false, onAction = () => {}, onCl
     closed = true;
     dim.remove();
     el.remove();
+    unlockScroll();
     onClose();
   };
   dim.addEventListener('click', close);
+  // Touches on the dim area never scroll the page behind.
+  dim.addEventListener('touchmove', (e) => e.preventDefault(), { passive: false });
   el.addEventListener('click', (e) => {
     if (e.target.closest('[data-close]')) return close();
     const b = e.target.closest('[data-act]');
     if (b) onAction(b.dataset.act, b, { el, close });
   });
+  wireDrag(el, dim, close);
+  lockScroll();
   document.body.append(dim, el);
   el.querySelector('input:not(.vh)')?.focus(); // .vh: a visually hidden username field for iOS autofill
   return { el, close };

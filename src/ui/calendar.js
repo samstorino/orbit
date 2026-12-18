@@ -68,9 +68,9 @@ function monthHead(m) {
 
 function draw(ctx, m, selected, editing) {
   const head = `<div class="bg"></div><div class="in">
-<div class="top"><span class="side"></span><h1>${editing ? 'Edit period dates' : 'Calendar'}</h1>` +
+<header class="hdr"><div class="top"><span class="side"></span><h1>${editing ? 'Edit period dates' : 'Calendar'}</h1>` +
     `${editing ? '<span class="side"></span>' : '<button class="ib cal-today" data-act="today">Today</button>'}</div>
-<div class="cal-h" aria-hidden="true">${'SMTWTFS'.split('').map((x) => `<div>${x}</div>`).join('')}</div>`;
+<div class="cal-h" aria-hidden="true">${'SMTWTFS'.split('').map((x) => `<div>${x}</div>`).join('')}</div></header>`;
   if (editing) {
     return `${head}<div class="mon">${monthHead(m)}<div class="grid">${m.cells.map((c) => editCellHtml(c, editDays)).join('')}</div></div>
 <p class="cal-hint">Tap the days you had your period. Spotting stays separate.</p>

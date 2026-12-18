@@ -201,6 +201,12 @@ async function boot() {
     current = { name, params, cleanup: route.render(screen, ctx(), params) };
     drawTabs(name);
     nav.hidden = name === 'onboarding'; // full-screen setup flow
+    // The status-bar area matches this screen's top tint (pink, or gray when late).
+    const tint = getComputedStyle(screen).getPropertyValue('--tint').trim();
+    if (tint) {
+      document.querySelector('meta[name="theme-color"]')?.setAttribute('content', tint);
+      document.documentElement.style.background = tint; // top overscroll area
+    }
   }
 
   function route() {
@@ -231,6 +237,9 @@ async function boot() {
   if (!dev && parseRoute(location.hash).name !== 'onboarding' && isFirstRun(state, await store.loadKey())) {
     history.replaceState(null, '', routeHash('onboarding'));
   }
+  // Hairline under the top bar once content scrolls beneath it.
+  const markScrolled = () => document.documentElement.classList.toggle('scrolled', window.scrollY > 2);
+  window.addEventListener('scroll', markScrolled, { passive: true });
   window.addEventListener('hashchange', route);
   route();
 

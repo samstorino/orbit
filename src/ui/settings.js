@@ -59,7 +59,7 @@ function draw(ctx) {
       `<span class="tx">${esc(f.label)}${sub ? `<span class="sub2">${esc(sub)}</span>` : ''}</span><span class="tg${on ? ' on' : ''}"></span></button>`;
   }).join('');
 
-  return `<div class="bg"></div><div class="in"><div class="lt">Settings</div>
+  return `<div class="bg"></div><div class="in"><header class="hdr"></header><div class="lt">Settings</div>
 ${b.warning ? `<div class="banner set-warn"><span>${esc(b.warning)}</span><button class="btn" data-act="export">Export</button></div>` : ''}
 <div class="gh">Backup</div><div class="grp">${backup}</div><div class="gf">${esc(backupFoot(state))}</div>
 ${calendar}
