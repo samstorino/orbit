@@ -193,3 +193,9 @@ export function togglePeriodDay(days, iso, { confirmed = false } = {}) {
   else delete out[iso];
   return { confirm: false, days: out };
 }
+
+// A working copy of the days is only good for the saved state it started from (sync.lastChangeAt,
+// stamped on every save): over changed data, Save would overwrite the change (release QA I5 draft;
+// Task B review finding 7 for the in-memory copy).
+export const stampOf = (state) => state?.sync?.lastChangeAt ?? '';
+export const draftFits = (at, state) => at != null && at === stampOf(state);

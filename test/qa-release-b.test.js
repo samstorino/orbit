@@ -3,7 +3,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { homeModel } from '../src/ui/home-model.js';
-import { calendarMonth } from '../src/ui/calendar-model.js';
+import { calendarMonth, stampOf, draftFits } from '../src/ui/calendar-model.js';
 import { predictFromState } from '../src/ui/model.js';
 import { seedState } from '../src/ui/dev-seed.js';
 import { validateEarlierStarts } from '../src/ui/onboarding-model.js';
@@ -143,4 +143,51 @@ test('pager: rubber band resists and never reaches the finger', () => {
     assert.equal(rubberBand(-dx, w), -r);
   }
   assert.ok(rubberBand(1000, w) < w * 0.5);
+});
+
+// ---------- fix round 1 ----------
+import { predict } from '../src/core/predict.js';
+import { toDay as D } from '../src/core/dates.js';
+
+const flagIds = (starts, today, answers = {}) => {
+  const periods = starts.map((iso) => ({ start: D(iso), end: D(iso) + 3, closed: true }));
+  const ans = Object.fromEntries(Object.entries(answers).map(([k, v]) => [D(k), v]));
+  return predict(periods, D(today), ans).flags.map((f) => f.id);
+};
+
+test('ruling 8: confirming an old back-filled gap shows no doctor warning', () => {
+  const starts = ['2025-01-10', '2026-10-20', '2026-11-17', '2026-12-15'];
+  assert.deepEqual(flagIds(starts, TODAY), []);
+  assert.deepEqual(flagIds(starts, TODAY, { '2025-01-10': 'confirmedReal' }), []);
+  // ...and through the Today screen
+  const flow = { flow: 'medium', symptoms: [], moods: [] };
+  const days = {};
+  for (const st of starts) for (let i = 0; i < 4; i++) days[addDays(st, i)] = flow;
+  const m = view({ ...seeded('no_data'), days, answers: { '2025-01-10': 'confirmedReal' } });
+  assert.ok(!m.cards.some((c) => c.title === 'Worth knowing'), JSON.stringify(m.cards.map((c) => c.title)));
+});
+
+test('ruling 8: the 90-day warning still fires for the current open cycle', () => {
+  const starts = ['2026-07-01', '2026-07-29', '2026-08-26', '2026-09-23'];
+  assert.ok(flagIds(starts, addDays('2026-09-23', 95)).includes('gap_90'));
+});
+
+test('ruling 8: fewer than 8 a year still fires over a fully tracked year of long cycles', () => {
+  const starts = [];
+  for (let d = D('2025-11-01'); d <= D(TODAY); d += 52) starts.push(fromDayIso(d));
+  assert.ok(flagIds(starts, TODAY).includes('cycle_length'), starts.join());
+});
+function fromDayIso(d) { return new Date(d * 86400000).toISOString().slice(0, 10); }
+
+test('fix 5: missed-log prompts carry the open flag the card renders', () => {
+  assert.equal(missed(view(seeded('very_late'))).open, true);
+});
+
+test('fix 7: an edit working copy only fits the saved state it started from', () => {
+  const s0 = { sync: { lastChangeAt: '2027-01-08T10:00:00.000Z' } };
+  const at = stampOf(s0);
+  assert.equal(draftFits(at, s0), true);
+  assert.equal(draftFits(at, { sync: { lastChangeAt: '2027-01-08T10:05:00.000Z' } }), false, 'logged something since');
+  assert.equal(draftFits(null, s0), false);
+  assert.equal(draftFits('', { sync: {} }), true, 'never saved: both empty');
 });

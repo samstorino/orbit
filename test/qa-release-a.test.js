@@ -227,22 +227,24 @@ test('I4: back-filling one old period through Edit period dates produces no doct
   assert.deepEqual(ctx.prediction.estimatedEnds, []);
 });
 
-test('I4: a confirmed long gap ("No, it really was that long") does fire the 90-day warning', () => {
+// Task B fix round 1, controller ruling 8 (overrides research §2.11 nudge 1's "or completed" and the
+// earlier I4 tests here): "90 days without a period" is only the current open cycle, and "fewer than
+// 8 a year" needs a fully tracked year: earliest start a year back and no gap over the missed-log
+// threshold inside it, confirmed or not.
+test('ruling 8: a confirmed long completed gap does not fire the 90-day warning', () => {
   const days = { ...eDays(), ...regularDays(['2026-06-01'], 4) };
   const s = mkState(days);
-  assert.ok(!ctxAt(s, '2026-12-17').prediction.flags.some((f) => f.id === 'gap_90'));
   s.answers = { '2026-06-01': 'confirmedReal' };
-  assert.ok(ctxAt(s, '2026-12-17').prediction.flags.some((f) => f.id === 'gap_90'));
+  assert.ok(!ctxAt(s, '2026-12-17').prediction.flags.some((f) => f.id === 'gap_90'));
 });
 
-test('I4: fewer than 8 periods a year needs a year of continuous tracking (no unconfirmed long gap)', () => {
-  // Regular since July, plus one period back in Oct 2025: the gap between is unconfirmed.
+test('ruling 8: fewer than 8 periods a year needs a fully tracked year', () => {
+  // Regular since July, plus one period back in Oct 2025: a 289-day gap, confirmed or not.
   const starts = ['2025-10-01', '2026-07-17', '2026-08-14', '2026-09-11', '2026-10-09', '2026-11-06', '2026-12-04'];
   const s = mkState(regularDays(starts, 4));
   assert.ok(!ctxAt(s, '2026-12-17').prediction.flags.some((f) => f.id === 'cycle_length'));
-  // Confirmed real: now it is evidence (6 periods in a tracked year).
   s.answers = { '2025-10-01': 'confirmedReal' };
-  assert.ok(ctxAt(s, '2026-12-17').prediction.flags.some((f) => f.id === 'cycle_length'));
+  assert.ok(!ctxAt(s, '2026-12-17').prediction.flags.some((f) => f.id === 'cycle_length'), 'confirmed: still a hole in the year');
 });
 
 // Fix round 1, review finding 1: Edit period dates during an open period never ends it.

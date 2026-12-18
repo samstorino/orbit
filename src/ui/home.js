@@ -29,8 +29,8 @@ function draw(m) {
     `${b.kind === 'install' ? icon('share', 22) : ''}<span>${esc(b.text)}</span>${b.action ? btnHtml(b.action) : ''}</div>`).join('');
 
   const prompts = m.prompts.map((p) => `<div class="card prompt" data-start="${p.cycleStart}" data-next="${p.nextStart ?? ''}" ` +
-    `data-guess="${p.guessIso ?? ''}" data-min="${p.minIso ?? ''}" data-max="${p.maxIso ?? ''}">` +
-    `${p.dismiss ? `<button class="ib x" data-act="missedSkip" aria-label="Dismiss">${icon('x', 20)}</button>` : ''}` +
+    `data-guess="${p.guessIso ?? ''}" data-min="${p.minIso ?? ''}" data-max="${p.maxIso ?? ''}" data-open="${p.open ? '1' : ''}">` +
+    `${p.dismiss ? `<button class="ib x" data-act="missedSkip" aria-label="Skip this gap">${icon('x', 20)}</button>` : ''}` +
     `<h3>${p.type === 'short_cycle?' ? 'Short cycle' : 'Missed a period?'}</h3><p>${esc(p.text)}</p>` +
     `<div class="q">${p.actions.map((a) => btnHtml(a)).join('')}</div></div>`).join('');
 
@@ -132,7 +132,7 @@ function handlers(ctx, rerender) {
       if (days === state.days) return toast('That day is already logged as a period day.');
       if (await ctx.commit({ ...state, days }, 'period')) toast(`Added the period on ${fmtShort(toDay(iso))}.`);
     },
-    missedNo: (card) => answer(card.dataset.start, 'confirmedReal', card.dataset.max === ctx.todayIso
+    missedNo: (card) => answer(card.dataset.start, 'confirmedReal', card.dataset.open === '1'
       ? 'Got it. It counts as one long cycle.' : 'Got it. That gap stays as it is.'),
     missedSkip: (card) => answer(card.dataset.start, 'excluded', "Got it. It won't count toward your averages."),
     shortPeriod: (card) => answer(card.dataset.start, 'confirmedReal'),

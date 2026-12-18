@@ -41,6 +41,8 @@ export function attachPager(viewport, { canPrev, canNext, onPage, reduced = () =
   let g = null;         // the gesture in progress
   let busy = false;     // a slide is running: ignore new input
   let swallowUntil = 0; // a drag just ended: the click it produces is not a tap
+  let dead = false;     // destroyed (route changed): no pending slide may still act
+  let pending = null;   // the running slide's { timer, onEnd }
 
   const heightOf = (k) => page(k)?.offsetHeight ?? 0;
   const place = (x, h, ms = 0) => {
@@ -51,12 +53,19 @@ export function attachPager(viewport, { canPrev, canNext, onPage, reduced = () =
     viewport.style.height = h == null ? '' : `${h}px`;
   };
   // Runs fn once the slide ends (transitionend, or a timer in case it never fires).
+  // destroy() cancels it, so a slide never navigates after the user has left the Calendar.
+  const cancelPending = () => {
+    if (!pending) return;
+    clearTimeout(pending.timer);
+    track.removeEventListener('transitionend', pending.onEnd);
+    pending = null;
+  };
   const after = (ms, fn) => {
-    let done = false;
-    const end = () => { if (done) return; done = true; track.removeEventListener('transitionend', onEnd); fn(); };
+    cancelPending();
+    const end = () => { cancelPending(); if (!dead) fn(); };
     const onEnd = (e) => { if (e.target === track && e.propertyName === 'transform') end(); };
     track.addEventListener('transitionend', onEnd);
-    setTimeout(end, ms + 80);
+    pending = { timer: setTimeout(end, ms + 80), onEnd };
   };
 
   function slide(dir) {
@@ -77,7 +86,14 @@ export function attachPager(viewport, { canPrev, canNext, onPage, reduced = () =
   }
 
   const onStart = (e) => {
-    if (busy || e.touches.length !== 1) { g = null; return; }
+    if (busy) return;
+    if (e.touches.length !== 1) {
+      // A second finger mid-drag: give up the gesture and put the month back.
+      const wasDragging = g?.lock === 'x';
+      g = null;
+      if (wasDragging) springBack();
+      return;
+    }
     const t = e.touches[0];
     g = { x0: t.clientX, y0: t.clientY, dx: 0, lock: null, width: viewport.clientWidth,
       h: { cur: heightOf('cur'), prev: heightOf('prev'), next: heightOf('next') }, samples: [[e.timeStamp, t.clientX]] };
@@ -89,7 +105,8 @@ export function attachPager(viewport, { canPrev, canNext, onPage, reduced = () =
     const dx = t.clientX - g.x0, dy = t.clientY - g.y0;
     if (!g.lock) {
       if (Math.abs(dx) < LOCK_AT && Math.abs(dy) < LOCK_AT) return;
-      g.lock = Math.abs(dx) > Math.abs(dy) ? 'x' : 'y';
+      // An uncancelable move means iOS already started scrolling: let it scroll.
+      g.lock = Math.abs(dx) > Math.abs(dy) && e.cancelable !== false ? 'x' : 'y';
     }
     if (g.lock !== 'x') return; // vertical: the page scrolls as usual
     e.preventDefault();
@@ -108,6 +125,7 @@ export function attachPager(viewport, { canPrev, canNext, onPage, reduced = () =
     const gest = g;
     g = null;
     if (gest.lock !== 'x') return;
+    if (e.touches?.length > 0) { springBack(); return; } // another finger still down: not a release
     swallowUntil = (e.timeStamp || 0) + 400;
     // Release velocity over the last 100 ms, counting the release itself: a finger held still before
     // lifting is not a flick.
@@ -132,6 +150,8 @@ export function attachPager(viewport, { canPrev, canNext, onPage, reduced = () =
   return {
     go: (dir) => { if ((dir === 'next' ? canNext : canPrev)) slide(dir); },
     destroy() {
+      dead = true;
+      cancelPending();
       viewport.removeEventListener('touchstart', onStart);
       viewport.removeEventListener('touchmove', onMove);
       viewport.removeEventListener('touchend', onEnd);

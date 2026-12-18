@@ -7,7 +7,7 @@
 // neighbor months alongside, and the arrows slide it the same way.
 import { toDay } from '../core/dates.js';
 import { registerRoute, routeHash } from './registry.js';
-import { calendarMonth, dayInfo, monthOf, monthSelection, togglePeriodDay, isPeriodDay } from './calendar-model.js';
+import { calendarMonth, dayInfo, monthOf, monthSelection, togglePeriodDay, isPeriodDay, stampOf, draftFits } from './calendar-model.js';
 import { logChange } from './log-model.js';
 import { fmtShort } from './format.js';
 import { esc, icon, openSheet } from './dom.js';
@@ -16,18 +16,18 @@ import { attachPager } from './pager.js';
 // Edit mode's working copy of state.days. Only used while the hash also says edit=1, so leaving
 // through the tab bar (#/calendar) ends edit mode.
 let editDays = null;
+let editAt = null; // stampOf(state) the working copy started from
 // The working copy is also kept in sessionStorage, so a reload during edit mode (iOS relaunching
 // the Home Screen app) keeps the taps (release QA I5). It is tied to the saved state it started
 // from (lastChangeAt): a draft over different data is dropped. Cleared on Save, Cancel and leaving.
 const DRAFT_KEY = 'orbit.editDraft';
-const stampOf = (state) => state.sync?.lastChangeAt ?? '';
 const saveDraft = (state) => {
   try { sessionStorage.setItem(DRAFT_KEY, JSON.stringify({ at: stampOf(state), days: editDays })); } catch { /* ignored */ }
 };
 const loadDraft = (state) => {
   try {
     const d = JSON.parse(sessionStorage.getItem(DRAFT_KEY) ?? 'null');
-    return d && d.at === stampOf(state) && d.days && typeof d.days === 'object' ? d.days : null;
+    return d && draftFits(d.at, state) && d.days && typeof d.days === 'object' ? d.days : null;
   } catch { return null; }
 };
 const clearDraft = () => { try { sessionStorage.removeItem(DRAFT_KEY); } catch { /* ignored */ } };
@@ -137,7 +137,10 @@ function confirmRemove(iso, flow) {
 registerRoute('calendar', {
   render(root, ctx, params) {
     const mctx = { state: ctx.state, ...ctx.model };
-    if (params.edit === '1' && editDays == null) editDays = loadDraft(ctx.state);
+    // A working copy over data that changed since (e.g. a log made after leaving edit mode, then
+    // back to edit=1 by history) would overwrite that change on Save: drop it (review finding 7).
+    if (editDays != null && !draftFits(editAt, ctx.state)) editDays = null;
+    if (params.edit === '1' && editDays == null) { editDays = loadDraft(ctx.state); editAt = stampOf(ctx.state); }
     if (params.edit === '1' && editDays == null) {
       // Edit mode with no working copy (a reload without a draft): show the normal calendar and
       // drop edit=1 from the address, or "Edit period dates" would set the same hash and do
@@ -193,7 +196,10 @@ registerRoute('calendar', {
       }
       editDays = r.days;
       saveDraft(ctx.state);
-      paint();
+      // Only the shown month changes; the neighbors stay as drawn (review finding 6).
+      const grid = root.querySelector('.page.cur .grid');
+      if (grid) grid.innerHTML = m.cells.map((c) => editCellHtml(c, editDays)).join('');
+      else paint();
     };
 
     const actions = {
@@ -201,7 +207,7 @@ registerRoute('calendar', {
       next: () => pager.go('next'),
       today: () => go({}),
       log: (b) => ctx.navigate('log', { date: b.dataset.arg }),
-      edit: () => { editDays = { ...ctx.state.days }; saveDraft(ctx.state); at(selected, { edit: '1' }); },
+      edit: () => { editDays = { ...ctx.state.days }; editAt = stampOf(ctx.state); saveDraft(ctx.state); at(selected, { edit: '1' }); },
       cancel: () => { editDays = null; clearDraft(); go({ m: m.month, d: selected }); },
       save: async () => {
         const next = { ...ctx.state, days: editDays };

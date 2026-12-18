@@ -202,6 +202,9 @@ const nudge = (id) => ({ id, severity: 'nudge', text: TEXT[id] });
 // not confirmed ("No, it really was that long") is untracked time, not evidence: it never fires the
 // 90-day or 60-day gap nudges, and a year containing one is not "continuous tracking" for nudge 2.
 // The current open cycle still counts (research §5 #14).
+// Task B fix round 1 (controller ruling 8): nudge 1 is the open cycle only, and any gap over T,
+// confirmed or not, breaks the tracked year for nudge 2. Confirmed gaps still count for nudge 6's
+// 60-day gap (left as research §2.11 has it).
 export function healthFlags(periods, today, { cycles, allGaps, untracked = [], age, suppressed, spottingDays = [] }) {
   if (suppressed) return { flags: [], label: null };
   const flags = [];
@@ -220,13 +223,16 @@ export function healthFlags(periods, today, { cycles, allGaps, untracked = [], a
     label = Math.max(...inYear) - Math.min(...inYear) > limit ? 'variable' : 'regular';
   }
 
-  // 1. Any gap ≥ 90 days, current or completed within the last year.
-  if (d >= 90 || allGaps.some((g) => g.len >= 90 && g.key + g.len >= yearAgo)) flags.push(nudge('gap_90'));
+  // 1. 90+ days without a period: the current open cycle only (release QA Task B, controller ruling
+  //    8, overriding §2.11's "or completed": a completed gap, even confirmed, is old history).
+  if (d >= 90) flags.push(nudge('gap_90'));
 
   // 2. Median of last 6 cycles < 21 or > 35, or < 8 periods in the last 12 months of tracking.
   if (!recentMenarche) {
     const last6 = cycles.slice(-6).map((c) => c.len);
     const med6 = last6.length === 6 ? median(last6) : null;
+    // A fully tracked year (ruling 8): the earliest start is a year back and no gap over the
+    // missed-log threshold (confirmed or not) or in a cycle factor reaches into the year.
     const trackedYear = periods[0].start <= yearAgo && !untracked.some((g) => g.key + g.len > yearAgo);
     const startsInYear = periods.filter((p) => p.start > yearAgo).length;
     if ((med6 != null && (med6 < 21 || med6 > 35)) || (trackedYear && startsInYear < 8)) {
@@ -406,7 +412,7 @@ export function predict(periodsIn, today, answers = {}, settings = {}) {
   const { flags, label } = healthFlags(periods, today, {
     cycles: valid.filter((c) => !isPendingLong(c)),
     allGaps: all.filter((c) => !c.excluded && !c.inFactor && (c.len <= T || c.confirmedReal)),
-    untracked: all.filter((c) => c.inFactor || (c.len > T && !c.confirmedReal)),
+    untracked: all.filter((c) => c.inFactor || c.len > T),
     age,
     suppressed: settling.length > 0,
     spottingDays: settings.spottingDays ?? [],
