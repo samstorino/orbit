@@ -203,8 +203,8 @@ const nudge = (id) => ({ id, severity: 'nudge', text: TEXT[id] });
 // 90-day or 60-day gap nudges, and a year containing one is not "continuous tracking" for nudge 2.
 // The current open cycle still counts (research §5 #14).
 // Task B fix round 1 (controller ruling 8): nudge 1 is the open cycle only, and any gap over T,
-// confirmed or not, breaks the tracked year for nudge 2. Confirmed gaps still count for nudge 6's
-// 60-day gap (left as research §2.11 has it).
+// confirmed or not, breaks the tracked year for nudge 2. Ruling 8b: nudge 6's 60-day gap counts
+// only confirmed gaps that lie inside the last 12 months.
 export function healthFlags(periods, today, { cycles, allGaps, untracked = [], age, suppressed, spottingDays = [] }) {
   if (suppressed) return { flags: [], label: null };
   const flags = [];
@@ -264,7 +264,9 @@ export function healthFlags(periods, today, { cycles, allGaps, untracked = [], a
   //    gap ≥ 60 days in the last year).
   if (age != null && age >= 40) {
     const bigSteps = adjacentAbsDiffs(cycles.slice(-10).map((c) => c.len)).filter((x) => x >= 7).length;
-    const gap60 = d >= 60 || allGaps.some((g) => g.len >= 60 && g.key + g.len >= yearAgo);
+    // Ruling 8b: a completed gap counts only when it lies inside the last 12 months (the window of
+    // "fewer than 8 a year"), so an old back-filled gap, even confirmed, never triggers it.
+    const gap60 = d >= 60 || allGaps.some((g) => g.len >= 60 && g.key >= yearAgo);
     if (bigSteps >= 2 || gap60) flags.push(nudge('perimenopause'));
   }
 

@@ -149,10 +149,10 @@ test('pager: rubber band resists and never reaches the finger', () => {
 import { predict } from '../src/core/predict.js';
 import { toDay as D } from '../src/core/dates.js';
 
-const flagIds = (starts, today, answers = {}) => {
+const flagIds = (starts, today, answers = {}, settings = {}) => {
   const periods = starts.map((iso) => ({ start: D(iso), end: D(iso) + 3, closed: true }));
   const ans = Object.fromEntries(Object.entries(answers).map(([k, v]) => [D(k), v]));
-  return predict(periods, D(today), ans).flags.map((f) => f.id);
+  return predict(periods, D(today), ans, settings).flags.map((f) => f.id);
 };
 
 test('ruling 8: confirming an old back-filled gap shows no doctor warning', () => {
@@ -190,4 +190,15 @@ test('fix 7: an edit working copy only fits the saved state it started from', ()
   assert.equal(draftFits(at, { sync: { lastChangeAt: '2027-01-08T10:05:00.000Z' } }), false, 'logged something since');
   assert.equal(draftFits(null, s0), false);
   assert.equal(draftFits('', { sync: {} }), true, 'never saved: both empty');
+});
+
+test('ruling 8b: perimenopause ignores a confirmed old back-filled gap', () => {
+  const starts = ['2025-01-10', '2026-10-20', '2026-11-17', '2026-12-15'];
+  assert.ok(!flagIds(starts, TODAY, { '2025-01-10': 'confirmedReal' }, { age: 45 }).includes('perimenopause'));
+});
+
+test('ruling 8b: perimenopause still fires for a confirmed 60+ day gap inside the last 12 months', () => {
+  const starts = ['2026-03-01', '2026-03-29', '2026-04-26', '2026-07-01', '2026-07-29', '2026-08-26', '2026-09-23', '2026-10-21', '2026-11-18', '2026-12-16'];
+  assert.ok(flagIds(starts, TODAY, { '2026-04-26': 'confirmedReal' }, { age: 45 }).includes('perimenopause'));
+  assert.ok(!flagIds(starts, TODAY, {}, { age: 45 }).includes('perimenopause'), 'unconfirmed: not evidence');
 });
