@@ -4,7 +4,7 @@
 import { fromDay, toDay, todayIso as isoOf } from '../core/dates.js';
 import { activeFactor } from '../core/predict.js';
 import { staleBackup, trimNotice, syncModeOf } from '../core/sync.js';
-import { PERIOD_FLOWS } from '../core/periods.js';
+import { PERIOD_FLOWS, MIN_GAP_DAYS } from '../core/periods.js';
 import { yearsText, shortcutOutdated } from './settings-model.js';
 import { fmtShort, fmtWeekday, fmtLong, fmtRange, plural, weekdayOf } from './format.js';
 
@@ -211,7 +211,10 @@ function prompts({ periods, today, prediction: p }) {
     // Dates the missed period can be on: 10+ days after the cycle's start (validatePeriodStarts'
     // spacing) and up to today, or 10+ days before the next start.
     const open = q.cycleStart === last.start;
-    const minDay = q.cycleStart + MIN_APART;
+    // ...and far enough after that period's last flow day not to merge into it (buildPeriods'
+    // gap), e.g. after a never-ended 9-day period (QA fix C review finding 1).
+    const own = periods.find((x) => x.start === q.cycleStart);
+    const minDay = Math.max(q.cycleStart + MIN_APART, (own?.end ?? q.cycleStart) + MIN_GAP_DAYS);
     const maxDay = open ? today : next.start - MIN_APART;
     const guess = Math.min(maxDay, Math.max(minDay, q.cycleStart + p.typicalCycle));
     const range = { guessIso: fromDay(guess), minIso: fromDay(minDay), maxIso: fromDay(maxDay) };

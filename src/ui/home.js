@@ -8,7 +8,7 @@ import { esc, icon, openSheet, pickDate, toast } from './dom.js';
 import { toDay } from '../core/dates.js';
 import { fmtShort } from './format.js';
 import { historySheet } from './history-form.js';
-import { startShortcutSetup, applyPeriodStarts, fillLength } from './onboarding-model.js';
+import { startShortcutSetup, applyPeriodStarts, fillLength, addMissedStart } from './onboarding-model.js';
 
 const DISMISS_KEY = 'petal.dismissed';
 const loadDismissed = () => {
@@ -79,11 +79,18 @@ function handlers(ctx, rerender) {
     if (await ctx.commit({ ...state, answers: { ...state.answers, [start]: value } }, 'answer') && ack) toast(ack);
   };
   // The date of a missed period, between the card's bounds (home-model prompts()).
-  const missedDate = (card, title) => pickDate({
+  // check(v) adds the action's own reason to refuse a day, shown inline like the range error.
+  const missedDate = (card, title, check = () => null) => pickDate({
     title, text: 'Pick the day it started. Rough is fine.', min: card.dataset.min, max: card.dataset.max, value: card.dataset.guess,
     validate: (v) => (v < card.dataset.min || v > card.dataset.max
-      ? `Pick a day from ${fmtShort(toDay(card.dataset.min))} to ${fmtShort(toDay(card.dataset.max))}.` : null),
+      ? `Pick a day from ${fmtShort(toDay(card.dataset.min))} to ${fmtShort(toDay(card.dataset.max))}.` : check(v)),
   });
+  const MISSED_PROBLEMS = {
+    future: "That's in the future. Pick today or an earlier day.",
+    already: 'That day is already logged as a period day.',
+    joins: 'That day runs into the period before it. Pick a later day.',
+  };
+  const missedProblem = (v) => MISSED_PROBLEMS[addMissedStart(state.days, v, { todayIso: ctx.todayIso }).problem] ?? null;
   // periodLen lets an open period end on day 4 or 5 even when only its start was logged.
   const endOpts = { periodLen: ctx.model.prediction.periodLen, todayIso: ctx.todayIso };
   const END_PROBLEMS = {
@@ -120,14 +127,14 @@ function handlers(ctx, rerender) {
     // (flow 'unspecified', like "Log period"), so the long cycle splits in two even if the Log sheet
     // that opens next is closed (release QA re-run N5). The sheet is for optional details; undo is
     // the usual edit flows.
+    // The date sheet refuses a day that wouldn't start a new period (addMissedStart), inline.
     missedYes: async (card) => {
-      const iso = await missedDate(card, 'When did it start?');
+      const iso = await missedDate(card, 'When did it start?', missedProblem);
       if (!iso) return;
-      const days = startPeriod(state.days, iso);
-      if (days !== state.days) {
-        if (!(await ctx.commit({ ...state, days }, 'period'))) return;
-        toast(`Added a period on ${fmtShort(toDay(iso))}.`);
-      }
+      const { days, problem } = addMissedStart(state.days, iso, { todayIso: ctx.todayIso });
+      if (problem) return toast(MISSED_PROBLEMS[problem]); // unreachable: validate already refused it
+      if (!(await ctx.commit({ ...state, days }, 'period'))) return;
+      toast(`Added a period on ${fmtShort(toDay(iso))}.`);
       ctx.navigate('log', { date: iso });
     },
     // A past gap: the missed period is added like "Add past periods" (filled to the usual length,

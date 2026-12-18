@@ -4,7 +4,7 @@ import { openUntil, OPEN_SLACK } from './predict.js';
 // The flows that make a day a period day. 'unspecified' = a period day with no intensity (filled in
 // by startPeriod/endPeriod). Spotting is never a period day. The single source for every screen.
 export const PERIOD_FLOWS = new Set(['unspecified', 'light', 'medium', 'heavy']);
-const MIN_GAP_DAYS = 3; // flow days >= 3 apart have >= 2 non-flow days between them
+export const MIN_GAP_DAYS = 3; // flow days >= 3 apart have >= 2 non-flow days between them
 const MIN_CYCLE_DAYS = 10;
 
 const emptyDay = () => ({ symptoms: [], moods: [] });

@@ -6,7 +6,8 @@ import { homeModel, dayKind, weekStrip } from '../src/ui/home-model.js';
 import { calendarMonth, dayInfo } from '../src/ui/calendar-model.js';
 import { predictFromState } from '../src/ui/model.js';
 import { seedState, SEEDS } from '../src/ui/dev-seed.js';
-import { startPeriod, endPeriod } from '../src/core/periods.js';
+import { startPeriod, endPeriod, buildPeriods } from '../src/core/periods.js';
+import { addMissedStart } from '../src/ui/onboarding-model.js';
 import { toDay, fromDay, addDays } from '../src/core/dates.js';
 
 const D = toDay;
@@ -185,4 +186,50 @@ test('N4: doctor cards carry doctor: true, and only they do (the ack filter read
   const cards = homeModel(ctx).cards;
   assert.ok(cards.some((c) => c.flag === 'irregular_17' && c.doctor));
   assert.ok(!cards.some((c) => c.title === 'Long cycle'), 'flag doctor card replaces the ack even without the word "doctor"');
+});
+
+// ---------- N5 fix round 1: the missed start must make a new period ----------
+
+// Review repro (adj.mjs): three 5-day periods, then a never-ended 9-day period Oct 24 – Nov 1.
+function longOpenDays() {
+  const days = {};
+  for (const s of ['2026-08-01', '2026-08-29', '2026-09-26']) for (let i = 0; i < 5; i++) days[addDays(s, i)] = flow();
+  for (let i = 0; i < 9; i++) days[addDays('2026-10-24', i)] = flow();
+  return days;
+}
+
+test('N5: the open-cycle prompt starts after the merge gap of a long last period', () => {
+  const s = mkState(longOpenDays());
+  const p = home(s, '2027-01-05').prompts.find((x) => x.open);
+  // cycleStart + 10 = Nov 3 would merge into the run ending Nov 1; first day that can't is Nov 4.
+  assert.equal(p.minIso, '2026-11-04');
+  // A normal period: min stays cycleStart + 10.
+  const t = mkState({ ...longOpenDays() });
+  for (let i = 5; i < 9; i++) delete t.days[addDays('2026-10-24', i)];
+  assert.equal(home(t, '2027-01-05').prompts.find((x) => x.open).minIso, '2026-11-03');
+});
+
+test('N5: addMissedStart saves a start only when it makes a new period', () => {
+  const days = longOpenDays();
+  const n = buildPeriods(days).periods.length;
+  // Normal case: a new start-only period, flow 'unspecified'.
+  const ok = addMissedStart(days, '2026-11-20', { todayIso: '2027-01-05' });
+  assert.equal(ok.problem, null);
+  assert.equal(ok.days['2026-11-20'].flow, 'unspecified');
+  assert.equal(buildPeriods(ok.days).periods.length, n + 1);
+  // Adjacent: would join the period that ends Nov 1.
+  const adj = addMissedStart(days, '2026-11-03', { todayIso: '2027-01-05' });
+  assert.equal(adj.problem, 'joins');
+  assert.equal(adj.days, days, 'nothing saved');
+  // Already a period day.
+  const dup = addMissedStart(days, '2026-10-30', { todayIso: '2027-01-05' });
+  assert.equal(dup.problem, 'already');
+  assert.equal(dup.days, days);
+  // Future.
+  const fut = addMissedStart(days, '2027-01-06', { todayIso: '2027-01-05' });
+  assert.equal(fut.problem, 'future');
+  assert.equal(fut.days, days);
+  // Spotting on the day is kept as a period start (startPeriod upgrades it).
+  const sp = { ...days, '2026-11-20': flow('spotting') };
+  assert.equal(addMissedStart(sp, '2026-11-20', { todayIso: '2027-01-05' }).problem, null);
 });

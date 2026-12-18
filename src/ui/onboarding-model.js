@@ -7,7 +7,7 @@
 //                                   → [shortcut → allowDelete → testSync → calendar] → done
 //   flow 'shortcut' (from Settings): shortcut → allowDelete → testSync → calendar → done
 import { toDay, fromDay, HISTORY_YEARS } from '../core/dates.js';
-import { startPeriod } from '../core/periods.js';
+import { startPeriod, buildPeriods } from '../core/periods.js';
 import { fmtShort } from './format.js';
 
 export const SHORTCUT_STEPS = ['shortcut', 'allowDelete', 'testSync', 'calendar'];
@@ -170,6 +170,20 @@ export const historyLabel = (i) => ['The one before', 'And before that'][i] ?? '
 // that started within the last periodLen days is still running and keeps only its start. Filled
 // days (and the start day this just marked) carry est: true, so predict doesn't take the guessed
 // length as a sample.
+// "Yes, I missed one" (release QA re-run N5): saves a period start (flow 'unspecified', like "Log
+// period") on iso, but only if that makes a new period. → { days, problem }; problem is null, or
+//   'future'  after todayIso
+//   'already' iso is already a period day
+//   'joins'   the day would merge into a period around it (buildPeriods) instead of starting one
+// When problem is set, days is the input unchanged.
+export function addMissedStart(days, iso, { todayIso } = {}) {
+  if (todayIso && iso > todayIso) return { days, problem: 'future' };
+  const out = startPeriod(days, iso);
+  if (out === days) return { days, problem: 'already' };
+  if (buildPeriods(out).periods.length <= buildPeriods(days).periods.length) return { days, problem: 'joins' };
+  return { days: out, problem: null };
+}
+
 export function applyPeriodStarts(days, isos, { periodLen, todayIso } = {}) {
   let out = days;
   for (const iso of isos) {
