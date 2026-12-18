@@ -21,7 +21,7 @@ const ADD_HISTORY = 'addHistory';
 const FERTILE_NOTE = 'Teal dates are estimated fertile days, not birth control.';
 const FERTILE_KINDS = new Set(['fert', 'poss', 'ov']);
 
-// The period view (pink circle, "Period ended" buttons) applies until the user ends the period.
+// The period view (berry circle, "Period ended" buttons) applies until the user ends the period.
 const inPeriod = (ctx) => ctx.prediction.phase === 'menstrual' && !ctx.currentClosed && ctx.prediction.status !== 'paused';
 
 // ---------- day classification (shared with the calendar) ----------

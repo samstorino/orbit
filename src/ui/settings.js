@@ -35,11 +35,11 @@ function draw(ctx) {
   const protectRow = row('protect', 'Backup password', passwordOn ? 'On' : 'Off');
 
   const backup = shortcut
-    ? `<div class="r">${ico('cloud', '#1a73e8')}<span class="tx">${b.title}<span class="sub2">${esc(b.detail)}</span></span><span class="v okv">On</span></div>` +
+    ? `<div class="r">${ico('cloud', 'var(--plum)')}<span class="tx">${b.title}<span class="sub2">${esc(b.detail)}</span></span><span class="v okv">On</span></div>` +
       protectRow + link('backupNow', 'Back up now') + link('verify', 'Verify backup…') +
       `<div class="r"><span class="tx">Orbit Sync Shortcut</span><span class="v">v${SHORTCUT_VERSION}</span></div>` +
       `<a class="r" href="${SHORTCUT_URL}" target="_blank" rel="noopener"><span class="a">Install or update Orbit Sync</span></a>`
-    : `<div class="r">${ico('share', 'var(--teal)')}<span class="tx">${b.title}<span class="sub2">${esc(b.detail)}</span></span></div>` +
+    : `<div class="r">${ico('share', 'var(--sea)')}<span class="tx">${b.title}<span class="sub2">${esc(b.detail)}</span></span></div>` +
       protectRow + link('export', 'Export backup file') + link('verify', 'Verify backup…');
 
   const calendar = shortcut
@@ -48,7 +48,7 @@ function draw(ctx) {
       `${row('horizon', 'Periods ahead', String(s.horizon ?? 3))}${link('manual', 'Use manual backups instead')}</div>` +
       '<div class="gf">Predicted periods only, as all-day events. They show as Busy.</div>'
     : `<div class="gh">Calendar &amp; automatic backup</div><div class="grp">` +
-      `<button class="r" data-act="setup">${ico('cal', 'var(--pink)')}<span class="tx">Set up calendar &amp; automatic backup` +
+      `<button class="r" data-act="setup">${ico('cal', 'var(--plum)')}<span class="tx">Set up calendar &amp; automatic backup` +
       `<span class="sub2">Uses the free Orbit Sync Shortcut</span></span>${chev}</button></div>` +
       '<div class="gf">Puts predicted periods in your calendar and saves a backup to iCloud Drive each time you log a period.</div>';
 

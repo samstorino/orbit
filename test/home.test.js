@@ -15,7 +15,7 @@ const acts = (m) => m.circle.actions.map((a) => a.act);
 const text = (m) => JSON.stringify(m);
 
 test('every seed produces the status it is named for', () => {
-  const want = { on_track: 'on_track', period: 'on_track', due: 'due', late: 'late', very_late: 'very_late',
+  const want = { on_track: 'on_track', fertile: 'on_track', period: 'on_track', due: 'due', late: 'late', very_late: 'very_late',
     long_gap: 'long_gap', no_prediction: 'no_prediction', paused: 'paused', awaiting: 'awaiting_first_period',
     no_data: 'no_data', stale: 'on_track', manual_stale: 'on_track', trim: 'on_track' };
   assert.deepEqual([...SEEDS].sort(), Object.keys(want).sort());
@@ -40,7 +40,7 @@ test('on track: countdown, most likely date, range, estimate line, Log period', 
   assert.equal(m.banners.length, 0);
 });
 
-test('during a period: pink circle, Day N, end buttons, next period card', () => {
+test('during a period: berry circle, Day N, end buttons, next period card', () => {
   const m = view('period');
   assert.equal(m.tone, 'mens');
   assert.equal(m.circle.kicker, 'Period');
@@ -269,3 +269,9 @@ test('fewer than 3 periods: a dismissible card offers to add past periods; gone 
   assert.ok(!card(view('no_data')), 'nothing logged: the circle offers setup instead');
 });
 function m0Index(m) { return m.cards.findIndex((c) => c.dismissKey === 'addHistory'); }
+
+test('fertile seed: today is an estimated fertile day in the week strip', () => {
+  const m = view('fertile');
+  const today = m.week.find((w) => w.today);
+  assert.ok(['fert', 'ov'].includes(today.kind), today.kind);
+});

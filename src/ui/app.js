@@ -210,7 +210,7 @@ async function boot() {
     current = { name, params, cleanup: route.render(screen, ctx(), params) };
     drawTabs(name);
     nav.hidden = name === 'onboarding'; // full-screen setup flow
-    // The status-bar area matches this screen's top tint (pink, or gray when late).
+    // The status-bar area matches this screen's top tint (lavender blush, rose during a period, gray when late).
     const tint = getComputedStyle(screen).getPropertyValue('--tint').trim();
     if (tint) document.querySelector('meta[name="theme-color"]')?.setAttribute('content', tint);
   }

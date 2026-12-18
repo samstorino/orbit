@@ -4,7 +4,7 @@ import { addDays } from '../core/dates.js';
 import { defaultState } from '../store/db.js';
 import { SHORTCUT_VERSION } from '../version.js';
 
-export const SEEDS = ['on_track', 'period', 'due', 'late', 'very_late', 'long_gap', 'no_prediction', 'paused', 'awaiting',
+export const SEEDS = ['on_track', 'fertile', 'period', 'due', 'late', 'very_late', 'long_gap', 'no_prediction', 'paused', 'awaiting',
   'no_data', 'stale', 'manual_stale', 'trim'];
 
 const LENGTHS = [28, 27, 29, 28, 30, 28]; // oldest → newest completed cycles
@@ -44,6 +44,9 @@ export function seedState(name, todayIso, now = new Date()) {
         state.sync = { lastExportAt: hoursAgo(24 * 12), lastChangeAt: hoursAgo(2) };
       }
       if (name === 'trim') state.sync.lastTrim = { mode: 'full', droppedYears: [2014, 2015] };
+      break;
+    case 'fertile': // cycle day 12: inside the estimated fertile window
+      state.days = history(T(-11));
       break;
     case 'period':
       state.days = history(T(-1));
