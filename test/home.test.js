@@ -17,7 +17,7 @@ const text = (m) => JSON.stringify(m);
 test('every seed produces the status it is named for', () => {
   const want = { on_track: 'on_track', fertile: 'on_track', period: 'on_track', due: 'due', late: 'late', very_late: 'very_late',
     long_gap: 'long_gap', no_prediction: 'no_prediction', paused: 'paused', awaiting: 'awaiting_first_period',
-    no_data: 'no_data', stale: 'on_track', manual_stale: 'on_track', trim: 'on_track' };
+    no_data: 'no_data', stale: 'on_track', manual_stale: 'on_track', trim: 'on_track', shortcut_old: 'on_track' };
   assert.deepEqual([...SEEDS].sort(), Object.keys(want).sort());
   for (const name of SEEDS) {
     const s = seedState(name, TODAY, NOW);
@@ -139,7 +139,7 @@ test('Shortcut set up before the Orbit Sync rename: an Update banner opens the s
   delete state.settings.shortcutVersion;
   const m = homeModel({ state, ...predictFromState(state, TODAY) }, { now: NOW.getTime() });
   assert.equal(m.banners[0].kind, 'shortcut');
-  assert.match(m.banners[0].text, /Update your Orbit Sync Shortcut/);
+  assert.match(m.banners[0].text, /Orbit Sync is out of date/);
   assert.equal(m.banners[0].action.act, 'updateShortcut');
   delete state.settings.syncMode;
   const manual = homeModel({ state, ...predictFromState(state, TODAY) }, { now: NOW.getTime() });

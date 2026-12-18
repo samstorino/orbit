@@ -6,14 +6,14 @@ import { SHORTCUT_VERSION } from '../version.js';
 import { backupsSupported, UNSUPPORTED_TEXT } from '../core/backup.js';
 import {
   ALERTS, HORIZONS, FACTORS, syncModeOf, setSyncMode, editSetting, activeFactor, startFactor, endFactor,
-  factorSummary, backupStatus, backupFoot, protectionOf,
+  factorSummary, backupStatus, backupFoot, protectionOf, shortcutOutdated,
 } from './settings-model.js';
 import { startShortcutSetup } from './onboarding-model.js';
+import { getShortcutLink } from './get-shortcut.js';
 import {
   exportFlow, verifySheet, restoreSheet, passwordSheet, confirmFirstSync, togglePasswordSheet, csvFlow,
 } from './backup-sheets.js';
 
-export const SHORTCUT_URL = 'shortcut/Orbit%20Sync.shortcut';
 export const DEFAULT_CALENDAR_HELP = 'Orbit Sync adds events to your default calendar. To choose it, open the Settings app, ' +
   'then Apps › Calendar › Default Calendar (on iOS 17: Settings › Calendar › Default Calendar).';
 
@@ -37,8 +37,11 @@ function draw(ctx) {
   const backup = shortcut
     ? `<div class="r">${ico('cloud', 'var(--plum)')}<span class="tx">${b.title}<span class="sub2">${esc(b.detail)}</span></span><span class="v okv">On</span></div>` +
       protectRow + link('backupNow', 'Back up now') + link('verify', 'Verify backup…') +
-      `<div class="r"><span class="tx">Orbit Sync Shortcut</span><span class="v">v${SHORTCUT_VERSION}</span></div>` +
-      `<a class="r" href="${SHORTCUT_URL}" target="_blank" rel="noopener"><span class="a">Install or update Orbit Sync</span></a>`
+      (shortcutOutdated(state)
+        ? `<div class="r"><span class="tx">Orbit Sync is out of date<span class="sub2">Backups and calendar updates are paused until you get the latest.</span></span></div>` +
+          link('updateShortcut', 'Get the latest Orbit Sync')
+        : `<div class="r"><span class="tx">Orbit Sync Shortcut</span><span class="v">v${SHORTCUT_VERSION}</span></div>` +
+          getShortcutLink('<span class="a">Reinstall Orbit Sync</span>', 'r'))
     : `<div class="r">${ico('share', 'var(--sea)')}<span class="tx">${b.title}<span class="sub2">${esc(b.detail)}</span></span></div>` +
       protectRow + link('export', 'Export backup file') + link('verify', 'Verify backup…');
 
@@ -183,6 +186,7 @@ function handlers(ctx) {
     password: () => passwordSheet(ctx),
     protect: () => togglePasswordSheet(ctx),
     csv: () => csvFlow(ctx),
+    updateShortcut: () => startShortcutSetup(ctx.navigate),
     setup: () => (backupsSupported() ? startShortcutSetup(ctx.navigate) : toast(UNSUPPORTED_TEXT)),
     manual: () => manualSheet(ctx),
     calHelp: () => openSheet({ title: 'Calendar', body: `<p>${esc(DEFAULT_CALENDAR_HELP)}</p>` }),

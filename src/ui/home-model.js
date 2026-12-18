@@ -107,8 +107,8 @@ function banners(state, opts) {
     out.push({ kind: 'trim', text, action: btn('export', 'Export') });
   }
   if (shortcutOutdated(state)) {
-    out.push({ kind: 'shortcut', text: 'Update your Orbit Sync Shortcut. Until you do, backups and calendar updates won\'t run.',
-      action: btn('updateShortcut', 'Update') });
+    out.push({ kind: 'shortcut', text: 'Orbit Sync is out of date. Get the latest to keep backups and calendar updates running.',
+      action: btn('updateShortcut', 'Get it') });
   }
   if (opts.standalone === false) {
     out.push({ kind: 'install', text: 'Install Orbit: in Safari, tap ⋯ › Share (or the Share button), then Add to Home Screen. Safari and the installed app keep separate data, so log from the Home Screen app.' });

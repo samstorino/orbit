@@ -12,7 +12,8 @@ import { historyFormHtml, wireHistoryForm } from './history-form.js';
 import { ALERTS, HORIZONS, editSetting, setSyncMode, shortcutOutdated, syncModeOf, yearsText, REMOVAL_WARNING } from './settings-model.js';
 import { filePasswordForm, wireFileForm, runRestore, confirmFirstSync, restoreSheet, protectSheet } from './backup-sheets.js';
 import { buildPeriods } from '../core/periods.js';
-import { SHORTCUT_URL, DEFAULT_CALENDAR_HELP } from './settings.js';
+import { DEFAULT_CALENDAR_HELP } from './settings.js';
+import { getShortcutLink } from './get-shortcut.js';
 
 // Unsaved answers kept across re-renders until they are saved on the way to the mode step.
 // cycleLen / periodLen: undefined = not answered yet (stepper shows the default), null = "Not sure".
@@ -120,11 +121,11 @@ function stepView(o, ctx) {
       icon: 'bolt', title: 'Install Orbit Sync',
       lead: 'Orbit Sync is a small Shortcut that saves your backup to iCloud Drive and puts predicted periods in your calendar. A web app can\'t do either on its own.',
       body: steps([
-        'Tap <b>Get Orbit Sync</b> below.',
-        'In Shortcuts, tap <b>Add Shortcut</b>. Keep the name <b>Orbit Sync</b>.',
-        'Come back to Orbit.',
+        'Tap <b>Get Orbit Sync</b> below. Shortcuts opens.',
+        'Tap <b>Add Shortcut</b> (or <b>Replace</b>, if you had it). Keep the name <b>Orbit Sync</b>.',
+        'Come back to Orbit: tap <b>◀ Orbit</b> at the top left, or open Orbit from your Home Screen.',
       ]),
-      foot: `<a class="btn block" href="${SHORTCUT_URL}" target="_blank" rel="noopener">Get Orbit Sync</a>` +
+      foot: getShortcutLink('Get Orbit Sync') +
         '<button class="btn o block" data-act="next">I added it</button>',
     };
     case 'allowDelete': return {

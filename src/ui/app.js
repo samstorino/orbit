@@ -14,6 +14,7 @@ import './calendar.js';
 import './log.js';
 import './settings.js';
 import './onboarding.js';
+import { installGetShortcut } from './get-shortcut.js';
 import { isFirstRun, startShortcutSetup } from './onboarding-model.js';
 import { migrateProtection, normalizeLoaded, shortcutOutdated } from './settings-model.js';
 import { protectSheet } from './backup-sheets.js';
@@ -135,8 +136,8 @@ async function boot() {
     // would only show a "shortcut not found" error. Automatic syncs wait; Back up offers the update.
     if (shortcutOutdated(state) && !opts.forceShortcut) {
       if (change === 'backupNow') {
-        choice('Update Orbit Sync', 'Backups and calendar updates now use the Orbit Sync Shortcut. Install it to keep backing up.',
-          [{ label: 'Update Orbit Sync', run: () => startShortcutSetup(navigate) }]);
+        choice('Orbit Sync is out of date', 'Get the latest Orbit Sync to keep backing up and updating your calendar.',
+          [{ label: 'Get the latest', run: () => startShortcutSetup(navigate) }]);
       }
       return 'outdated';
     }
@@ -251,6 +252,7 @@ async function boot() {
   const markScrolled = () => document.documentElement.classList.toggle('scrolled', window.scrollY > 2);
   window.addEventListener('scroll', markScrolled, { passive: true });
   window.addEventListener('hashchange', route);
+  installGetShortcut();
   route();
 
   if ('serviceWorker' in navigator && (!isDev || new URLSearchParams(location.search).has('sw'))) {

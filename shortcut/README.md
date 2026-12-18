@@ -23,7 +23,11 @@ and a self-check of the action sequence, signs it with `shortcuts sign --mode an
 the unsigned file. Signing prints `Unrecognized attribute string flag` errors; they are harmless.
 The Shortcut's name comes from the output file name, so keep it `Orbit Sync.shortcut`.
 
-Bump `SHORTCUT_VERSION` whenever the payload or this Shortcut changes. A payload whose `sv` is newer
+Bump `SHORTCUT_VERSION` whenever the payload or this Shortcut changes. Then publish the new build as an iCloud link:
+open the new `Orbit Sync.shortcut` and add it (Replace), share it from Shortcuts with Copy iCloud Link, and add
+the link's 32-character id to `SHORTCUT_ICLOUD_IDS` in `src/ui/get-shortcut.js` under the new version. A test fails until
+you do. The app links to the iCloud page (never this file: Safari shows a `.shortcut` file as raw bytes), and a phone
+set up with an older version sees "Orbit Sync is out of date" until it installs the new one. A payload whose `sv` is newer
 than the installed Shortcut makes the notification say `Update Orbit Sync: open the app's Settings`.
 
 ## What it does
