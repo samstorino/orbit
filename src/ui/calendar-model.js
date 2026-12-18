@@ -1,7 +1,7 @@
 // Pure view model for the Calendar tab (design/v2/variant-1.html "Calendar" frame).
 // ctx: { state, today, periods, prediction } (model.js predictFromState plus state).
 // Months are 'YYYY-MM' strings; days are day numbers (dates.js), so no time zone can shift a date.
-import { toDay, fromDay } from '../core/dates.js';
+import { toDay, fromDay, HISTORY_YEARS } from '../core/dates.js';
 import { PERIOD_FLOWS } from '../core/periods.js';
 import { phaseFor } from '../core/predict.js';
 import { dayKind, PHASES } from './home-model.js';
@@ -35,12 +35,14 @@ export function monthMatrix(month) {
   return Array.from({ length: end - start + 1 }, (_, i) => start + i);
 }
 
-// Browsable range: the first month with anything logged, through the last predicted period
-// (and always at least next month).
+// Browsable range: back HISTORY_YEARS (so past periods can be added, matching onboarding's date
+// check) or to the first logged month if that is earlier, through the last predicted period (and
+// always at least next month).
 export function monthBounds({ state, today, prediction: p }) {
   const logged = Object.keys(state.days ?? {}).sort();
   const now = monthOf(today);
-  const min = logged.length && logged[0].slice(0, 7) < now ? logged[0].slice(0, 7) : now;
+  const floor = shiftMonth(now, -12 * HISTORY_YEARS);
+  const min = logged.length && logged[0].slice(0, 7) < floor ? logged[0].slice(0, 7) : floor;
   const up = p.upcoming ?? [];
   const lastPred = up.length ? monthOf(up[up.length - 1].start + p.periodLen - 1) : now;
   const nextMonth = shiftMonth(now, 1);

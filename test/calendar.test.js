@@ -38,13 +38,31 @@ test('month helpers: shift across years, parse, monthOf', () => {
   assert.equal(monthOf(D('2027-01-31')), '2027-01');
 });
 
-test('monthBounds: back to the first logged month, ahead through the predicted periods', () => {
+test('monthBounds: back 2 years (the history-date limit) or to the first logged month if earlier, ahead through the predicted periods', () => {
   const b = monthBounds(seed('on_track'));
-  assert.equal(b.min, '2026-06'); // first logged day 2026-06-30
+  assert.equal(b.min, '2025-01'); // 24 months before Jan 2027, though the first logged day is 2026-06-30
   assert.equal(b.max, '2027-03'); // third predicted period, Mar 12 – 16
   const empty = monthBounds(seed('no_data'));
-  assert.equal(empty.min, '2027-01');
+  assert.equal(empty.min, '2025-01'); // no data: still 2 years back, to add history
   assert.equal(empty.max, '2027-02'); // always at least next month
+  const old = seedState('on_track', TODAY, NOW);
+  old.days['2023-05-02'] = { flow: 'medium', symptoms: [], moods: [] };
+  assert.equal(monthBounds(ctxFor(old)).min, '2023-05'); // older logged data stays reachable
+});
+
+test('monthBounds: the 2-year floor counts whole months across a year boundary', () => {
+  const at = (today) => monthBounds({ state: { days: {} }, today: D(today), prediction: { upcoming: [] } });
+  assert.equal(at('2026-12-17').min, '2024-12');
+  assert.equal(at('2027-03-01').min, '2025-03');
+});
+
+test('calendarMonth: 24 back-steps from today reach the floor, then prev is null', () => {
+  const c = seed('no_data');
+  let m = calendarMonth(c, '2027-01');
+  let steps = 0;
+  while (m.prev) { m = calendarMonth(c, m.prev); steps++; }
+  assert.equal(steps, 24);
+  assert.equal(m.month, '2025-01');
 });
 
 test('calendarMonth on track: logged, predicted with most likely start, fertile, today, tag dots', () => {
@@ -72,12 +90,13 @@ test('calendarMonth on track: logged, predicted with most likely start, fertile,
   assert.equal(dec.cells.find((c) => c.iso === '2026-12-21').kind, 'logged');
 });
 
-test('calendarMonth: no prev before the first logged month, no next after the last prediction', () => {
+test('calendarMonth: no prev before the 2-year floor, no next after the last prediction', () => {
   const c = seed('on_track');
-  assert.equal(calendarMonth(c, '2026-06').prev, null);
+  assert.equal(calendarMonth(c, '2026-06').prev, '2026-05'); // before the first logged month is fine
+  assert.equal(calendarMonth(c, '2025-01').prev, null);
   assert.equal(calendarMonth(c, '2027-03').next, null);
   // out-of-range months clamp
-  assert.equal(calendarMonth(c, '2020-01').month, '2026-06');
+  assert.equal(calendarMonth(c, '2020-01').month, '2025-01');
   assert.equal(calendarMonth(c, '2030-01').month, '2027-03');
 });
 

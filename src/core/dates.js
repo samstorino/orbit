@@ -1,3 +1,6 @@
+// How far back history can be entered or browsed (onboarding's date check, the calendar's back arrow).
+export const HISTORY_YEARS = 2;
+
 const MS_PER_DAY = 86400000;
 const pad = (n, w = 2) => String(n).padStart(w, '0');
 

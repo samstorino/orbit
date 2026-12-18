@@ -6,7 +6,7 @@
 //                                   | restore) → mode
 //                                   → [shortcut → allowDelete → testSync → calendar] → done
 //   flow 'shortcut' (from Settings): shortcut → allowDelete → testSync → calendar → done
-import { toDay, fromDay } from '../core/dates.js';
+import { toDay, fromDay, HISTORY_YEARS } from '../core/dates.js';
 import { startPeriod } from '../core/periods.js';
 import { fmtShort } from './format.js';
 
@@ -106,7 +106,7 @@ export function validateLastStart(value, todayIso) {
 
 // Over 2 years back is most likely a mistyped year (iOS's date wheel makes that easy).
 const TOO_OLD = "That's more than 2 years ago. Check the year?";
-const tooOld = (iso, todayIso) => iso < `${Number(todayIso.slice(0, 4)) - 2}${todayIso.slice(4)}`;
+const tooOld = (iso, todayIso) => iso < `${Number(todayIso.slice(0, 4)) - HISTORY_YEARS}${todayIso.slice(4)}`;
 
 // How long to fill a past period: the stated usual length, else the current prediction's.
 export const fillLength = (stated, predicted) => stated ?? predicted ?? PERIOD_RANGE.def;
