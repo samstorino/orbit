@@ -4,7 +4,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { homeModel, dayKind, weekStrip } from '../src/ui/home-model.js';
-import { calendarMonth, dayInfo, togglePeriodDay, closeEditedRuns } from '../src/ui/calendar-model.js';
+import { calendarMonth, dayInfo, togglePeriodDay } from '../src/ui/calendar-model.js';
 import { predictFromState } from '../src/ui/model.js';
 import { buildSyncLink, applySyncResult } from '../src/core/sync.js';
 import { endDateProblem, startPeriod, buildPeriods } from '../src/core/periods.js';
@@ -49,18 +49,16 @@ test('C1: day 4 after logging Heavy on day 2 is still the period (end buttons, p
   assert.equal(kindOf(s, '2027-01-13', '2027-01-15'), '');
 });
 
-test('C1: a never-ended period with a short logged run is closed at the usual length, estimated, not a sample', () => {
+// Fix round 1 ruling 2 (research line 430): a never-ended run with a logged flow day after its
+// start ends at its last logged flow day once its open window passes, and is a sample. Only a
+// start-only run gets an estimated end (and is not a sample).
+test('C1: after its window, a never-ended Jan 10–11 run ends Jan 11 and is a 2-day sample', () => {
   const s = mkState(c1Days());
   const ctx = ctxAt(s, '2027-01-20');
   assert.equal(ctx.prediction.inProgress, false);
-  assert.equal(ctx.prediction.periodLen, 5);
-  assert.deepEqual(ctx.prediction.estimatedEnds, [{ start: D('2027-01-10'), end: D('2027-01-14') }]);
-  for (const iso of ['2027-01-12', '2027-01-13', '2027-01-14']) assert.equal(kindOf(s, '2027-01-20', iso), 'logged', iso);
-  assert.equal(kindOf(s, '2027-01-20', '2027-01-15'), '');
-  assert.match(dayInfo(ctx, D('2027-01-13')).lines[0], /estimated/i);
-  // The next period: the Jan run still isn't a sample, so the length stays at the prior.
-  const s2 = mkState({ ...c1Days(), ...startPeriod({}, '2027-02-07') });
-  assert.equal(predictFromState(s2, '2027-02-20').prediction.periodLen, 5);
+  assert.deepEqual(ctx.prediction.estimatedEnds, []);
+  assert.equal(ctx.prediction.periodLen, Math.round((2 * 4.5 + 2) / 3)); // 4
+  assert.equal(kindOf(s, '2027-01-20', '2027-01-12'), '');
 });
 
 // ---------- I1: end buttons for the whole window, painted days, estimated end ----------
@@ -215,7 +213,6 @@ const eDays = () => regularDays(['2026-10-17', '2026-11-15', '2026-12-15'], 4);
 test('I4: back-filling one old period through Edit period dates produces no doctor warning', () => {
   let days = eDays();
   for (const iso of ['2025-01-10', '2025-01-11', '2025-01-12', '2025-01-13']) days = togglePeriodDay(days, iso).days;
-  days = closeEditedRuns(eDays(), days, '2026-12-17');
   const s = mkState(days);
   const ctx = ctxAt(s, '2026-12-17');
   const ids = ctx.prediction.flags.map((f) => f.id);
@@ -225,8 +222,8 @@ test('I4: back-filling one old period through Edit period dates produces no doct
   assert.ok(!m.cards.some((c) => c.title === 'Worth knowing'), JSON.stringify(m.cards));
   // The long gap gets the usual missed-log question instead.
   assert.ok(ctx.prediction.prompts.some((q) => q.type === 'missed_log?' && q.cycleStart === D('2025-01-10')));
-  // The back-filled run was ended where the user marked it, so it is a 4-day period, not estimated.
-  assert.ok(buildPeriods(days).periods[0].closed);
+  // The back-filled run ends where the user marked it (last flow day): a 4-day period, no estimate.
+  assert.equal(buildPeriods(days).periods[0].end, D('2025-01-13'));
   assert.deepEqual(ctx.prediction.estimatedEnds, []);
 });
 
@@ -248,18 +245,88 @@ test('I4: fewer than 8 periods a year needs a year of continuous tracking (no un
   assert.ok(ctxAt(s, '2026-12-17').prediction.flags.some((f) => f.id === 'cycle_length'));
 });
 
-test('closeEditedRuns: ends finished runs the user touched; leaves start-only, ongoing and untouched runs open', () => {
-  const before = { ...startPeriod({}, '2026-11-01'), '2026-11-02': flow() };
-  let after = { ...before };
-  for (const iso of ['2026-10-01', '2026-10-02', '2026-10-03']) after = togglePeriodDay(after, iso).days; // finished
-  after = togglePeriodDay(after, '2026-09-01').days; // start-only
-  for (const iso of ['2026-12-15', '2026-12-16']) after = togglePeriodDay(after, iso).days; // may be ongoing
-  const out = closeEditedRuns(before, after, '2026-12-17');
-  assert.equal(out['2026-10-03'].periodEnd, true);
-  assert.equal(out['2026-09-01'].periodEnd, undefined);
-  assert.equal(out['2026-12-16'].periodEnd, undefined);
-  assert.equal(out['2026-11-02'].periodEnd, undefined, 'untouched');
-  assert.equal(closeEditedRuns(before, before, '2026-12-17'), before);
+// Fix round 1, review finding 1: Edit period dates during an open period never ends it.
+test('Edit period dates during an open period: marking day 2 keeps it in progress (end buttons stay)', () => {
+  const before = startPeriod({}, '2026-12-14');
+  const after = togglePeriodDay(before, '2026-12-15').days; // what Save commits
+  const s = mkState(after);
+  const ctx = ctxAt(s, '2026-12-17');
+  assert.equal(ctx.prediction.inProgress, true);
+  assert.equal(Object.values(after).some((d) => d.periodEnd), false, 'no end marker written');
+  const m = home(s, '2026-12-17');
+  assert.equal(m.circle.kicker, 'Period');
+  assert.deepEqual(acts(m), ['endToday', 'endOther']);
+});
+
+const unended = (starts, lens) => {
+  const days = {};
+  starts.forEach((st, i) => { for (let k = 0; k < lens[i % lens.length]; k++) days[addDays(st, k)] = flow(); });
+  return days;
+};
+const every28 = (from, n) => Array.from({ length: n }, (_, i) => addDays(from, i * 28));
+
+test('old data, no end markers: alternating 4/6-day periods learn ~5 with no estimated days', () => {
+  const p = predictFromState(mkState(unended(every28('2026-02-01', 10), [6, 4])), '2026-12-17').prediction;
+  assert.equal(p.periodLen, 5);
+  assert.deepEqual(p.estimatedEnds, []);
+});
+
+test('old data, no end markers: eight 3-day periods learn 3-ish and paint no phantom days', () => {
+  const s = mkState(unended(every28('2026-04-01', 8), [3]));
+  const p = predictFromState(s, '2026-12-17').prediction;
+  assert.equal(p.periodLen, 3);
+  assert.deepEqual(p.estimatedEnds, []);
+  assert.equal(kindOf(s, '2026-12-17', '2026-04-04'), '', 'no estimated 4th day');
+});
+
+test('old data, no end markers: restoring an old-format backup keeps the learned length', async () => {
+  const { makeBackup, decryptBackup } = await import('../src/core/backup.js');
+  const state = mkState(unended(every28('2026-04-01', 8), [4]), { backupProtection: 'none' });
+  const restored = (await decryptBackup(await makeBackup(state, null))).state;
+  const p = predictFromState(restored, '2026-12-17').prediction;
+  assert.equal(p.periodLen, 4); // last 6 samples: (9 + 24) / 8 = 4.1
+  assert.deepEqual(p.estimatedEnds, []);
+});
+
+test('a short multi-day run never ended stays in progress for the window, then ends at its last flow day', () => {
+  const days = { ...startPeriod({}, '2026-11-01'), '2026-11-02': flow(), '2026-11-03': flow('light') };
+  const s = mkState(days);
+  assert.equal(predictFromState(s, '2026-11-07').prediction.inProgress, true, 'day 7 = usual 5 + 2');
+  const p = predictFromState(s, '2026-11-08').prediction;
+  assert.equal(p.inProgress, false);
+  assert.deepEqual(p.estimatedEnds, []);
+  assert.equal(p.periodLen, 4); // (9 + 3) / 3
+});
+
+// Fix round 1 ruling 6: a start-only open run paints start..start + usual − 1 only; the 2 grace days
+// are not painted unless flow is logged on them.
+test('open start-only period: no painting beyond the usual length during the grace days', () => {
+  const s = mkState(startPeriod({}, '2027-02-07'));
+  for (const today of ['2027-02-12', '2027-02-13']) {
+    assert.equal(kindOf(s, today, '2027-02-11'), 'logged', `${today}: day 5`);
+    assert.equal(kindOf(s, today, '2027-02-12'), '', `${today}: day 6 unlogged`);
+    assert.equal(kindOf(s, today, '2027-02-13'), '', `${today}: day 7 unlogged`);
+  }
+  const logged = mkState({ ...startPeriod({}, '2027-02-07'), '2027-02-12': flow('light') });
+  assert.equal(kindOf(logged, '2027-02-13', '2027-02-12'), 'logged');
+  // Day 3 of 5 today: days 4–5 are predicted.
+  assert.equal(kindOf(s, '2027-02-09', '2027-02-10'), 'pred');
+  assert.equal(kindOf(s, '2027-02-09', '2027-02-11'), 'pred');
+  assert.equal(kindOf(s, '2027-02-09', '2027-02-12'), '');
+});
+
+// Fix round 1 ruling 4: spotting stays spotting inside an open or estimated span (week = calendar).
+test('spotting inside an open or estimated span is spot in the week strip and the calendar', () => {
+  const open = mkState({ ...startPeriod({}, '2026-12-15'), '2026-12-16': flow('spotting') });
+  const ctx = ctxAt(open, '2026-12-17');
+  assert.equal(dayKind(D('2026-12-16'), ctx), 'spot');
+  assert.equal(weekStrip(ctx).find((w) => w.day === D('2026-12-16')).kind, 'spot');
+  assert.equal(calendarMonth(ctx, '2026-12').cells.find((c) => c.iso === '2026-12-16').kind, 'spot');
+  const est = mkState({ ...startPeriod({}, '2026-11-01'), '2026-11-03': flow('spotting') });
+  const e = ctxAt(est, '2026-12-01');
+  assert.deepEqual(e.prediction.estimatedEnds, [{ start: D('2026-11-01'), end: D('2026-11-05') }]);
+  assert.equal(dayKind(D('2026-11-03'), e), 'spot');
+  assert.equal(dayKind(D('2026-11-04'), e), 'logged');
 });
 
 test('C1/I1: a never-ended run that reached the usual length ends at its last flow day and is a sample', () => {

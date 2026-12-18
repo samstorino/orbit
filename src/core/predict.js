@@ -94,10 +94,10 @@ function settlingFactors(factors, periods, today) {
 // Release QA C1/I1 (controller ruling): a period is in progress from its logged start until the user
 // ends it (periodEnd marker → `closed`) or until its usual length + 2 days of grace have passed,
 // whatever flow days were logged inside it. That is the same window endPeriod accepts (periods.js).
-// Only ended periods are length samples, plus never-ended ones whose logged run reached the usual
-// length (§3 "period logged without end": end = last flow day once flow stops *after* the usual
-// length). A never-ended period whose run is shorter is closed at start + usual length − 1 and marked
-// as an estimated end; the research is silent on estimated ends in §2.7, so they are not samples.
+// Once out of that window, a never-ended period follows research §3 "Period logged without end"
+// (fix round 1 ruling 2): a run with a logged flow day after its start ends at its last flow day
+// and is a length sample like any ended period (old data has no end markers); a start-only run is
+// closed at start + usual length − 1 as an estimated end, which is not a sample.
 export const OPEN_SLACK = 2;
 
 // Last day that may still end period p (and, while p is the latest and not closed, the last day it
@@ -122,18 +122,15 @@ function lengthFrom(samples, prior) {
 
 // → { periodLen, inProgress, current, estimatedEnds }
 //   current: the latest period as shown { start, end (last logged flow day), shownEnd, closed }.
-//   estimatedEnds: [{ start, end }] never-ended periods closed by the usual-length rule.
+//   estimatedEnds: [{ start, end }] start-only periods closed at the usual length.
 // stated: the user's usual period length (settings.typicalPeriodLength), clamped 2–10. It takes the
 // population prior's place with the same weight, so logged periods still win over time.
 export function periodState(periods, today, stated) {
   const prior = stated == null ? C.PERIOD_PRIOR : Math.min(C.PERIOD_MAX, Math.max(2, stated));
   const sorted = [...periods].sort((a, b) => a.start - b.start);
   const last = sorted[sorted.length - 1];
-  // filled-in guesses (onboarding, "Add past periods") are never samples
-  const ended = (p) => p.closed && !p.est;
-  const pl1 = lengthFrom(sorted.filter(ended).map(runLen), prior);
-  const isSample = (p) => ended(p) || (!p.closed && !p.est && runLen(p) >= pl1);
-  const lens = (ps) => ps.filter(isSample).map(runLen);
+  // filled-in guesses (onboarding, "Add past periods") are never samples; start-only runs aren't either
+  const lens = (ps) => ps.filter((p) => !p.est && runLen(p) > 1).map(runLen);
 
   const open = last && !last.closed && !last.est;
   const plBefore = lengthFrom(lens(open ? sorted.slice(0, -1) : sorted), prior);
@@ -142,10 +139,8 @@ export function periodState(periods, today, stated) {
 
   const estimatedEnds = [];
   for (const p of sorted) {
-    if (p === last && inProgress) continue;
-    if (p.closed || p.est || isSample(p)) continue;
-    const end = p.start + periodLen - 1;
-    if (end > p.end) estimatedEnds.push({ start: p.start, end });
+    if ((p === last && inProgress) || p.closed || p.est || runLen(p) > 1) continue;
+    estimatedEnds.push({ start: p.start, end: p.start + periodLen - 1 });
   }
   let current = null;
   if (last) {

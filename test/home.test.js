@@ -232,7 +232,7 @@ test('Period ended today leaves the period view at once', () => {
   const state = seedState('period', TODAY, NOW);
   state.days[TODAY] = { ...state.days[TODAY], periodEnd: true };
   const ctx = { state, ...predictFromState(state, TODAY) };
-  assert.equal(ctx.currentClosed, true);
+  assert.equal(ctx.prediction.inProgress, false);
   const m = homeModel(ctx);
   assert.notEqual(m.tone, 'mens');
   assert.equal(m.circle.kicker, 'Period in');

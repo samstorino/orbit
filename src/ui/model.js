@@ -16,10 +16,7 @@ export function predictFromState(state, todayIso) {
   const prediction = predict(periods, today, answersToDays(state.answers ?? {}), {
     birthYear: s.birthYear, mu0, sigma0, factors, spottingDays, typicalPeriodLength: s.typicalPeriodLength,
   });
-  // The user tapped "Period ended" on the latest period: predict.js still treats a period whose last
-  // flow day is today or yesterday as running, so the UI uses this to leave the period view at once.
-  const currentClosed = !!periods[periods.length - 1]?.closed;
-  return { today, todayIso, periods, spottingDays, prediction, currentClosed };
+  return { today, todayIso, periods, spottingDays, prediction };
 }
 
 // Answers are keyed by cycle start; drop the ones whose period no longer exists (§3, user edits).

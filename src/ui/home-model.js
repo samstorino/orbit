@@ -36,18 +36,20 @@ export const predictedSpan = (u, periodLen) => [u.start, u.start + periodLen - 1
 // Fertile windows on screen: the current cycle's, then one for each cycle an upcoming period starts.
 export const fertileWindows = (p) => [p.fertility, ...(p.upcoming ?? []).map((u) => u.fertility)].filter(Boolean);
 
-// Precedence: logged > predicted start > predicted > ovulation > fertile (the calendar puts spotting
-// right after logged, see calendar-model.js cellKind). The wider "possible" band is not painted.
+// Precedence: logged > spotting > predicted start > predicted > ovulation > fertile. The wider "possible" band is not painted.
 // A period in progress paints start..today as period days (logged look) and the rest of its usual
 // length as predicted; a never-ended period closed at its usual length (estimatedEnds) paints its
 // estimated days as period days too (release QA I1).
 export function dayKind(day, ctx) {
   const { state, today, prediction: p } = ctx;
-  if (PERIOD_FLOWS.has(state.days?.[fromDay(day)]?.flow)) return 'logged';
+  const flow = state.days?.[fromDay(day)]?.flow;
+  if (PERIOD_FLOWS.has(flow)) return 'logged';
+  if (flow === 'spotting') return 'spot'; // spotting stays spotting inside any span (= calendar)
+  // The span is start..max(last flow day, start + usual − 1): the 2 grace days of the end window are
+  // painted only when flow is logged on them (fix round 1 ruling 6).
   const cur = p.current;
-  if (p.inProgress && cur && day >= cur.start) {
-    if (day <= today) return 'logged';
-    if (day <= cur.start + p.periodLen - 1) return 'pred';
+  if (p.inProgress && cur && day >= cur.start && day <= Math.max(cur.end, cur.start + p.periodLen - 1)) {
+    return day <= today ? 'logged' : 'pred';
   }
   if ((p.estimatedEnds ?? []).some((e) => day >= e.start && day <= e.end)) return 'logged';
   const up = p.upcoming ?? [];

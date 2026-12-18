@@ -76,11 +76,11 @@ test('retagAsSpotting turns the flow days of the period starting at iso into spo
   assert.equal(s.days['2026-12-17'].flow, 'medium', 'input untouched');
 });
 
-test('predictFromState: currentClosed reflects an explicit end marker on the latest period', () => {
+test('predictFromState: prediction.current.closed reflects an explicit end marker on the latest period', () => {
   const s = mk();
-  assert.equal(predictFromState(s, TODAY).currentClosed, false);
+  assert.equal(predictFromState(s, TODAY).prediction.current.closed, false);
   s.days['2026-12-21'] = { ...s.days['2026-12-21'], periodEnd: true };
-  assert.equal(predictFromState(s, TODAY).currentClosed, true);
+  assert.equal(predictFromState(s, TODAY).prediction.current.closed, true);
 });
 
 test('retagAsSpotting drops the periodEnd marker on the days it turns to spotting', () => {
