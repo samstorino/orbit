@@ -273,3 +273,34 @@ test('addMissedPeriod: adds a separate filled period, refuses ones that would to
   assert.equal(addMissedPeriod(s.days, '2026-03-03', opts).problem, 'already');
   assert.equal(addMissedPeriod(s.days, '2026-08-11', opts).problem, 'future');
 });
+
+// ---------- r1 review: no pickable day → no Yes/Add button ----------
+
+test('missed-log card with no day left to pick (min > max) drops Yes/Add, keeps No/Skip', () => {
+  // Open cycle: a 49-day flow run through 2 days ago (review r1 finding).
+  const days = {};
+  for (const s of ['2026-10-06', '2026-11-03', '2026-12-01']) for (let i = 0; i < 5; i++) days[addDays(s, i)] = flow();
+  for (let i = 0; i < 49; i++) days[addDays('2027-01-01', i)] = flow();
+  const p = home(mkState(days), '2027-02-20').prompts.find((x) => x.type === 'missed_log?' && x.open);
+  assert.ok(p, 'open-cycle prompt shown');
+  {
+    assert.ok(p.minIso > p.maxIso);
+    assert.equal(p.canPick, false);
+    assert.deepEqual(p.actions.map((a) => a.act), ['missedNo', 'missedSkip']);
+  }
+  // Past gap: a long run ending a week before the next period.
+  const g = {};
+  for (let i = 0; i < 86; i++) g[addDays('2026-03-01', i)] = flow();
+  for (const s of ['2026-06-01', '2026-06-29', '2026-07-27']) for (let i = 0; i < 5; i++) g[addDays(s, i)] = flow();
+  const q = home(mkState(g), '2026-08-10').prompts.find((x) => x.type === 'missed_log?' && !x.open);
+  assert.ok(q, 'past-gap prompt shown');
+  {
+    assert.ok(q.minIso > q.maxIso, `${q.minIso} > ${q.maxIso}`);
+    assert.equal(q.canPick, false);
+    assert.deepEqual(q.actions.map((a) => a.act), ['missedNo']);
+  }
+  // Normal prompt: can pick.
+  const n = home(pastGapState(5), '2026-08-10').prompts.find((x) => x.type === 'missed_log?' && !x.open);
+  assert.equal(n.canPick, true);
+  assert.deepEqual(n.actions.map((a) => a.act), ['missedAdd', 'missedNo']);
+});

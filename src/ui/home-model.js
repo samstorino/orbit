@@ -221,19 +221,22 @@ function prompts({ state, periods, today, prediction: p }) {
     const fill = fillLength(state.settings?.typicalPeriodLength, p.periodLen);
     const maxDay = open ? today : Math.min(next.start - MIN_APART, next.start - MIN_GAP_DAYS - fill + 1);
     const guess = Math.min(maxDay, Math.max(minDay, q.cycleStart + p.typicalCycle));
-    const range = { guessIso: fromDay(guess), minIso: fromDay(minDay), maxIso: fromDay(maxDay) };
+    // No day can hold a separate period (e.g. a very long flow run): no Yes/Add, the date sheet
+    // would be a dead end (QA fix C r1 review).
+    const canPick = minDay <= maxDay;
+    const range = { guessIso: fromDay(guess), minIso: fromDay(minDay), maxIso: fromDay(maxDay), canPick };
     if (open) {
       return { type: q.type, cycleStart, open, dismiss: false, ...range,
         text: `It's been ${today - q.cycleStart} days since your period started on ${fmtDate(q.cycleStart, today)}. ` +
           "Did you have a period since then that you didn't log?",
-        actions: [btn('missedYes', 'Yes, I missed one'), btn('missedNo', "No, it's just a long cycle", 'o'), btn('missedSkip', 'Skip this cycle', 'link')] };
+        actions: [...(canPick ? [btn('missedYes', 'Yes, I missed one')] : []), btn('missedNo', "No, it's just a long cycle", 'o'), btn('missedSkip', 'Skip this cycle', 'link')] };
     }
     const years = needsYear(q.cycleStart, today);
     return { type: q.type, cycleStart, open, dismiss: true, ...range,
       // Both dates carry the year when either needs it ("Jan 10, 2025 and Oct 20, 2026").
       text: `There's ${aOrAn(next.start - q.cycleStart)} ${next.start - q.cycleStart}-day gap between your periods on ` +
         `${fmtDate(q.cycleStart, today, years)} and ${fmtDate(next.start, today, years)}. Did you have a period in between that you didn't log?`,
-      actions: [btn('missedAdd', 'Add the missed period'), btn('missedNo', 'No, that gap is right', 'o')] };
+      actions: [...(canPick ? [btn('missedAdd', 'Add the missed period')] : []), btn('missedNo', 'No, that gap is right', 'o')] };
   });
 }
 
