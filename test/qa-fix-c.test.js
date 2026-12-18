@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import { homeModel, dayKind, weekStrip } from '../src/ui/home-model.js';
 import { calendarMonth, dayInfo } from '../src/ui/calendar-model.js';
 import { predictFromState } from '../src/ui/model.js';
-import { seedState } from '../src/ui/dev-seed.js';
+import { seedState, SEEDS } from '../src/ui/dev-seed.js';
 import { startPeriod, endPeriod } from '../src/core/periods.js';
 import { toDay, fromDay, addDays } from '../src/core/dates.js';
 
@@ -21,7 +21,7 @@ const home = (state, iso) => homeModel(ctxAt(state, iso), { now: Date.parse(`${i
 const kindOf = (state, todayIso, iso) => dayKind(D(iso), ctxAt(state, todayIso));
 const calKind = (state, todayIso, iso) => calendarMonth(ctxAt(state, todayIso), iso.slice(0, 7)).cells.find((c) => c.iso === iso).kind;
 const stripKind = (state, todayIso, iso) => weekStrip(ctxAt(state, todayIso)).find((w) => w.day === D(iso))?.kind;
-const HINT = 'Still bleeding? Log today, or tap Period ended.';
+const HINT = 'Still bleeding? Log today, or tap Period ended today.';
 
 // ---------- N1: grace days of an open period ----------
 
@@ -164,4 +164,25 @@ test('N4: after "No, it\'s just a long cycle", the doctor card replaces the ackn
       assert.ok(!m.cards.some((c) => c.title === 'Long cycle'), `${answer} ${later}: no ack`);
     }
   }
+});
+
+test('N4: doctor cards carry doctor: true, and only they do (the ack filter reads the field)', () => {
+  const TODAY = '2027-01-08';
+  for (const name of SEEDS) {
+    const state = seedState(name, TODAY, new Date(`${TODAY}T12:00:00`));
+    for (const c of home(state, TODAY).cards) {
+      assert.equal(Boolean(c.doctor), /doctor|clinician/.test(c.text), `${name}: ${c.title}`);
+    }
+  }
+  const s = seedState('long_gap', TODAY, new Date(`${TODAY}T12:00:00`));
+  const m = home(s, TODAY);
+  assert.ok(m.cards.some((c) => c.doctor === true && c.title === 'Worth knowing'));
+  // A nudge flag card is a doctor card too: it alone hides the ack (very late + irregular nudge).
+  const ctx = ctxAt(seedState('very_late', TODAY, new Date(`${TODAY}T12:00:00`)), TODAY);
+  const start = fromDay(ctx.periods.at(-1).start);
+  ctx.state = { ...ctx.state, answers: { ...ctx.state.answers, [start]: 'confirmedReal' } };
+  ctx.prediction = { ...ctx.prediction, flags: [...(ctx.prediction.flags ?? []), { id: 'irregular_17', severity: 'nudge', text: 'Your cycle length has varied.' }] };
+  const cards = homeModel(ctx).cards;
+  assert.ok(cards.some((c) => c.flag === 'irregular_17' && c.doctor));
+  assert.ok(!cards.some((c) => c.title === 'Long cycle'), 'flag doctor card replaces the ack even without the word "doctor"');
 });

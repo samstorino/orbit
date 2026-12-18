@@ -137,7 +137,7 @@ function circle(ctx) {
     const cur = p.current;
     const grace = cur && today > Math.max(cur.end, cur.start + p.periodLen - 1);
     return { tone: 'mens', kicker: 'Period', big: `Day ${p.cycleDay}`,
-      lines: [`Usually lasts about ${plural(p.periodLen, 'day')}`, ...(grace ? ['Still bleeding? Log today, or tap Period ended.'] : [])],
+      lines: [`Usually lasts about ${plural(p.periodLen, 'day')}`, ...(grace ? ['Still bleeding? Log today, or tap Period ended today.'] : [])],
       actions: [btn('endToday', 'Period ended today', 'w'), btn('endOther', 'Ended another day', 'link')] };
   }
   switch (p.status) {
@@ -259,12 +259,12 @@ function cards(ctx, opts) {
   }
   if (p.status === 'long_gap') {
     const age = state.settings?.birthYear ? Number(fromDay(today).slice(0, 4)) - state.settings.birthYear : null;
-    out.push({ title: 'Worth knowing', text: `It's been ${p.cycleDay - 1} days since your last logged period. No dates are shown for now. ` +
+    out.push({ title: 'Worth knowing', doctor: true, text: `It's been ${p.cycleDay - 1} days since your last logged period. No dates are shown for now. ` +
       "If this isn't expected (pregnancy, birth control, breastfeeding), it's worth mentioning to a doctor." +
       (age != null && age >= 40 ? ' After 40, perimenopause is a common cause.' : '') });
   }
   if (p.status === 'no_prediction') {
-    out.push({ title: 'Worth knowing', text: "It's been 90+ days since your last logged period. If this isn't expected " +
+    out.push({ title: 'Worth knowing', doctor: true, text: "It's been 90+ days since your last logged period. If this isn't expected " +
       "(pregnancy, contraception, breastfeeding, menopause), it's worth talking to a doctor. This app can't diagnose anything." });
   }
   if (p.status === 'on_track' && p.cyclesUsed === 0 && !inPeriod(ctx)) {
@@ -294,9 +294,10 @@ function cards(ctx, opts) {
     if (f.id === 'gap_90' && p.status === 'no_prediction') continue; // the circle already says it
     const dismissKey = `${f.id}:${last ? fromDay(last.start) : ''}`;
     if (opts.dismissed?.has(dismissKey)) continue;
-    out.push({ title: 'Worth knowing', text: f.text, flag: f.id, dismissKey });
+    // Every nudge but 'variable' (handled above) says to see a doctor or clinician (predict.js TEXT).
+    out.push({ title: 'Worth knowing', text: f.text, flag: f.id, dismissKey, doctor: true });
   }
-  const doctor = out.some((c) => /doctor|clinician/.test(c.text));
+  const doctor = out.some((c) => c.doctor);
   return doctor ? out.filter((c) => !c.ack) : out;
 }
 
