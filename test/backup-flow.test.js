@@ -1,3 +1,4 @@
+import { DEFAULT_EVENT_NAME } from '../src/core/sync.js';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
@@ -129,7 +130,7 @@ test('restored state gets defaults for missing fields', async () => {
     decrypt: async () => ({ state: { v: 1, days: {} }, years: [] }), derive: async () => ({}),
   });
   assert.deepEqual(store.state.answers, {});
-  assert.equal(store.state.settings.eventName, '🌸');
+  assert.equal(store.state.settings.eventName, DEFAULT_EVENT_NAME);
   assert.deepEqual(store.state.settings.factors, []);
   assert.equal(store.state.settings.syncMode, 'manual');
 });

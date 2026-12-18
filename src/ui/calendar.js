@@ -3,16 +3,37 @@
 // Hash params: m = 'YYYY-MM' shown month, d = selected ISO day, edit = '1' in "Edit period dates"
 // mode. They survive a re-render and the Log sheet closing (ctx.back keeps the tab's params), and
 // change with location.replace so Back doesn't walk through months.
+// The month pages like an app (pager.js, device feedback #7): it follows the finger with the
+// neighbor months alongside, and the arrows slide it the same way.
 import { toDay } from '../core/dates.js';
 import { registerRoute, routeHash } from './registry.js';
 import { calendarMonth, dayInfo, monthOf, monthSelection, togglePeriodDay, isPeriodDay } from './calendar-model.js';
 import { logChange } from './log-model.js';
 import { fmtShort } from './format.js';
 import { esc, icon, openSheet } from './dom.js';
+import { attachPager } from './pager.js';
 
 // Edit mode's working copy of state.days. Only used while the hash also says edit=1, so leaving
 // through the tab bar (#/calendar) ends edit mode.
 let editDays = null;
+// The working copy is also kept in sessionStorage, so a reload during edit mode (iOS relaunching
+// the Home Screen app) keeps the taps (release QA I5). It is tied to the saved state it started
+// from (lastChangeAt): a draft over different data is dropped. Cleared on Save, Cancel and leaving.
+const DRAFT_KEY = 'orbit.editDraft';
+const stampOf = (state) => state.sync?.lastChangeAt ?? '';
+const saveDraft = (state) => {
+  try { sessionStorage.setItem(DRAFT_KEY, JSON.stringify({ at: stampOf(state), days: editDays })); } catch { /* ignored */ }
+};
+const loadDraft = (state) => {
+  try {
+    const d = JSON.parse(sessionStorage.getItem(DRAFT_KEY) ?? 'null');
+    return d && d.at === stampOf(state) && d.days && typeof d.days === 'object' ? d.days : null;
+  } catch { return null; }
+};
+const clearDraft = () => { try { sessionStorage.removeItem(DRAFT_KEY); } catch { /* ignored */ } };
+// Window scroll to keep across a month change (the router scrolls a new route to the top).
+let keepScroll = null;
+const reducedMotion = () => Boolean(window.matchMedia?.('(prefers-reduced-motion: reduce)').matches);
 // Set by a tap that selects a day: on short screens the panel isn't sticky, so the re-render
 // scrolls it into view (after the router's scroll to the top).
 let revealPanel = false;
@@ -40,11 +61,12 @@ function editCellHtml(c, days) {
     `<span class="dk ${on ? 'logged' : spot ? 'spot' : 'off'}${c.today && !on ? ' now' : ''}">${c.num}</span></button>`;
 }
 
-const LEGEND = (fertile) => '<div class="legend">' +
+const LEGEND = (fertile, late) => '<div class="legend">' +
   '<span><em class="lg-period"></em>Period</span>' +
   '<span><em class="lg-pred-ml"></em>Predicted start</span>' +
   '<span><em class="lg-pred"></em>Predicted</span>' +
   '<span><em class="lg-spot"></em>Spotting</span>' +
+  (late ? '<span><em class="lg-late"></em>Late</span>' : '') +
   (fertile ? '<span><em class="lg-fert"></em>Fertile, most likely</span>' +
     '<span><em class="lg-ov"></em>Ovulation (est.)</span>' : '') +
   '<span><em class="lg-tag"></em>Logged</span></div>' +
@@ -60,24 +82,43 @@ function panelHtml(info, iso) {
     '</div></div>';
 }
 
-function monthHead(m) {
-  return `<div class="mh"><button class="ib" data-act="prev" aria-label="Previous month"${m.prev ? '' : ' disabled'}>${icon('chevl', 22)}</button>` +
-    `<h2 aria-live="polite">${m.title}</h2>` +
+// The title row (title and arrows), weekday letters and grid slide as one page (release QA M9: the
+// month title sits above the weekday letters).
+function monthHead(m, cur) {
+  return `<div class="mh"><h2${cur ? ' aria-live="polite"' : ''}>${m.title}</h2>` +
+    `<button class="ib" data-act="prev" aria-label="Previous month"${m.prev ? '' : ' disabled'}>${icon('chevl', 22)}</button>` +
     `<button class="ib" data-act="next" aria-label="Next month"${m.next ? '' : ' disabled'}>${icon('chev', 22)}</button></div>`;
 }
 
-function draw(ctx, m, selected, editing) {
+const WEEKDAYS = `<div class="cal-h" aria-hidden="true">${'SMTWTFS'.split('').map((x) => `<div>${x}</div>`).join('')}</div>`;
+
+// One month page. The neighbors (prev/next) are drawn for the drag only: hidden from assistive
+// tech and not focusable. Their selection is the one the month gets once paged to.
+function pageHtml(ctx, m, cls, editing) {
+  if (!m) return `<section class="page ${cls}" aria-hidden="true"></section>`;
+  const cur = cls === 'cur';
+  const sel = cur ? ctx.selected : monthSelection(m.month, ctx.todayIso);
+  const cells = m.cells.map((c) => (editing ? editCellHtml(c, editDays) : cellHtml(c, sel))).join('');
+  return `<section class="page ${cls}"${cur ? '' : ' aria-hidden="true" inert'}>` +
+    `${monthHead(m, cur)}${WEEKDAYS}<div class="grid">${cells}</div></section>`;
+}
+
+function monthHtml(ctx, m, pm, nm, editing) {
+  return `<div class="mon"><div class="pager"><div class="track">` +
+    `${pageHtml(ctx, pm, 'prev', editing)}${pageHtml(ctx, m, 'cur', editing)}${pageHtml(ctx, nm, 'next', editing)}</div></div></div>`;
+}
+
+function draw(ctx, m, pm, nm, editing) {
   const head = `<div class="bg"></div><div class="in">
 <header class="hdr"><div class="top"><span class="side"></span><h1>${editing ? 'Edit period dates' : 'Calendar'}</h1>` +
-    `${editing ? '<span class="side"></span>' : '<button class="ib cal-today" data-act="today">Today</button>'}</div>
-<div class="cal-h" aria-hidden="true">${'SMTWTFS'.split('').map((x) => `<div>${x}</div>`).join('')}</div></header>`;
+    `${editing ? '<span class="side"></span>' : '<button class="ib cal-today" data-act="today">Today</button>'}</div></header>`;
   if (editing) {
-    return `${head}<div class="mon">${monthHead(m)}<div class="grid">${m.cells.map((c) => editCellHtml(c, editDays)).join('')}</div></div>
+    return `${head}${monthHtml(ctx, m, pm, nm, true)}
 <p class="cal-hint">Tap the days you had your period. Spotting stays separate.</p>
 <div class="dpanel edit"><div class="row2"><button class="btn o" data-act="cancel">Cancel</button><button class="btn" data-act="save">Save</button></div></div></div>`;
   }
-  return `${head}<div class="mon">${monthHead(m)}<div class="grid">${m.cells.map((c) => cellHtml(c, selected)).join('')}</div></div>
-${LEGEND(m.fertile)}${panelHtml(dayInfo({ state: ctx.state, ...ctx.model }, toDay(selected)), selected)}</div>`;
+  return `${head}${monthHtml(ctx, m, pm, nm, false)}
+${LEGEND(m.fertile, m.late)}${panelHtml(dayInfo({ state: ctx.state, ...ctx.model }, toDay(ctx.selected)), ctx.selected)}</div>`;
 }
 
 function confirmRemove(iso, flow) {
@@ -96,13 +137,38 @@ function confirmRemove(iso, flow) {
 registerRoute('calendar', {
   render(root, ctx, params) {
     const mctx = { state: ctx.state, ...ctx.model };
-    const editing = params.edit === '1' && editDays != null;
-    if (params.edit !== '1') editDays = null;
+    if (params.edit === '1' && editDays == null) editDays = loadDraft(ctx.state);
+    if (params.edit === '1' && editDays == null) {
+      // Edit mode with no working copy (a reload without a draft): show the normal calendar and
+      // drop edit=1 from the address, or "Edit period dates" would set the same hash and do
+      // nothing (release QA I5). params is this screen's own copy (ctx.back reuses it).
+      delete params.edit;
+      history.replaceState(null, '', routeHash('calendar', params));
+    }
+    if (params.edit !== '1') { editDays = null; clearDraft(); }
+    const editing = params.edit === '1';
     const selected = /^\d{4}-\d{2}-\d{2}$/.test(params.d ?? '') ? params.d : ctx.todayIso;
     const m = calendarMonth(mctx, params.m ?? monthOf(toDay(selected)));
+    const neighbors = () => [m.prev && calendarMonth(mctx, m.prev), m.next && calendarMonth(mctx, m.next)];
+    const dctx = { ...ctx, selected };
     root.className = `screen cal${editing ? ' editing' : ''}`;
-    const paint = () => { root.innerHTML = draw(ctx, m, selected, editing); };
+    let pager = null;
+    const paint = () => {
+      pager?.destroy();
+      const [pm, nm] = neighbors();
+      root.innerHTML = draw(dctx, m, pm, nm, editing);
+      pager = attachPager(root.querySelector('.pager'), {
+        canPrev: Boolean(m.prev), canNext: Boolean(m.next), reduced: reducedMotion,
+        onPage: (dir) => show(dir === 'next' ? m.next : m.prev),
+      });
+    };
     paint();
+    if (keepScroll != null) {
+      // After the router's scroll to the top (same task), before the next frame.
+      const y = keepScroll;
+      keepScroll = null;
+      queueMicrotask(() => window.scrollTo(0, y));
+    }
     if (revealPanel) {
       revealPanel = false;
       setTimeout(() => {
@@ -113,7 +179,11 @@ registerRoute('calendar', {
 
     const go = (next) => location.replace(routeHash('calendar', next));
     const at = (d, extra = {}) => go({ m: m.month, d, ...(editing ? { edit: '1' } : {}), ...extra });
-    const show = (month) => month && go({ m: month, d: monthSelection(month, ctx.todayIso), ...(editing ? { edit: '1' } : {}) });
+    function show(month) {
+      if (!month) return;
+      keepScroll = window.scrollY;
+      go({ m: month, d: monthSelection(month, ctx.todayIso), ...(editing ? { edit: '1' } : {}) });
+    }
 
     const tapEdit = async (iso) => {
       let r = togglePeriodDay(editDays, iso);
@@ -122,20 +192,22 @@ registerRoute('calendar', {
         r = togglePeriodDay(editDays, iso, { confirmed: true });
       }
       editDays = r.days;
+      saveDraft(ctx.state);
       paint();
     };
 
     const actions = {
-      prev: () => show(m.prev),
-      next: () => show(m.next),
+      prev: () => pager.go('prev'),
+      next: () => pager.go('next'),
       today: () => go({}),
       log: (b) => ctx.navigate('log', { date: b.dataset.arg }),
-      edit: () => { editDays = { ...ctx.state.days }; at(selected, { edit: '1' }); },
-      cancel: () => { editDays = null; go({ m: m.month, d: selected }); },
+      edit: () => { editDays = { ...ctx.state.days }; saveDraft(ctx.state); at(selected, { edit: '1' }); },
+      cancel: () => { editDays = null; clearDraft(); go({ m: m.month, d: selected }); },
       save: async () => {
         const next = { ...ctx.state, days: editDays };
         const change = logChange(ctx.state, next); // 'period' syncs; null = nothing changed
         editDays = null;
+        clearDraft();
         go({ m: m.month, d: selected });
         if (change) await ctx.commit(next, change);
       },
@@ -144,6 +216,7 @@ registerRoute('calendar', {
     const onClick = (e) => {
       const cell = e.target.closest('[data-day]');
       if (cell && !cell.disabled) {
+        if (cell.closest('[inert]')) return; // a neighbor month mid-slide
         const iso = cell.dataset.day;
         if (editing) return tapEdit(iso);
         // First tap selects; tapping the selected day again opens its log (today and earlier).
@@ -152,27 +225,12 @@ registerRoute('calendar', {
         return at(iso);
       }
       const b = e.target.closest('[data-act]');
-      if (b && !b.disabled) actions[b.dataset.act]?.(b);
-    };
-
-    let x0 = null, y0 = null;
-    const onStart = (e) => {
-      if (!e.target.closest('.grid')) return;
-      x0 = e.touches[0].clientX; y0 = e.touches[0].clientY;
-    };
-    const onEnd = (e) => {
-      if (x0 == null) return;
-      const dx = e.changedTouches[0].clientX - x0, dy = e.changedTouches[0].clientY - y0;
-      x0 = null;
-      if (Math.abs(dx) > 50 && Math.abs(dx) > Math.abs(dy) * 1.5) show(dx < 0 ? m.next : m.prev);
+      if (b && !b.disabled && !b.closest('[inert]')) actions[b.dataset.act]?.(b);
     };
     root.addEventListener('click', onClick);
-    root.addEventListener('touchstart', onStart, { passive: true });
-    root.addEventListener('touchend', onEnd);
     return () => {
+      pager?.destroy();
       root.removeEventListener('click', onClick);
-      root.removeEventListener('touchstart', onStart);
-      root.removeEventListener('touchend', onEnd);
     };
   },
 });

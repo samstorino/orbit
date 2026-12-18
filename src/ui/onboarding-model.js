@@ -138,6 +138,7 @@ export function validateEarlierStarts(refIso, values, todayIso) {
   if (dates.some((d) => !ISO.test(d))) return { error: 'One of the dates isn\'t valid.' };
   let prev = refIso;
   for (const d of dates) {
+    if (d > todayIso) return { error: 'That date is in the future.' }; // release QA M4
     if (d >= prev) return { error: 'Each date needs to be earlier than the one above it.' };
     if (tooOld(d, todayIso)) return { error: TOO_OLD };
     prev = d;

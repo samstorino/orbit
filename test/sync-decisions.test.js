@@ -29,7 +29,7 @@ test('staleBackup in manual mode keys off the last export, not the last send', (
   const now = Date.parse(late);
   assert.deepEqual(staleBackup({ lastSentAt: late, lastExportAt: t0, lastChangeAt: late }, 'manual', { now }), { since: t0, mode: 'manual' });
   assert.equal(staleBackup({ lastSentAt: t0, lastExportAt: late, lastChangeAt: late }, 'manual', { now }), null);
-  assert.deepEqual(staleBackup({ lastChangeAt: t0 }, 'manual', { now, hasData: true }), { since: null, mode: 'manual' });
+  assert.deepEqual(staleBackup({ lastChangeAt: t0 }, 'manual', { now, loggedDays: 7 }), { since: null, mode: 'manual' });
 });
 
 // Final review item 20: the manual prompt doesn't wait for an edit made 7+ days after the export.
@@ -37,7 +37,7 @@ test('staleBackup (manual): changes since the export + export 7+ days old, at an
   const exp = '2026-12-01T10:00:00.000Z';
   const at = (ms) => new Date(Date.parse(exp) + ms).toISOString();
   const DAY = 86400000;
-  const m = (sync, now, hasData = true) => staleBackup(sync, 'manual', { now: Date.parse(exp) + now, hasData });
+  const m = (sync, now, loggedDays = 7) => staleBackup(sync, 'manual', { now: Date.parse(exp) + now, loggedDays });
   // An edit the day after exporting, looked at 8 days later: stale (old rule needed a later edit).
   assert.deepEqual(m({ lastExportAt: exp, lastChangeAt: at(DAY) }, 8 * DAY), { since: exp, mode: 'manual' });
   // Same edit, only 3 days later: not yet.
@@ -47,10 +47,10 @@ test('staleBackup (manual): changes since the export + export 7+ days old, at an
   // No changes since the export (the export commit stamps lastChangeAt a moment later): never stale.
   assert.equal(m({ lastExportAt: exp, lastChangeAt: at(800) }, 30 * DAY), null);
   assert.equal(m({ lastExportAt: exp, lastChangeAt: exp }, 30 * DAY), null);
-  // Never exported: stale when there is data, not on an empty phone.
+  // Never exported: stale once a week of days is logged (release QA M1), not on an empty phone.
   assert.deepEqual(m({ lastChangeAt: exp }, 0), { since: null, mode: 'manual' });
-  assert.equal(m({ lastChangeAt: exp }, 0, false), null);
-  assert.equal(m({}, 0, false), null);
+  assert.equal(m({ lastChangeAt: exp }, 0, 6), null);
+  assert.equal(m({}, 0, 0), null);
 });
 
 test('syncModeOf: manual unless the Shortcut was set up', () => {

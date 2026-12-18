@@ -77,6 +77,7 @@ export function calendarMonth(ctx, wanted) {
     next: month < max ? shiftMonth(month, 1) : null,
     cells,
     fertile: cells.some((c) => FERTILE.has(c.kind)),
+    late: cells.some((c) => c.kind === 'late'), // the legend explains the gray circles (release QA M3)
   };
 }
 

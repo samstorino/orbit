@@ -5,8 +5,10 @@ import { registerRoute } from './registry.js';
 import { homeModel } from './home-model.js';
 import { retagAsSpotting } from './model.js';
 import { esc, icon, openSheet, pickDate, toast } from './dom.js';
+import { toDay } from '../core/dates.js';
+import { fmtShort } from './format.js';
 import { historySheet } from './history-form.js';
-import { startShortcutSetup } from './onboarding-model.js';
+import { startShortcutSetup, applyPeriodStarts, fillLength } from './onboarding-model.js';
 
 const DISMISS_KEY = 'petal.dismissed';
 const loadDismissed = () => {
@@ -26,7 +28,9 @@ function draw(m) {
   const banners = m.banners.map((b) => `<div class="banner ${b.kind === 'install' ? 'info' : ''}" data-banner="${b.kind}">` +
     `${b.kind === 'install' ? icon('share', 22) : ''}<span>${esc(b.text)}</span>${b.action ? btnHtml(b.action) : ''}</div>`).join('');
 
-  const prompts = m.prompts.map((p) => `<div class="card prompt" data-start="${p.cycleStart}" data-next="${p.nextStart ?? ''}" data-guess="${p.guessIso ?? ''}">` +
+  const prompts = m.prompts.map((p) => `<div class="card prompt" data-start="${p.cycleStart}" data-next="${p.nextStart ?? ''}" ` +
+    `data-guess="${p.guessIso ?? ''}" data-min="${p.minIso ?? ''}" data-max="${p.maxIso ?? ''}">` +
+    `${p.dismiss ? `<button class="ib x" data-act="missedSkip" aria-label="Dismiss">${icon('x', 20)}</button>` : ''}` +
     `<h3>${p.type === 'short_cycle?' ? 'Short cycle' : 'Missed a period?'}</h3><p>${esc(p.text)}</p>` +
     `<div class="q">${p.actions.map((a) => btnHtml(a)).join('')}</div></div>`).join('');
 
@@ -71,7 +75,15 @@ function logPeriodSheet(ctx) {
 
 function handlers(ctx, rerender) {
   const { state } = ctx;
-  const answer = (start, value) => ctx.commit({ ...state, answers: { ...state.answers, [start]: value } }, 'answer');
+  const answer = async (start, value, ack) => {
+    if (await ctx.commit({ ...state, answers: { ...state.answers, [start]: value } }, 'answer') && ack) toast(ack);
+  };
+  // The date of a missed period, between the card's bounds (home-model prompts()).
+  const missedDate = (card, title) => pickDate({
+    title, text: 'Pick the day it started. Rough is fine.', min: card.dataset.min, max: card.dataset.max, value: card.dataset.guess,
+    validate: (v) => (v < card.dataset.min || v > card.dataset.max
+      ? `Pick a day from ${fmtShort(toDay(card.dataset.min))} to ${fmtShort(toDay(card.dataset.max))}.` : null),
+  });
   // periodLen lets an open period end on day 4 or 5 even when only its start was logged.
   const endOpts = { periodLen: ctx.model.prediction.periodLen, todayIso: ctx.todayIso };
   const END_PROBLEMS = {
@@ -104,10 +116,25 @@ function handlers(ctx, rerender) {
     export: () => ctx.action('export'),
     openLog: () => ctx.navigate('log', { date: ctx.todayIso }),
     addHistory: () => historySheet(ctx),
-    // "Yes" writes no answer: the user logs the missed period and the long cycle splits in two.
-    missedYes: (card) => ctx.navigate('log', { date: card.dataset.guess }),
-    missedNo: (card) => answer(card.dataset.start, 'confirmedReal'),
-    missedSkip: (card) => answer(card.dataset.start, 'excluded'),
+    // "Yes" writes no answer: the user picks the day, logs the missed period there, and the long
+    // cycle splits in two.
+    missedYes: async (card) => {
+      const iso = await missedDate(card, 'When did it start?');
+      if (iso) ctx.navigate('log', { date: iso });
+    },
+    // A past gap: the missed period is added like "Add past periods" (filled to the usual length,
+    // marked estimated).
+    missedAdd: async (card) => {
+      const iso = await missedDate(card, 'Missed period');
+      if (!iso) return;
+      const periodLen = fillLength(state.settings?.typicalPeriodLength, ctx.model.prediction.periodLen);
+      const days = applyPeriodStarts(state.days, [iso], { periodLen, todayIso: ctx.todayIso });
+      if (days === state.days) return toast('That day is already logged as a period day.');
+      if (await ctx.commit({ ...state, days }, 'period')) toast(`Added the period on ${fmtShort(toDay(iso))}.`);
+    },
+    missedNo: (card) => answer(card.dataset.start, 'confirmedReal', card.dataset.max === ctx.todayIso
+      ? 'Got it. It counts as one long cycle.' : 'Got it. That gap stays as it is.'),
+    missedSkip: (card) => answer(card.dataset.start, 'excluded', "Got it. It won't count toward your averages."),
     shortPeriod: (card) => answer(card.dataset.start, 'confirmedReal'),
     shortSpotting: (card) => ctx.commit({ ...state, days: retagAsSpotting(state.days, card.dataset.next) }, 'period'),
     dismiss: (_card, arg) => {

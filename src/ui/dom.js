@@ -161,20 +161,21 @@ const showErr = (el, msg) => { el.querySelector('.err').textContent = msg; };
 
 // Resolves to the chosen ISO date, or null. iOS's date wheel ignores `max`, so it is checked here.
 // validate(iso) may return an error message to keep the sheet open.
-export function pickDate({ title, text, max, label = 'Save', validate = () => null }) {
+// value: the date shown at first (default max); min: the earliest date allowed.
+export function pickDate({ title, text, max, min, value: initial, label = 'Save', validate = () => null }) {
   return new Promise((resolve) => {
     let value = null;
     openSheet({
       title,
-      body: `${text ? `<p>${esc(text)}</p>` : ''}<input class="field" type="date" ${max ? `max="${esc(max)}"` : ''} value="${esc(max ?? '')}">` +
+      body: `${text ? `<p>${esc(text)}</p>` : ''}<input class="field" type="date" ${min ? `min="${esc(min)}" ` : ''}${max ? `max="${esc(max)}"` : ''} value="${esc(initial ?? max ?? '')}">` +
         `<p class="err" role="alert"></p><button class="btn block" data-act="ok">${esc(label)}</button>`,
       onAction: (act, _b, { el, close }) => {
         const v = el.querySelector('input').value;
         if (act !== 'ok') return;
         if (!v) return showErr(el, 'Pick a date.');
-        if (max && v > max) return showErr(el, "That's in the future. Pick today or an earlier day.");
-        const problem = validate(v);
+        const problem = validate(v); // first: it knows what a date past max means here
         if (problem) return showErr(el, problem);
+        if (max && v > max) return showErr(el, "That's in the future. Pick today or an earlier day.");
         value = v;
         close();
       },

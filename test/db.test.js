@@ -62,7 +62,7 @@ test('loadState returns the default state when empty', async () => {
     v: 1,
     days: {},
     answers: {},
-    settings: { eventName: '🌸', alert: '1 day before', horizon: 3, factors: [] },
+    settings: { eventName: 'Period (est.)', alert: '1 day before', horizon: 3, factors: [] },
     sync: {},
   });
 });

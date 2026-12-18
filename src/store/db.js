@@ -1,3 +1,5 @@
+import { DEFAULT_EVENT_NAME } from '../core/sync.js';
+
 const DB_NAME = 'cycle-tracker';
 const STORE = 'kv';
 const STATE_KEY = 'state';
@@ -8,7 +10,7 @@ export function defaultState() {
     v: 1,
     days: {},
     answers: {},
-    settings: { eventName: '🌸', alert: '1 day before', horizon: 3, factors: [] },
+    settings: { eventName: DEFAULT_EVENT_NAME, alert: '1 day before', horizon: 3, factors: [] },
     sync: {},
   };
 }

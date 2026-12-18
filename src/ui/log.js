@@ -24,6 +24,7 @@ function body(draft, future) {
   return `<label class="srch">${icon('search', 20)}<input type="search" placeholder="Search symptoms and moods" aria-label="Search symptoms and moods"></label>
 <section class="sec" data-sec="flow"><h3>Flow</h3>${row(FLOWS.map((f) => chip('flow', f.id, f.label, draft.flow === f.id)).join(''))}
 <p class="unspec"${draft.flow === 'unspecified' ? '' : ' hidden'}>Period day, no flow level set. Pick a level, or <button class="btn link" data-act="clearflow">it wasn't a period day</button>.</p></section>
+<p class="nomatch" hidden>No matches</p>
 <section class="sec" data-sec="sym"><h3>Symptoms</h3>${rows2(sym(SYMPTOMS))}</section>
 <section class="sec" data-sec="mood"><h3>Mood</h3>${rows2(MOODS.map((x) => chip('mood', x, x, draft.moods.includes(x))).join(''))}</section>
 <section class="sec"><h3><label for="log-note">Note</label></h3><textarea id="log-note" class="note" maxlength="500" rows="3" placeholder="Anything else to remember?">${esc(draft.note)}</textarea></section>
@@ -90,6 +91,8 @@ registerRoute('log', {
         sec.hidden = !any;
       }
       sheet.el.querySelector('[data-sec="flow"]').hidden = q.trim() !== '';
+      // Nothing matched: say so instead of an empty gap above the note (release QA M5).
+      sheet.el.querySelector('.nomatch').hidden = [...sheet.el.querySelectorAll('[data-sec="sym"], [data-sec="mood"]')].some((x) => !x.hidden);
     });
 
     return () => { leaving = true; sheet.close(); };

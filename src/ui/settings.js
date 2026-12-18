@@ -56,7 +56,7 @@ function draw(ctx) {
     const on = Boolean(activeFactor(state, f.type, todayIso));
     const sub = factorSummary(state, f.type, todayIso);
     return `<button class="r" data-act="factor" data-arg="${f.type}" role="switch" aria-checked="${on}">` +
-      `<span class="tx">${esc(f.label)}${sub ? `<span class="sub2">${esc(sub)}</span>` : ''}</span><span class="tg${on ? ' on' : ''}"></span></button>`;
+      `<span class="tx wrap">${esc(f.label)}${sub ? `<span class="sub2">${esc(sub)}</span>` : ''}</span><span class="tg${on ? ' on' : ''}"></span></button>`;
   }).join('');
 
   return `<div class="bg"></div><div class="in"><header class="hdr"></header><div class="lt">Settings</div>

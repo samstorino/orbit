@@ -14,6 +14,14 @@ const SYNC_CHANGES = new Set(['period', 'calendarSettings', 'cycleSettings', 'an
 export const shouldSync = (change) => SYNC_CHANGES.has(change);
 
 export const STALE_MS = 7 * 86400000;
+// Manual mode asks for a first export only once this many days hold the user's own logs (release
+// QA M1: not from minute one after onboarding). Filled-in (estimated) days don't count.
+export const FIRST_EXPORT_DAYS = 7;
+
+// Default name of the phone-calendar events (release QA M6: neutral, no emoji). The one place it is
+// set, so a rename only changes this. Phones that already use another name keep it: Orbit Sync only
+// deletes events with the current name, so changing a stored name would strand the old events.
+export const DEFAULT_EVENT_NAME = 'Period (est.)';
 
 // The Orbit Sync Shortcut is optional: 'manual' (the default until Shortcut setup completes)
 // never opens sync links; the user exports backup files instead.
@@ -22,14 +30,14 @@ export const syncModeOf = (state) => (state?.settings?.syncMode === 'shortcut' ?
 // Returns { since: ISO | null, mode } or null.
 // 'shortcut': stale when changes are more than 7 days newer than the last sent sync (or none sent).
 // 'manual': stale whenever there are changes since the last export and that export is 7+ days old
-// (or there was none and the phone has data), so the prompt shows at any time, not only right after
-// an edit. EXPORT_STAMP_MS absorbs the export's own commit, which stamps lastChangeAt a moment after
-// lastExportAt. opts: { now: ms, hasData }.
+// (or there was none and FIRST_EXPORT_DAYS days are logged), so the prompt shows at any time, not
+// only right after an edit. EXPORT_STAMP_MS absorbs the export's own commit, which stamps
+// lastChangeAt a moment after lastExportAt. opts: { now: ms, loggedDays: count of logged days }.
 export const EXPORT_STAMP_MS = 5000;
-export function staleBackup(sync = {}, mode = 'shortcut', { now = Date.now(), hasData = false } = {}) {
+export function staleBackup(sync = {}, mode = 'shortcut', { now = Date.now(), loggedDays = 0 } = {}) {
   if (mode === 'manual') {
     const exp = sync.lastExportAt;
-    if (!exp) return hasData ? { since: null, mode } : null;
+    if (!exp) return loggedDays >= FIRST_EXPORT_DAYS ? { since: null, mode } : null;
     const changed = sync.lastChangeAt && Date.parse(sync.lastChangeAt) > Date.parse(exp) + EXPORT_STAMP_MS;
     return changed && now - Date.parse(exp) >= STALE_MS ? { since: exp, mode } : null;
   }

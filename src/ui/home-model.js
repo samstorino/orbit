@@ -84,7 +84,7 @@ const LOG = btn('logPeriod', 'Log period');
 function banners(state, opts) {
   const out = [];
   const stale = staleBackup(state.sync, syncModeOf(state), {
-    now: opts.now ?? Date.now(), hasData: Object.keys(state.days ?? {}).length > 0,
+    now: opts.now ?? Date.now(), loggedDays: Object.values(state.days ?? {}).filter((e) => !e?.est).length,
   });
   if (stale) {
     const since = stale.since ? `Not backed up since ${fmtShort(toDay(isoOf(new Date(stale.since))))}.` : 'Not backed up yet.';
@@ -151,7 +151,9 @@ function circle(ctx) {
     case 'long_gap':
     case 'no_prediction': {
       // One short line; the longer doctor text goes in a card (cards()).
-      const line = { very_late: 'Later than usual · no dates shown', long_gap: 'Long gap · no dates shown',
+      // After "No, it's just a long cycle" or "Skip this cycle" the question is gone (release QA I6).
+      const answered = p.status === 'very_late' && state.answers?.[fromDay(last.start)] != null;
+      const line = answered ? 'Long cycle · no dates shown' : { very_late: 'Later than usual · no dates shown', long_gap: 'Long gap · no dates shown',
         no_prediction: '90+ days · no dates shown' }[p.status];
       return { tone: 'late', kicker: 'Cycle day', big: String(p.cycleDay), lines: [line], actions: [LOG] };
     }
@@ -170,7 +172,16 @@ function circle(ctx) {
   }
 }
 
-function prompts({ periods, prediction: p }) {
+// Missed periods are at least this many days from the periods around them (validatePeriodStarts).
+const MIN_APART = 10;
+// "Nov 19", or "Jan 10, 2025" for a date more than about half a year back in another year.
+const needsYear = (day, today) => fromDay(day).slice(0, 4) !== fromDay(today).slice(0, 4) && today - day > 180;
+const fmtDate = (day, today, withYear = needsYear(day, today)) => fmtShort(day) + (withYear ? `, ${fromDay(day).slice(0, 4)}` : '');
+
+// "an 85-day gap", "an 11-day gap", "a 648-day gap".
+const aOrAn = (n) => (/^8/.test(String(n)) || n === 11 || n === 18 ? 'an' : 'a');
+
+function prompts({ periods, today, prediction: p }) {
   const nextAfter = (start) => periods.find((x) => x.start > start);
   const last = periods[periods.length - 1];
   return p.prompts.map((q) => {
@@ -181,11 +192,28 @@ function prompts({ periods, prediction: p }) {
         text: `Your cycle starting ${fmtShort(q.cycleStart)} was only ${next.start - q.cycleStart} days. Was the bleeding on ${fmtShort(next.start)} a period or spotting between periods?`,
         actions: [btn('shortPeriod', 'A period', 'o'), btn('shortSpotting', 'Spotting', 'o')] };
     }
+    // Release QA I6. The open cycle (still going): present tense; "Yes" picks the date, then opens
+    // the Log sheet. A past gap between two logged periods (also one made by back-filling an old
+    // period): "Add the missed period" picks a date and adds it; "No" confirms the gap; the X skips it.
+    // Dates the missed period can be on: 10+ days after the cycle's start (validatePeriodStarts'
+    // spacing) and up to today, or 10+ days before the next start.
     const open = q.cycleStart === last.start;
-    return { type: q.type, cycleStart, guessIso: fromDay(q.cycleStart + p.typicalCycle),
-      text: open ? "Did you have a period you didn't log?"
-        : `Your cycle starting ${fmtShort(q.cycleStart)} was ${next.start - q.cycleStart} days. Did you have a period you didn't log?`,
-      actions: [btn('missedYes', 'Yes, I missed one'), btn('missedNo', 'No, it really was that long', 'o'), btn('missedSkip', 'Skip this cycle', 'link')] };
+    const minDay = q.cycleStart + MIN_APART;
+    const maxDay = open ? today : next.start - MIN_APART;
+    const guess = Math.min(maxDay, Math.max(minDay, q.cycleStart + p.typicalCycle));
+    const range = { guessIso: fromDay(guess), minIso: fromDay(minDay), maxIso: fromDay(maxDay) };
+    if (open) {
+      return { type: q.type, cycleStart, open, dismiss: false, ...range,
+        text: `It's been ${today - q.cycleStart} days since your period started on ${fmtDate(q.cycleStart, today)}. ` +
+          "Did you have a period since then that you didn't log?",
+        actions: [btn('missedYes', 'Yes, I missed one'), btn('missedNo', "No, it's just a long cycle", 'o'), btn('missedSkip', 'Skip this cycle', 'link')] };
+    }
+    const years = needsYear(q.cycleStart, today);
+    return { type: q.type, cycleStart, open, dismiss: true, ...range,
+      // Both dates carry the year when either needs it ("Jan 10, 2025 and Oct 20, 2026").
+      text: `There's ${aOrAn(next.start - q.cycleStart)} ${next.start - q.cycleStart}-day gap between your periods on ` +
+        `${fmtDate(q.cycleStart, today, years)} and ${fmtDate(next.start, today, years)}. Did you have a period in between that you didn't log?`,
+      actions: [btn('missedAdd', 'Add the missed period'), btn('missedNo', 'No, that gap is right', 'o')] };
   });
 }
 
@@ -206,6 +234,13 @@ function cards(ctx, opts) {
 
   if (inPeriod(ctx) && p.upcoming[0]) {
     out.push({ title: 'Next period', text: nextPeriodText(p) });
+  }
+  // The open cycle's missed-log question was answered (release QA I6): say what happens now.
+  const answer = last && ['very_late', 'long_gap', 'no_prediction'].includes(p.status) ? state.answers?.[fromDay(last.start)] : null;
+  if (answer === 'confirmedReal' || answer === 'excluded') {
+    out.push({ title: 'Long cycle', text: answer === 'confirmedReal'
+      ? 'Got it. When your period comes, this counts as one long cycle. Log your period when it starts.'
+      : "Got it. This cycle won't count toward your averages. Log your period when it starts." });
   }
   if (p.status === 'long_gap') {
     const age = state.settings?.birthYear ? Number(fromDay(today).slice(0, 4)) - state.settings.birthYear : null;
@@ -232,7 +267,9 @@ function cards(ctx, opts) {
   }
   if (phase && phase !== 'menstrual') {
     const ph = PHASES[phase];
-    out.push({ title: `${ph.title} <span class="sub">(estimated)</span>`, text: ph.text, foot: fertileShown ? FERTILE_NOTE : undefined });
+    // The teal note only when teal days are on screen in the week strip (release QA M7).
+    const tealShown = fertileShown && weekStrip(ctx).some((w) => FERTILE_KINDS.has(w.kind));
+    out.push({ title: `${ph.title} <span class="sub">(estimated)</span>`, text: ph.text, foot: tealShown ? FERTILE_NOTE : undefined });
   }
   for (const f of p.flags ?? []) {
     if (f.id === 'variable') {

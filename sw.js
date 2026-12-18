@@ -4,7 +4,7 @@
 // app change updates it. VERSION must equal APP_VERSION in src/version.js (also checked). Keep
 // APP_FILES in sync with the repo (also checked). dev-seed.js is never cached.
 const VERSION = '0.1.0';
-const BUILD = 'f8db04a132fd7d6f';
+const BUILD = '7c17cde81a6029a0';
 const CACHE = `orbit-${VERSION}-${BUILD}`;
 // Caches from before the rename to Orbit were named petal-…; activate deletes those too.
 const OLD_PREFIXES = ['orbit-', 'petal-'];
@@ -41,6 +41,7 @@ const APP_FILES = [
   'src/ui/model.js',
   'src/ui/onboarding-model.js',
   'src/ui/onboarding.js',
+  'src/ui/pager.js',
   'src/ui/registry.js',
   'src/ui/settings-model.js',
   'src/ui/settings.js',

@@ -67,8 +67,8 @@ test('very late: asks about a missed log with the three addendum answers', () =>
   assert.equal(m.circle.big, '51');
   assert.deepEqual(m.circle.lines, ['Later than usual · no dates shown']);
   const p = m.prompts.find((x) => x.type === 'missed_log?');
-  assert.equal(p.text, "Did you have a period you didn't log?");
-  assert.deepEqual(p.actions.map((a) => a.label), ['Yes, I missed one', 'No, it really was that long', 'Skip this cycle']);
+  assert.equal(p.text, "It's been 50 days since your period started on Nov 19. Did you have a period since then that you didn't log?");
+  assert.deepEqual(p.actions.map((a) => a.label), ['Yes, I missed one', "No, it's just a long cycle", 'Skip this cycle']);
   assert.equal(p.cycleStart, addDays(TODAY, -50));
 });
 
@@ -177,7 +177,7 @@ test('short-cycle and past missed-log prompts', () => {
   assert.deepEqual(short.actions.map((a) => a.act), ['shortPeriod', 'shortSpotting']);
   assert.equal(short.nextStart, '2026-09-06');
   const missed = m.prompts.find((p) => p.type === 'missed_log?');
-  assert.equal(missed.text, "Your cycle starting Oct 4 was 85 days. Did you have a period you didn't log?");
+  assert.equal(missed.text, "There's an 85-day gap between your periods on Oct 4 and Dec 28. Did you have a period in between that you didn't log?");
 });
 
 test('nudges are dismissible per cycle; the variable label is an info card', () => {
