@@ -19,7 +19,7 @@ let revealPanel = false;
 
 const LABEL = {
   logged: 'period', spot: 'spotting', pred: 'predicted period', 'pred-ml': 'predicted start, most likely',
-  late: 'period expected', fert: 'fertile, most likely', poss: 'possibly fertile', ov: 'ovulation, estimated',
+  late: 'period expected', fert: 'fertile, most likely', ov: 'ovulation, estimated',
 };
 const FLOW_NAME = { light: 'Light', medium: 'Medium', heavy: 'Heavy' };
 
@@ -46,7 +46,6 @@ const LEGEND = (fertile) => '<div class="legend">' +
   '<span><em class="lg-pred"></em>Predicted</span>' +
   '<span><em class="lg-spot"></em>Spotting</span>' +
   (fertile ? '<span><em class="lg-fert"></em>Fertile, most likely</span>' +
-    '<span><b class="lg-poss">5</b>Possibly fertile</span>' +
     '<span><em class="lg-ov"></em>Ovulation (est.)</span>' : '') +
   '<span><em class="lg-tag"></em>Logged</span></div>' +
   (fertile ? '<p class="cal-note">Fertile days: Estimate, not birth control.</p>' : '');

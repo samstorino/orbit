@@ -19,23 +19,23 @@ export const PHASES = {
 
 const ADD_HISTORY = 'addHistory';
 const FERTILE_NOTE = 'Teal dates are estimated fertile days, not birth control.';
-const FERTILE_KINDS = new Set(['fert', 'poss', 'ov']);
+const FERTILE_KINDS = new Set(['fert', 'ov']);
 
 // The period view (berry circle, "Period ended" buttons) applies until the user ends the period.
 const inPeriod = (ctx) => ctx.prediction.phase === 'menstrual' && !ctx.currentClosed && ctx.prediction.status !== 'paused';
 
 // ---------- day classification (shared with the calendar) ----------
 
-// Days the calendar draws for upcoming period k: the first period shows its whole range plus its
-// predicted span (the span is what goes to the phone calendar); later ones show the span only, and
-// their range goes in the day panel.
-export function predictedSpan(u, k, periodLen) {
-  const end = u.start + periodLen - 1;
-  return k === 0 ? [u.earliest, Math.max(u.latest, end)] : [u.start, end];
-}
+// Days the calendar draws for an upcoming period: the most likely start plus the usual period
+// length, exactly the event sent to the phone calendar (sync.js). The range of possible starts is
+// given in words (day panel, Today), not painted.
+export const predictedSpan = (u, periodLen) => [u.start, u.start + periodLen - 1];
 
-// Precedence: logged > predicted start > predicted > ovulation > fertile > possible (the calendar
-// puts spotting right after logged, see calendar-model.js cellKind).
+// Fertile windows on screen: the current cycle's, then one for each cycle an upcoming period starts.
+export const fertileWindows = (p) => [p.fertility, ...(p.upcoming ?? []).map((u) => u.fertility)].filter(Boolean);
+
+// Precedence: logged > predicted start > predicted > ovulation > fertile (the calendar puts spotting
+// right after logged, see calendar-model.js cellKind). The wider "possible" band is not painted.
 export function dayKind(day, ctx) {
   const { state, today, periods, prediction: p } = ctx;
   if (PERIOD_FLOWS.has(state.days?.[fromDay(day)]?.flow)) return 'logged';
@@ -44,17 +44,15 @@ export function dayKind(day, ctx) {
   const up = p.upcoming ?? [];
   const lateFirst = p.status === 'late';
   if (lateFirst && up[0] && day >= today && day >= up[0].earliest && day <= up[0].latest) return 'late';
-  const shown = up.map((u, k) => ({ u, k })).filter(({ k }) => !(k === 0 && lateFirst));
-  if (shown.some(({ u }) => day === u.start)) return 'pred-ml';
-  if (shown.some(({ u, k }) => {
-    const [a, b] = predictedSpan(u, k, p.periodLen);
+  const shown = lateFirst ? up.slice(1) : up;
+  if (shown.some((u) => day === u.start)) return 'pred-ml';
+  if (shown.some((u) => {
+    const [a, b] = predictedSpan(u, p.periodLen);
     return day >= a && day <= b;
   })) return 'pred';
-  // The current cycle's window, then one for each cycle an upcoming period starts.
-  const wins = [p.fertility, ...up.map((u) => u.fertility)].filter(Boolean);
+  const wins = fertileWindows(p);
   if (wins.some((f) => day === f.ovulation)) return 'ov';
   if (wins.some((f) => day >= f.likely[0] && day <= f.likely[1])) return 'fert';
-  if (wins.some((f) => day >= f.possible[0] && day <= f.possible[1])) return 'poss';
   return '';
 }
 

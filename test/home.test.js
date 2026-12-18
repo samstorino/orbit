@@ -192,14 +192,17 @@ test('nudges are dismissible per cycle; the variable label is an info card', () 
   assert.ok(!m2.cards.some((c) => c.flag === 'gap_90'));
 });
 
-test('dayKind: logged, predicted range with most-likely day, fertile, late', () => {
+test('dayKind: logged, most-likely start and predicted days, fertile, late', () => {
   const state = seedState('on_track', TODAY, NOW);
   const ctx = { state, ...predictFromState(state, TODAY) };
   const { prediction: p, today } = ctx;
   const u = p.upcoming[0];
   assert.equal(dayKind(toDay(addDays(TODAY, -22)), ctx), 'logged');
   assert.equal(dayKind(u.start, ctx), 'pred-ml');
-  assert.equal(dayKind(u.earliest, ctx), 'pred');
+  assert.equal(dayKind(u.start + p.periodLen - 1, ctx), 'pred');
+  assert.equal(dayKind(u.start + p.periodLen, ctx), '');
+  assert.equal(dayKind(u.earliest, ctx), '', 'the range of possible starts is told in words, not painted');
+  assert.equal(dayKind(p.fertility.possible[1], ctx), '', 'the wider possible band is not painted');
   assert.equal(dayKind(p.fertility.ovulation, ctx), 'ov');
   assert.equal(dayKind(p.fertility.likely[0], ctx), 'fert');
   assert.equal(dayKind(p.upcoming[1].start + 1, ctx), 'pred');
@@ -239,10 +242,10 @@ test('Period ended today leaves the period view at once', () => {
 
 test('week strip with fertile days carries the disclaimer; fertile card says ovulation is unconfirmed', () => {
   const state = seedState('no_data', TODAY, NOW);
-  const start = addDays(TODAY, -8); // cycle day 9: the fertile window is in this week
+  const start = addDays(TODAY, -11); // cycle day 12: first most-likely fertile day
   for (let i = 0; i < 5; i++) state.days[addDays(start, i)] = { flow: 'medium', symptoms: [], moods: [] };
   const m = homeModel({ state, ...predictFromState(state, TODAY) });
-  assert.ok(m.week.some((w) => ['fert', 'poss', 'ov'].includes(w.kind)));
+  assert.ok(m.week.some((w) => ['fert', 'ov'].includes(w.kind)));
   assert.equal(m.weekNote, 'Estimate, not birth control.');
   assert.equal(view('late').weekNote, null);
   const fertile = m.cards.find((c) => /Fertile days/.test(c.title));

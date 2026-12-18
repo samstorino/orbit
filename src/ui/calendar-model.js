@@ -4,14 +4,14 @@
 import { toDay, fromDay, HISTORY_YEARS } from '../core/dates.js';
 import { PERIOD_FLOWS } from '../core/periods.js';
 import { phaseFor } from '../core/predict.js';
-import { dayKind, predictedSpan, PHASES } from './home-model.js';
+import { dayKind, predictedSpan, fertileWindows, PHASES } from './home-model.js';
 import { fmtShort, fmtWeekday, fmtRange, weekdayOf } from './format.js';
 
 const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September',
   'October', 'November', 'December'];
 // 'unspecified' = a period day with no intensity (filled in by endPeriod); shown as a period day.
 const FLOW_LABEL = { light: 'Period · Light flow', medium: 'Period · Medium flow', heavy: 'Period · Heavy flow', unspecified: 'Period' };
-const FERTILE = new Set(['fert', 'poss', 'ov']);
+const FERTILE = new Set(['fert', 'ov']);
 
 export const monthOf = (day) => fromDay(day).slice(0, 7);
 
@@ -87,13 +87,12 @@ function phaseAround(day, f) {
 }
 
 // Lines for a predicted period day (kind 'pred' or 'pred-ml'): which upcoming period it belongs
-// to, its day number, and the range of start dates. The first period's range is drawn on the grid;
-// later ones' only here.
+// to, its day number, and the range of start dates (in words; the grid shows only the likely days).
 function predictedLines(day, kind, ctx) {
   const { periods, prediction: p } = ctx;
   const up = p.upcoming ?? [];
-  const k = up.findIndex((u, i) => {
-    const [a, b] = predictedSpan(u, i, p.periodLen);
+  const k = up.findIndex((u) => {
+    const [a, b] = predictedSpan(u, p.periodLen);
     return day >= a && day <= b;
   });
   if (k < 0) { // rest of the period in progress
@@ -103,9 +102,7 @@ function predictedLines(day, kind, ctx) {
   const u = up[k];
   const range = fmtRange(u.earliest, u.latest);
   const head = kind === 'pred-ml' ? 'Predicted period · most likely start (est.)'
-    : day > u.start && day < u.start + p.periodLen ? `Predicted period · day ${day - u.start + 1} (est.)`
-      : null;
-  if (!head) return ['Period could start this day (est.)', `Most likely ${fmtShort(u.start)} · could start ${range}`];
+    : `Predicted period · day ${day - u.start + 1} (est.)`;
   return [head, k === 0 ? `Could start ${range}` : `Could start ${range}. Later dates are less certain.`];
 }
 
@@ -130,8 +127,12 @@ export function dayInfo(ctx, day) {
     case 'pred': lines.push(...predictedLines(day, kind, ctx)); break;
     case 'ov': lines.push('Ovulation (est.)'); break;
     case 'fert': lines.push('Fertile, most likely (est.)'); break;
-    case 'poss': lines.push('Possibly fertile (est.)'); break;
     default: {
+      // The wider possible band isn't painted on the grid, but tapping a day in it says so.
+      if (fertileWindows(p).some((f) => day >= f.possible[0] && day <= f.possible[1])) {
+        lines.push('Possibly fertile (est.)');
+        break;
+      }
       const last = periods[periods.length - 1];
       if (u0 && last && p.status !== 'late' && day >= today && day < u0.start) {
         const phase = phaseFor(day, last, p.periodLen, p.fertility, p.status);
@@ -154,7 +155,7 @@ export function dayInfo(ctx, day) {
     tags: [...(entry?.symptoms ?? []), ...(entry?.moods ?? [])],
     note: entry?.note ?? '',
     logged: Boolean(entry),
-    fertileNote: FERTILE.has(kind),
+    fertileNote: FERTILE.has(kind) || lines[0] === 'Possibly fertile (est.)',
     canLog: day <= today,
   };
 }
