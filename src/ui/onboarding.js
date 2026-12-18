@@ -25,8 +25,7 @@ const testDone = (ctx) => testSyncDone({
 });
 
 const LOCAL_ICONS = {
-  flower: '<circle cx="12" cy="6.6" r="3.4"/><circle cx="17.1" cy="10.3" r="3.4"/><circle cx="15.2" cy="16.3" r="3.4"/>' +
-    '<circle cx="8.8" cy="16.3" r="3.4"/><circle cx="6.9" cy="10.3" r="3.4"/><circle cx="12" cy="12" r="1.6"/>',
+  orbit: '<path d="M18.76 10.19A7 7 0 1 1 14.96 5.66"/><circle cx="17.36" cy="7.5" r="2.2" fill="currentColor" stroke="none"/>',
   phone: '<rect x="6.5" y="2.5" width="11" height="19" rx="2.5"/><path d="M10.5 18.5h3"/>',
   bolt: '<path d="M13 3L5 13.5h6L10 21l8-10.5h-6z"/>',
   sync: '<path d="M19 8a7.5 7.5 0 0 0-13.4-1.5M5 16a7.5 7.5 0 0 0 13.4 1.5"/><path d="M5 3v4h4M19 21v-4h-4"/>',
@@ -65,7 +64,7 @@ function stepView(o, ctx) {
       foot: '<button class="btn link" data-act="next">Continue in Safari anyway</button>',
     };
     case 'welcome': return {
-      icon: 'flower', title: 'Welcome to Orbit',
+      icon: 'orbit', title: 'Welcome to Orbit',
       lead: 'A private period tracker. Your data stays on this phone, and predictions get better with every period you log.',
       body: '',
       foot: '<button class="btn block" data-act="next">Get started</button>' +
