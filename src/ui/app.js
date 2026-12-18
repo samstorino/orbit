@@ -1,4 +1,4 @@
-// Petal app shell: boot, state, hash router, tab bar, sync wiring.
+// Orbit app shell: boot, state, hash router, tab bar, sync wiring.
 // Screens plug in through registry.js; see the ctx shape documented there.
 import { todayIso } from '../core/dates.js';
 import { shouldSync } from '../core/sync.js';
@@ -15,7 +15,7 @@ import './log.js';
 import './settings.js';
 import './onboarding.js';
 import { isFirstRun, startShortcutSetup } from './onboarding-model.js';
-import { migrateProtection, normalizeLoaded } from './settings-model.js';
+import { migrateProtection, normalizeLoaded, shortcutOutdated } from './settings-model.js';
 import { protectSheet } from './backup-sheets.js';
 
 const DEV_HOSTS = new Set(['localhost', '127.0.0.1', '[::1]']);
@@ -81,9 +81,9 @@ async function boot() {
       // Shortcuts opened (even briefly): the link worked, so no fallback button.
       if (left || document.visibilityState !== 'visible') return;
       openSheet({
-        title: 'Send to Petal Sync',
-        body: '<p>Tap to open Petal Sync and finish the backup.</p>' +
-          `<a class="btn block" href="${esc(url)}" data-act="go">Send to Petal Sync</a>`,
+        title: 'Send to Orbit Sync',
+        body: '<p>Tap to open Orbit Sync and finish the backup.</p>' +
+          `<a class="btn block" href="${esc(url)}" data-act="go">Send to Orbit Sync</a>`,
         onAction: (_act, _b, { close }) => setTimeout(close, 300),
       });
     }, 1500);
@@ -106,7 +106,7 @@ async function boot() {
   // the only backup with an empty history.
   // opts are the original sync's (forceShortcut for the setup's test sync), so "Use my backup
   // password" sends that same sync. "Set up backups" never restarts first-run onboarding on a phone
-  // with data: it goes to the Petal Sync setup (not offered from inside it).
+  // with data: it goes to the Orbit Sync setup (not offered from inside it).
   function restoreOrSetup(change, opts = {}) {
     const hasData = Object.keys(state.days ?? {}).length > 0;
     const buttons = [{ label: 'Restore from backup', run: () => ctx().action('restore') }];
@@ -124,13 +124,22 @@ async function boot() {
         run: async () => { if (await protectSheet(ctx())) await sync('backupNow', opts); },
       });
     }
-    choice('Restore or set up', "Backups aren't set up on this phone. If you've used Petal before, restore your backup first; " +
+    choice('Restore or set up', "Backups aren't set up on this phone. If you've used Orbit before, restore your backup first; " +
       (change === 'backupNow' ? 'backing up instead replaces the backup in iCloud with what is on this phone.' : 'nothing was sent.'), buttons);
   }
 
-  // opts.forceShortcut: the Petal Sync setup's test sync (sent while still in manual mode).
-  // Resolves to the outcome: 'sent' | 'skip' | 'manual' | 'no_key' | 'error'.
+  // opts.forceShortcut: the Orbit Sync setup's test sync (sent while still in manual mode).
+  // Resolves to the outcome: 'sent' | 'skip' | 'manual' | 'no_key' | 'outdated' | 'error'.
   async function sync(change = 'backupNow', opts = {}) {
+    // The installed Shortcut is older than this build's (v1 was "Petal Sync"): opening Orbit Sync
+    // would only show a "shortcut not found" error. Automatic syncs wait; Back up offers the update.
+    if (shortcutOutdated(state) && !opts.forceShortcut) {
+      if (change === 'backupNow') {
+        choice('Update Orbit Sync', 'Backups and calendar updates now use the Orbit Sync Shortcut. Install it to keep backing up.',
+          [{ label: 'Update Orbit Sync', run: () => startShortcutSetup(navigate) }]);
+      }
+      return 'outdated';
+    }
     let r;
     try {
       r = await triggerSync(change, model.prediction, opts);
@@ -148,7 +157,7 @@ async function boot() {
     return r.outcome;
   }
 
-  // Ask once, after the first save with logged days, that iOS keep Petal's storage (best effort).
+  // Ask once, after the first save with logged days, that iOS keep Orbit's storage (best effort).
   const PERSIST_KEY = 'petal.persistAsked';
   function askPersist(s) {
     try {
@@ -251,7 +260,7 @@ async function boot() {
     navigator.serviceWorker.addEventListener('controllerchange', () => {
       if (!hadController || reloaded) return;
       reloaded = true;
-      toast('Petal was updated.');
+      toast('Orbit was updated.');
       setTimeout(() => location.reload(), 600);
     });
     // An installed app can stay open for days: check for a new sw.js whenever it comes back to the
@@ -270,5 +279,5 @@ async function boot() {
 
 boot().catch((e) => {
   console.error(e);
-  document.getElementById('app').innerHTML = '<p style="padding:24px">Petal couldn\'t start. Close and reopen the app.</p>';
+  document.getElementById('app').innerHTML = '<p style="padding:24px">Orbit couldn\'t start. Close and reopen the app.</p>';
 });

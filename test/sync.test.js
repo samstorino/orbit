@@ -4,9 +4,10 @@ import { randomBytes } from 'node:crypto';
 import { buildSyncLink } from '../src/core/sync.js';
 import { newKeyMaterial } from '../src/core/backup.js';
 import { toDay } from '../src/core/dates.js';
+import { SHORTCUT_VERSION } from '../src/version.js';
 
 const CAP = 46080;
-const PREFIX = 'shortcuts://run-shortcut?name=Petal%20Sync&input=text&text=';
+const PREFIX = 'shortcuts://run-shortcut?name=Orbit%20Sync&input=text&text=';
 const km = await newKeyMaterial('pw', 1000);
 
 const mkState = (days = {}) => ({
@@ -44,7 +45,8 @@ test('url prefix and payload with inclusive end dates', async () => {
   assert.deepEqual(r.droppedYears, []);
   const p = decode(r.url);
   assert.equal(p.v, 1);
-  assert.equal(p.sv, 1);
+  assert.equal(p.sv, SHORTCUT_VERSION);
+  assert.equal(SHORTCUT_VERSION, 2, 'v2: Petal Sync renamed to Orbit Sync');
   assert.match(p.backup, /^CT1\./);
   assert.equal(p.calendar.name, '🌸');
   assert.equal(p.calendar.alert, '1 day before');
@@ -97,7 +99,7 @@ test('empty upcoming gives events: []', async () => {
   assert.deepEqual(p.calendar.events, []);
 });
 
-// Final review item 5 (QA #1). Emulates Petal Sync, which deletes only events starting today or
+// Final review item 5 (QA #1). Emulates Orbit Sync, which deletes only events starting today or
 // later and then adds the payload's events, from on_track through due, late and very_late, with a
 // sync every 1-7 days at every offset. No two events may overlap, and the current cycle must keep
 // an event the whole time (no real period is logged in this walk).
@@ -148,7 +150,7 @@ test('late: an earlier event that starts today or later is re-sent unchanged (ne
   assert.deepEqual(decode(r.url).calendar.events[0], { start: '2026-12-28', end: '2027-01-01' });
   assert.equal(decode(r.url).calendar.events.length, 3, 'pinned event + upcoming[1..], within the horizon');
   assert.deepEqual(r.calendarFirst, s.sync.calendarFirst);
-  // Once it starts before today Petal Sync keeps it: nothing for this cycle is sent again.
+  // Once it starts before today Orbit Sync keeps it: nothing for this cycle is sent again.
   const r2 = await buildSyncLink(s, km, late, { todayIso: '2026-12-29' });
   assert.ok(decode(r2.url).calendar.events.every((e) => e.start !== '2026-12-28'));
   assert.deepEqual(r2.calendarFirst, s.sync.calendarFirst);

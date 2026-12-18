@@ -1,6 +1,6 @@
 {
-  "name": "Petal",
-  "short_name": "Petal",
+  "name": "Orbit",
+  "short_name": "Orbit",
   "description": "A private period tracker. Your data stays on your phone.",
   "start_url": "./",
   "scope": "./",

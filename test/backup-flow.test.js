@@ -53,10 +53,10 @@ test('openBackup: real encrypted text round-trips; wrong password and junk are r
 
   const junk = await openBackup('hello', 'x');
   assert.equal(junk.error, 'bad_format');
-  assert.match(junk.message, /Petal backup/);
+  assert.match(junk.message, /Orbit backup/);
 });
 
-test('openBackup rejects decrypted data that is not a Petal state', async () => {
+test('openBackup rejects decrypted data that is not an Orbit state', async () => {
   const r = await openBackup('x', 'pw', { decrypt: async () => ({ state: { hello: 1 }, years: [] }) });
   assert.equal(r.error, 'bad_format');
 });
@@ -150,7 +150,8 @@ test('only a file named exactly backup.enc counts as the iCloud copy (skips the 
     return store.state.sync.restoredFromICloud;
   };
   assert.equal(await run('backup.enc'), true);
-  assert.equal(await run('petal-backup-2026-03-01.enc'), false);
+  assert.equal(await run('orbit-backup-2026-03-01.enc'), false);
+  assert.equal(await run('petal-backup-2026-03-01.enc'), false, 'exports from before the rename restore as files');
   assert.equal(await run('backup 2.enc'), false);
   assert.equal(await run(undefined), false);
 });
@@ -164,7 +165,7 @@ test('exportBackup: encrypts with the stored key, delivers the named file, recor
     encode: async (s, k) => { assert.deepEqual(k, { old: true }); return `ENC(${Object.keys(s.days).length})`; },
     deliver: async (text, name) => { delivered.push([text, name]); return 'shared'; },
   });
-  assert.deepEqual(delivered, [['ENC(2)', 'petal-backup-2026-12-17.enc']]);
+  assert.deepEqual(delivered, [['ENC(2)', 'orbit-backup-2026-12-17.enc']]);
   assert.equal(r.how, 'shared');
   assert.equal(r.state.sync.lastExportAt, '2026-12-17T10:00:00.000Z');
   assert.equal(r.state.sync.lastSentAt, '2026-12-01T09:00:00.000Z');
@@ -227,9 +228,9 @@ test('restoring a backup from an older build clamps Periods ahead to 3', async (
   assert.equal(r.state.settings.horizon, 3);
 });
 
-test('replaceText on an empty phone: "Petal will load the backup\'s …" (no "with")', () => {
+test('replaceText on an empty phone: "Orbit will load the backup\'s …" (no "with")', () => {
   const t = replaceText(summarizeState({ days: {} }), summarizeState(incoming()));
-  assert.match(t, /Petal will load the backup's 3 days/);
+  assert.match(t, /Orbit will load the backup's 3 days/);
   assert.doesNotMatch(t, /load with/);
 });
 
@@ -261,7 +262,7 @@ test('wrong-password copy never mentions the Passwords app', async () => {
 test('restore of a CT0 file: no password, no key derived, backups stay unprotected', async () => {
   const store = fakeStore(current(), null);
   const r = await restoreFromFile({
-    store, text: await packState(unprotected()), fileName: 'petal-backup-2026-12-01.enc', confirm: async () => true,
+    store, text: await packState(unprotected()), fileName: 'orbit-backup-2026-12-01.enc', confirm: async () => true,
     derive: async () => { throw new Error('must not derive'); },
   });
   assert.deepEqual(r.years, [2024, 2025, 2026]);

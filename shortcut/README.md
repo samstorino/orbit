@@ -1,14 +1,16 @@
-# Petal Sync Shortcut
+# Orbit Sync Shortcut
 
-`Petal Sync.shortcut` is the Apple Shortcut the app runs through
-`shortcuts://run-shortcut?name=Petal%20Sync&input=text&text=<JSON>`. It saves the backup to iCloud
+`Orbit Sync.shortcut` is the Apple Shortcut the app runs through
+`shortcuts://run-shortcut?name=Orbit%20Sync&input=text&text=<JSON>`. It saves the backup to iCloud
 Drive and replaces the predicted periods in the calendar. The backup text is opaque to the Shortcut:
 `CT1.…` when the user set a backup password, `CT0.…` (compressed, unencrypted) when they chose none.
 
-**Renamed:** the app is now Petal. The Shortcut was "Cycle Sync" (builds 1–6, the device rounds
-below) and saved to `Shortcuts/Cycle/`. It is now "Petal Sync" and saves to `Shortcuts/Petal/`. Only
-names and paths changed. Delete the old "Cycle Sync" Shortcut and `Shortcuts/Cycle/` folder from the
-phone.
+**Renamed (v2):** the app is now Orbit. The Shortcut was "Cycle Sync" (builds 1–6, the device rounds
+below, saving to `Shortcuts/Cycle/`), then "Petal Sync" (v1, `Shortcuts/Petal/`). It is now
+"Orbit Sync" (v2) and saves to `Shortcuts/Orbit/`. Only names and paths changed. Phones set up with
+v1 see an "Update your Orbit Sync Shortcut" banner and the app stops opening a Shortcut until the
+setup runs again. Afterwards delete the old "Petal Sync" Shortcut from the phone; keep
+`Shortcuts/Petal/backup.enc` until the first Orbit Sync backup exists (the app still restores it).
 
 ## Build
 
@@ -19,10 +21,10 @@ python3 shortcut/build_shortcut.py
 This reads `SHORTCUT_VERSION` from `src/version.js`, writes an unsigned plist, runs `plutil -lint`
 and a self-check of the action sequence, signs it with `shortcuts sign --mode anyone`, and deletes
 the unsigned file. Signing prints `Unrecognized attribute string flag` errors; they are harmless.
-The Shortcut's name comes from the output file name, so keep it `Petal Sync.shortcut`.
+The Shortcut's name comes from the output file name, so keep it `Orbit Sync.shortcut`.
 
 Bump `SHORTCUT_VERSION` whenever the payload or this Shortcut changes. A payload whose `sv` is newer
-than the installed Shortcut makes the notification say `Update Petal Sync: open the app's Settings`.
+than the installed Shortcut makes the notification say `Update Orbit Sync: open the app's Settings`.
 
 ## What it does
 
@@ -36,7 +38,7 @@ Confirmation. Without it, Remove Events asks for confirmation on every sync.
    `calendar`, `calendar.name`, `calendar.alert`, `calendar.events`. Each is renamed in the editor
    (Backup, App Shortcut Version, Calendar Payload, Event Name, Alert, Events, Event Start,
    Event End) so bindings are readable.
-2. If `backup` has a value: save it to `Shortcuts/Petal/backup.enc`, overwriting without asking.
+2. If `backup` has a value: save it to `Shortcuts/Orbit/backup.enc`, overwriting without asking.
    There is one backup file; a calendar-only payload leaves it alone.
 3. Find Calendar Events (all calendars) with Title is `calendar.name` and Start Date is today;
    Remove Events if any. Then the same with Start Date is in the next 730 days. "Is today" is there
@@ -47,7 +49,7 @@ Confirmation. Without it, Remove Events asks for confirmation on every sync.
    `calendar.alert` picks the Add New Event with `WFAlertTime: Custom` and `WFAlertCustomTime` =
    Alert Time minus 0 (`At time of event`), 1 (`1 day before`), 2 (`2 days before`) or 7
    (`1 week before`) days through Adjust Date. `None` and any unknown value add no alert.
-5. Count the events. If `sv` > the built-in version, notify `Update Petal Sync: open the app's
+5. Count the events. If `sv` > the built-in version, notify `Update Orbit Sync: open the app's
    Settings`; otherwise notify `Synced ✓ v<version> · <n> events`.
 
 ## Limits

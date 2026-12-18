@@ -1,11 +1,13 @@
-// Petal service worker: cache-first for every app file, so the app works offline.
+// Orbit service worker: cache-first for every app file, so the app works offline.
 // An installed app notices a release only when this file's bytes change. BUILD is a content hash of
 // every APP_FILES entry, written by `npm run stamp` (test/sw.test.js fails while it is stale), so any
 // app change updates it. VERSION must equal APP_VERSION in src/version.js (also checked). Keep
 // APP_FILES in sync with the repo (also checked). dev-seed.js is never cached.
 const VERSION = '0.1.0';
-const BUILD = '27b61387a823abc6';
-const CACHE = `petal-${VERSION}-${BUILD}`;
+const BUILD = '8a51ac8032654e58';
+const CACHE = `orbit-${VERSION}-${BUILD}`;
+// Caches from before the rename to Orbit were named petal-…; activate deletes those too.
+const OLD_PREFIXES = ['orbit-', 'petal-'];
 const APP_FILES = [
   './',
   'index.html',
@@ -15,7 +17,7 @@ const APP_FILES = [
   'icons/icon-192.png',
   'icons/icon-512.png',
   'icons/icon-maskable-512.png',
-  'shortcut/Petal Sync.shortcut',
+  'shortcut/Orbit Sync.shortcut',
   'src/version.js',
   'src/core/backup.js',
   'src/core/dates.js',
@@ -56,7 +58,7 @@ self.addEventListener('install', (e) => {
 
 self.addEventListener('activate', (e) => {
   e.waitUntil(caches.keys()
-    .then((keys) => Promise.all(keys.filter((k) => k.startsWith('petal-') && k !== CACHE).map((k) => caches.delete(k))))
+    .then((keys) => Promise.all(keys.filter((k) => k !== CACHE && OLD_PREFIXES.some((p) => k.startsWith(p))).map((k) => caches.delete(k))))
     .then(() => self.clients.claim()));
 });
 

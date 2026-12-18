@@ -14,7 +14,7 @@ test('service worker precaches every app file (dev seed excluded) and nothing mi
   // icons/*.svg is the icon's source art (scripts/render-icons.mjs), not served to the app.
   const want = [...walk('src'), ...walk('icons')].filter((f) => !f.endsWith('dev-seed.js') && !f.endsWith('.DS_Store') && !f.endsWith('.svg'));
   for (const f of want) assert.ok(listed.includes(f), `sw.js APP_FILES lacks ${f}`);
-  for (const f of ['./', 'index.html', 'manifest.webmanifest', 'shortcut/Petal Sync.shortcut']) assert.ok(listed.includes(f), f);
+  for (const f of ['./', 'index.html', 'manifest.webmanifest', 'shortcut/Orbit Sync.shortcut']) assert.ok(listed.includes(f), f);
   assert.ok(!listed.includes('src/ui/dev-seed.js'));
   assert.ok(!listed.includes('icons/icon.svg'), 'icon source art is not precached');
   for (const f of listed.filter((x) => x !== './')) assert.ok(existsSync(join(root, f)), `listed but missing: ${f}`);
@@ -35,7 +35,7 @@ test('only scope-root and index.html navigations get the app shell', () => {
 
 test('sw.js BUILD matches the content hash of every app file (run `npm run stamp` after any change)', async () => {
   const { buildHash, stampedBuild } = await import('../scripts/stamp.mjs');
-  assert.match(sw, /const CACHE = `petal-\$\{VERSION\}-\$\{BUILD\}`;/, 'cache name includes the build hash');
+  assert.match(sw, /const CACHE = `orbit-\$\{VERSION\}-\$\{BUILD\}`;/, 'cache name includes the build hash');
   assert.equal(stampedBuild(), buildHash(), 'sw.js BUILD is stale: run npm run stamp');
 });
 
@@ -43,4 +43,9 @@ test('the app asks the service worker to check for updates when it comes back to
   const app = readFileSync(join(root, 'src/ui/app.js'), 'utf8');
   assert.match(app, /\.update\(\)/);
   assert.match(app, /UPDATE_CHECK_MS/);
+});
+
+test('activate deletes old caches, including petal-… ones from before the rename', () => {
+  assert.match(sw, /OLD_PREFIXES = \['orbit-', 'petal-'\]/);
+  assert.match(sw, /k !== CACHE && OLD_PREFIXES\.some/);
 });

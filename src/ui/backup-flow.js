@@ -1,7 +1,7 @@
 // Backup file flows with injected dependencies (unit-tested without IndexedDB or a browser):
 // open/verify a backup file, restore it, export one, choose backup protection, and change the
 // backup password. Backup files are the CT1 (password) or CT0 (no password) text from
-// core/backup.js: the Shortcut's backup.enc and exported petal-backup-YYYY-MM-DD.enc files are the
+// core/backup.js: the Shortcut's backup.enc and exported orbit-backup-YYYY-MM-DD.enc files are the
 // same formats.
 import { decryptBackup, encryptState, makeBackup, needsPassword, newKeyMaterial, protectionOf, BackupError } from '../core/backup.js';
 import { buildPeriods } from '../core/periods.js';
@@ -19,7 +19,7 @@ export function summarizeState(state) {
 const MESSAGES = {
   needs_password: 'Enter your backup password.',
   wrong_password: "That password doesn't open this backup. Check where you saved it.",
-  bad_format: "This isn't a Petal backup file, or it's damaged. Pick backup.enc (iCloud Drive › Shortcuts › Petal) or an exported petal-backup file.",
+  bad_format: "This isn't an Orbit backup file, or it's damaged. Pick backup.enc (iCloud Drive › Shortcuts › Orbit) or an exported orbit-backup file.",
 };
 
 const looksLikeState = (s) => s && typeof s === 'object' && s.v === 1 && s.days && typeof s.days === 'object';
@@ -45,7 +45,7 @@ const describe = (s) => `${plural(s.days, 'day')} (${yearsText(s.years)}${s.newe
 export function replaceText(phone, backup) {
   const now = phone.days
     ? `This replaces the ${plural(phone.days, 'day')} logged on this phone (${yearsText(phone.years)}), and your settings, with`
-    : 'There is nothing logged on this phone yet. Petal will load';
+    : 'There is nothing logged on this phone yet. Orbit will load';
   return `${now} the backup's ${describe(backup)}. This can't be undone.`;
 }
 
@@ -63,7 +63,7 @@ export const ICLOUD_BACKUP_NAME = 'backup.enc';
 const KEEPS_PASSWORD = "This backup has no password. Future backups will still use this phone's backup password.";
 
 // Fill in anything an older backup lacks. The backup's settings come back, except that a restore
-// never turns on Shortcut mode: this phone needs its own Petal Sync setup (install, Allow Deleting,
+// never turns on Shortcut mode: this phone needs its own Orbit Sync setup (install, Allow Deleting,
 // test sync). The old phone's sync history is dropped; restoredFromICloud records whether the data
 // came from the iCloud backup.enc itself (then the first sync needs no overwrite confirm).
 // Backup protection follows the file: a password-protected file keeps backups protected (with a key

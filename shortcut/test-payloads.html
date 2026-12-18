@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Petal Sync test payloads</title>
+<title>Orbit Sync test payloads</title>
 <style>
   body { font: 17px -apple-system, system-ui, sans-serif; margin: 20px; max-width: 520px; }
   button { display: block; width: 100%; margin: 12px 0 4px; padding: 14px; font: inherit; border-radius: 10px; border: 1px solid #999; background: #f4f4f4; }
@@ -13,8 +13,8 @@
 </style>
 </head>
 <body>
-<h1>Petal Sync test payloads</h1>
-<p>Install "Petal Sync" first. Each button runs it with a test payload. Events are named 🌸.</p>
+<h1>Orbit Sync test payloads</h1>
+<p>Install "Orbit Sync" first. Each button runs it with a test payload. Events are named 🌸.</p>
 
 <label>Alert for button 1
   <select id="alert">
@@ -39,7 +39,7 @@
 <p class="hint">Three events. backup.enc stays unchanged.</p>
 
 <button data-case="newer">5. Payload from a newer app (sv: 99)</button>
-<p class="hint">Syncs, then the notification asks you to update Petal Sync.</p>
+<p class="hint">Syncs, then the notification asks you to update Orbit Sync.</p>
 
 <pre id="last"></pre>
 
@@ -56,7 +56,7 @@
   function payload(kind) {
     const alert = document.getElementById('alert').value;
     const stamp = new Date().toISOString();
-    const base = { v: 1, sv: 1, backup: `TEST-BACKUP ${stamp}`,
+    const base = { v: 1, sv: 2, backup: `TEST-BACKUP ${stamp}`,
                    calendar: { name: '🌸', alert, events: threeEvents() } };
     switch (kind) {
       case 'full': return base;
@@ -71,7 +71,7 @@
     button.addEventListener('click', () => {
       const json = JSON.stringify(payload(button.dataset.case));
       document.getElementById('last').textContent = json;
-      location.href = 'shortcuts://run-shortcut?name=Petal%20Sync&input=text&text=' + encodeURIComponent(json);
+      location.href = 'shortcuts://run-shortcut?name=Orbit%20Sync&input=text&text=' + encodeURIComponent(json);
     });
   }
 </script>

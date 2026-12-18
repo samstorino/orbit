@@ -13,7 +13,7 @@ import {
 } from './settings-model.js';
 import { historyCsv, csvFileName } from './history-csv.js';
 
-const FILE_HINT = 'Pick <b>backup.enc</b> (iCloud Drive › Shortcuts › Petal) or an exported <b>petal-backup</b> file.';
+const FILE_HINT = 'Pick <b>backup.enc</b> (iCloud Drive › Shortcuts › Orbit) or an exported <b>orbit-backup</b> file.';
 
 // While slow work runs (key derivation takes about a second), the button says so and can't be tapped twice.
 async function busy(button, label, fn) {
@@ -55,7 +55,7 @@ registerAction('applyProtection', async (fresh, choice, password, { change = 'se
 
 // Username field for iOS's Save Password / Strong Password offer: visually hidden (.vh), never
 // `hidden` or display:none, which iOS ignores.
-const USERNAME = '<input class="vh" type="text" name="username" autocomplete="username" value="Petal backup" tabindex="-1" aria-hidden="true">';
+const USERNAME = '<input class="vh" type="text" name="username" autocomplete="username" value="Orbit backup" tabindex="-1" aria-hidden="true">';
 
 const passwordFormHtml = () => '<form class="pp-form" novalidate>' + USERNAME +
   '<label class="lbl" for="pp1">Password</label><input class="field" id="pp1" name="password" type="password" autocomplete="new-password" minlength="8">' +
@@ -231,7 +231,7 @@ export async function exportFlow(ctx) {
 
 registerAction('export', (ctx) => exportFlow(ctx));
 
-// History as a spreadsheet for viewing outside Petal. No encryption, so the share keeps its tap.
+// History as a spreadsheet for viewing outside Orbit. No encryption, so the share keeps its tap.
 export async function csvFlow(ctx) {
   const name = csvFileName(ctx.todayIso);
   const text = historyCsv(ctx.state);
@@ -323,11 +323,11 @@ export function confirmReplace(text, opened) {
 // Wires a file + password form inside `el` (a sheet or the onboarding restore step).
 // onRestored(result) runs after the data and key are saved.
 // After a restore this phone is always in manual mode. If the backup came from a phone using
-// Petal Sync, offer to set it up here (install, Allow Deleting, test sync).
+// Orbit Sync, offer to set it up here (install, Allow Deleting, test sync).
 function offerShortcutSetup(ctx, restoredYears) {
   openSheet({
     title: 'Turn automatic backup back on?',
-    body: `<p><b>Restored ${esc(restoredYears)}.</b></p>` + '<p>This backup came from a phone that used Petal Sync for calendar events and iCloud backups. ' +
+    body: `<p><b>Restored ${esc(restoredYears)}.</b></p>` + '<p>This backup came from a phone that used Orbit Sync for calendar events and iCloud backups. ' +
       'Set it up on this phone to turn automatic backup back on. Until then, back up by exporting a file.</p>' +
       '<button class="btn block" data-act="setup">Turn automatic backup back on</button><button class="btn o block" data-act="later">Not now</button>',
     onAction: (act, _b, { close }) => {
@@ -352,7 +352,7 @@ export async function runRestore(ctx, el, button, { beforeConfirm = () => {}, on
   onRestored(r);
 }
 
-// Before the first Petal Sync from this phone: it overwrites whatever backup.enc is in iCloud.
+// Before the first Orbit Sync from this phone: it overwrites whatever backup.enc is in iCloud.
 // Resolves 'send', 'restore' or null (canceled). Resolves 'send' at once when no confirm is needed.
 export function confirmFirstSync(state) {
   if (!needsFirstSyncConfirm(state)) return Promise.resolve('send');
@@ -360,7 +360,7 @@ export function confirmFirstSync(state) {
     let choice = null;
     openSheet({
       title: 'Replace iCloud backup?',
-      body: `<p>${esc(FIRST_SYNC_WARNING)}</p><p class="hint">Used Petal before on another phone? Restore that backup first.</p>` +
+      body: `<p>${esc(FIRST_SYNC_WARNING)}</p><p class="hint">Used Orbit before on another phone? Restore that backup first.</p>` +
         '<button class="btn block danger" data-act="send">Replace iCloud backup</button>' +
         '<button class="btn o block" data-act="restore">Restore from backup instead</button>',
       onAction: (act, _b, { close }) => { choice = act; close(); },

@@ -1,4 +1,4 @@
-// Sends a sync: gate → buildSyncLink → record lastSentAt → open the Petal Sync link.
+// Sends a sync: gate → buildSyncLink → record lastSentAt → open the Orbit Sync link.
 // syncGate() in core/sync.js decides whether a change may send at all. Dependencies are injected
 // so the flow is unit-tested without IndexedDB or navigation.
 import { buildSyncLink, applySyncResult, syncGate, syncModeOf } from '../core/sync.js';

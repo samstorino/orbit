@@ -1,5 +1,5 @@
 // "Export as spreadsheet (CSV)": the logged history as a plain CSV anyone can open in Numbers,
-// Excel or Google Sheets. Backup files open only in Petal; this is the way to view data elsewhere.
+// Excel or Google Sheets. Backup files open only in Orbit; this is the way to view data elsewhere.
 // Only the five columns below are written (never a key, settings or sync data). RFC 4180: comma
 // separated, CRLF line ends, fields quoted when they hold a comma, quote or line break.
 // Formula-like cells are neutralized (see FORMULA).
@@ -36,4 +36,4 @@ export function historyCsv(state) {
   return BOM + lines.map((r) => r.map(cell).join(',')).join('\r\n') + '\r\n';
 }
 
-export const csvFileName = (todayIso) => `petal-history-${todayIso}.csv`;
+export const csvFileName = (todayIso) => `orbit-history-${todayIso}.csv`;

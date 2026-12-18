@@ -125,7 +125,7 @@ test('calendarEvents: while due, upcoming[0] is omitted when an earlier event fo
 test('keptEvent: the first event sent for this cycle starts before today', () => {
   const sync = { calendarFirst: { start: '2026-12-24', cycle: '2026-11-24' } };
   assert.equal(keptEvent(sync, '2026-11-24', '2026-12-25'), true);
-  assert.equal(keptEvent(sync, '2026-11-24', '2026-12-24'), false, 'starts today: Petal Sync deletes it');
+  assert.equal(keptEvent(sync, '2026-11-24', '2026-12-24'), false, 'starts today: Orbit Sync deletes it');
   assert.equal(keptEvent(sync, '2026-12-26', '2026-12-30'), false, 'a new period was logged since');
   assert.equal(keptEvent({}, '2026-11-24', '2026-12-30'), false);
   assert.equal(firstEvent(sync, '2026-11-24', '2026-12-24'), 'pending');

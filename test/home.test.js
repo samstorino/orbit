@@ -134,6 +134,18 @@ test('banners: stale backup, trim notice, install hint', () => {
   assert.equal(view('on_track', { standalone: undefined }).banners.length, 0);
 });
 
+test('Shortcut set up before the Orbit Sync rename: an Update banner opens the setup', () => {
+  const state = seedState('on_track', TODAY, NOW);
+  delete state.settings.shortcutVersion;
+  const m = homeModel({ state, ...predictFromState(state, TODAY) }, { now: NOW.getTime() });
+  assert.equal(m.banners[0].kind, 'shortcut');
+  assert.match(m.banners[0].text, /Update your Orbit Sync Shortcut/);
+  assert.equal(m.banners[0].action.act, 'updateShortcut');
+  delete state.settings.syncMode;
+  const manual = homeModel({ state, ...predictFromState(state, TODAY) }, { now: NOW.getTime() });
+  assert.ok(!manual.banners.some((b) => b.kind === 'shortcut'), 'manual mode: no banner');
+});
+
 test('manual stale banner: an edit right after an export prompts once the export is 7+ days old', () => {
   const state = seedState('manual_stale', TODAY, NOW);
   const exp = new Date(NOW.getTime() - 8 * 86400000).toISOString();

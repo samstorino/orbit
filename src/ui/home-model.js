@@ -5,7 +5,7 @@ import { fromDay, toDay, todayIso as isoOf } from '../core/dates.js';
 import { activeFactor } from '../core/predict.js';
 import { staleBackup, trimNotice, syncModeOf } from '../core/sync.js';
 import { PERIOD_FLOWS } from '../core/periods.js';
-import { yearsText } from './settings-model.js';
+import { yearsText, shortcutOutdated } from './settings-model.js';
 import { fmtShort, fmtWeekday, fmtLong, fmtRange, plural, weekdayOf } from './format.js';
 
 const FLOW_LABEL = { unspecified: 'Period', spotting: 'Spotting', light: 'Light flow', medium: 'Medium flow', heavy: 'Heavy flow' };
@@ -82,8 +82,12 @@ function banners(state, opts) {
       : `Your backup leaves out ${yearsText(trim.years)} to fit. They're still on this phone; export a file to keep them.`;
     out.push({ kind: 'trim', text, action: btn('export', 'Export') });
   }
+  if (shortcutOutdated(state)) {
+    out.push({ kind: 'shortcut', text: 'Update your Orbit Sync Shortcut. Until you do, backups and calendar updates won\'t run.',
+      action: btn('updateShortcut', 'Update') });
+  }
   if (opts.standalone === false) {
-    out.push({ kind: 'install', text: 'Install Petal: in Safari, tap ⋯ › Share (or the Share button), then Add to Home Screen. Safari and the installed app keep separate data, so log from the Home Screen app.' });
+    out.push({ kind: 'install', text: 'Install Orbit: in Safari, tap ⋯ › Share (or the Share button), then Add to Home Screen. Safari and the installed app keep separate data, so log from the Home Screen app.' });
   }
   return out;
 }
@@ -143,8 +147,8 @@ function circle(ctx) {
         lines: ['Log your period when it starts and predictions will begin.'], estimate: 'Cycles can take a few months to settle.', actions: [LOG] };
     default: // no_data
       return { tone: '', kicker: 'No periods yet', big: 'Welcome', size: 'md',
-        lines: ['Log your last period and Petal will estimate the next one.'],
-        actions: [LOG, btn('onboarding', 'Set up Petal', 'link')] };
+        lines: ['Log your last period and Orbit will estimate the next one.'],
+        actions: [LOG, btn('onboarding', 'Set up Orbit', 'link')] };
   }
 }
 

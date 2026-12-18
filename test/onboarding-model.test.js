@@ -225,7 +225,7 @@ test('setupReset: steps before "It worked" restart the setup clock when backing 
   for (const step of ['calendar', 'done', 'welcome']) assert.equal(resetsTestOnBack(step), false, step);
 });
 
-test('startShortcutSetup clears a stale setup start, then opens the Petal Sync setup', async () => {
+test('startShortcutSetup clears a stale setup start, then opens the Orbit Sync setup', async () => {
   const { startShortcutSetup, setupStart } = await import('../src/ui/onboarding-model.js');
   const map = new Map();
   const ls = { getItem: (k) => map.get(k) ?? null, setItem: (k, v) => map.set(k, v), removeItem: (k) => map.delete(k) };

@@ -1,4 +1,4 @@
-// Onboarding (first run) and the Petal Sync setup started from Settings. The step machine lives in
+// Onboarding (first run) and the Orbit Sync setup started from Settings. The step machine lives in
 // onboarding-model.js; the step and choices ride in the route params so a re-render, or a trip to
 // Shortcuts and back, returns to the same step.
 import { registerRoute } from './registry.js';
@@ -9,7 +9,7 @@ import {
   validateLastStart, validateEarlierStarts, stepValue, fillLength, CYCLE_RANGE, PERIOD_RANGE,
 } from './onboarding-model.js';
 import { historyFormHtml, wireHistoryForm } from './history-form.js';
-import { ALERTS, HORIZONS, editSetting, setSyncMode, syncModeOf, yearsText, REMOVAL_WARNING } from './settings-model.js';
+import { ALERTS, HORIZONS, editSetting, setSyncMode, shortcutOutdated, syncModeOf, yearsText, REMOVAL_WARNING } from './settings-model.js';
 import { filePasswordForm, wireFileForm, runRestore, confirmFirstSync, restoreSheet, protectSheet } from './backup-sheets.js';
 import { buildPeriods } from '../core/periods.js';
 import { SHORTCUT_URL, DEFAULT_CALENDAR_HELP } from './settings.js';
@@ -54,22 +54,22 @@ function stepView(o, ctx) {
   const shortcutFlow = o.flow === 'shortcut';
   switch (o.step) {
     case 'install': return {
-      icon: 'phone', title: 'Add Petal to your Home Screen',
-      lead: 'Petal works offline and keeps everything on this phone. Install it first: Safari and the Home Screen app keep separate data.',
+      icon: 'phone', title: 'Add Orbit to your Home Screen',
+      lead: 'Orbit works offline and keeps everything on this phone. Install it first: Safari and the Home Screen app keep separate data.',
       body: steps([
         `In Safari, tap <b>⋯</b> and then <b>Share</b>. On older iOS, tap the Share button <span class="kbd">${icon('share', 16)}</span>.`,
         'Scroll down and tap <b>Add to Home Screen</b>, then <b>Add</b>.',
-        'Open <b>Petal</b> from your Home Screen to continue there.',
+        'Open <b>Orbit</b> from your Home Screen to continue there.',
       ]) + '<p class="ob-note">Moving from another phone? Install first, then choose <b>Restore from backup</b>.</p>' +
         `<p class="ob-note">${REMOVAL_WARNING}</p>`,
       foot: '<button class="btn link" data-act="next">Continue in Safari anyway</button>',
     };
     case 'welcome': return {
-      icon: 'flower', title: 'Welcome to Petal',
+      icon: 'flower', title: 'Welcome to Orbit',
       lead: 'A private period tracker. Your data stays on this phone, and predictions get better with every period you log.',
       body: '',
       foot: '<button class="btn block" data-act="next">Get started</button>' +
-        '<button class="btn o block" data-act="restore">Restore from backup</button><p class="ob-sub">New phone? Use your Petal backup file.</p>',
+        '<button class="btn o block" data-act="restore">Restore from backup</button><p class="ob-sub">New phone? Use your Orbit backup file.</p>',
     };
     case 'last': return {
       icon: 'drop', title: 'When did your last period start?',
@@ -86,7 +86,7 @@ function stepView(o, ctx) {
     };
     case 'period': return {
       icon: 'drop', title: 'How long does your period usually last?',
-      lead: 'Count the days you bleed. Petal adjusts as you log.',
+      lead: 'Count the days you bleed. Orbit adjusts as you log.',
       body: stepper(draft.periodLen, PERIOD_RANGE, 'period length'),
       foot: '<button class="btn block" data-act="period">Continue</button><button class="btn link" data-act="periodUnsure">Not sure</button>',
     };
@@ -98,7 +98,7 @@ function stepView(o, ctx) {
     };
     case 'restore': return {
       icon: 'cloud', title: 'Restore from backup',
-      lead: 'Load your Petal backup onto this phone. You\'ll see what it holds before anything is saved.',
+      lead: 'Load your Orbit backup onto this phone. You\'ll see what it holds before anything is saved.',
       body: `<div class="ob-form">${filePasswordForm('Open backup')}</div>`,
       foot: '',
     };
@@ -106,47 +106,47 @@ function stepView(o, ctx) {
       icon: 'cal', title: 'How do you want to back up?',
       lead: 'You can change this later in Settings.',
       body: '<button class="card choice" data-act="chooseShortcut"><span class="badge">Recommended</span><h3>Calendar + automatic iCloud backup</h3>' +
-        '<p>Predicted periods appear in your calendar, and a backup saves to iCloud Drive each time you log a period. Uses the free Petal Sync Shortcut; setup takes about two minutes.</p></button>' +
+        '<p>Predicted periods appear in your calendar, and a backup saves to iCloud Drive each time you log a period. Uses the free Orbit Sync Shortcut; setup takes about two minutes.</p></button>' +
         '<button class="card choice" data-act="chooseManual"><h3>Just track in the app</h3>' +
         '<p>No Shortcut and no calendar. Export a backup file from Settings now and then.</p></button>',
       foot: '',
     };
     case 'restoreOffer': return {
-      icon: 'cloud', title: 'Used Petal before?',
-      lead: 'This phone has no periods logged. If you have a Petal backup, restore it first: the first sync replaces the backup in iCloud with what\'s on this phone.',
+      icon: 'cloud', title: 'Used Orbit before?',
+      lead: 'This phone has no periods logged. If you have an Orbit backup, restore it first: the first sync replaces the backup in iCloud with what\'s on this phone.',
       body: '',
       foot: '<button class="btn block" data-act="restoreNow">Restore from backup</button><button class="btn o block" data-act="next">Start fresh</button>',
     };
     case 'shortcut': return {
-      icon: 'bolt', title: 'Install Petal Sync',
-      lead: 'Petal Sync is a small Shortcut that saves your backup to iCloud Drive and puts predicted periods in your calendar. A web app can\'t do either on its own.',
+      icon: 'bolt', title: 'Install Orbit Sync',
+      lead: 'Orbit Sync is a small Shortcut that saves your backup to iCloud Drive and puts predicted periods in your calendar. A web app can\'t do either on its own.',
       body: steps([
-        'Tap <b>Get Petal Sync</b> below.',
-        'In Shortcuts, tap <b>Add Shortcut</b>. Keep the name <b>Petal Sync</b>.',
-        'Come back to Petal.',
+        'Tap <b>Get Orbit Sync</b> below.',
+        'In Shortcuts, tap <b>Add Shortcut</b>. Keep the name <b>Orbit Sync</b>.',
+        'Come back to Orbit.',
       ]),
-      foot: `<a class="btn block" href="${SHORTCUT_URL}" target="_blank" rel="noopener">Get Petal Sync</a>` +
+      foot: `<a class="btn block" href="${SHORTCUT_URL}" target="_blank" rel="noopener">Get Orbit Sync</a>` +
         '<button class="btn o block" data-act="next">I added it</button>',
     };
     case 'allowDelete': return {
-      icon: 'gear', title: 'Let Petal Sync update your calendar',
-      lead: 'Each sync replaces Petal\'s predicted events. Without this setting, iPhone asks you to confirm every deletion.',
+      icon: 'gear', title: 'Let Orbit Sync update your calendar',
+      lead: 'Each sync replaces Orbit\'s predicted events. Without this setting, iPhone asks you to confirm every deletion.',
       body: steps([
         'Open the <b>Settings</b> app.',
         'Go to <b>Apps</b> › <b>Shortcuts</b> › <b>Advanced</b>.',
         'Turn on <b>Allow Deleting Without Confirmation</b>.',
-      ]) + `<p class="ob-note">Petal Sync only removes events named <b>${esc(s.eventName)}</b>, from today on.</p>`,
+      ]) + `<p class="ob-note">Orbit Sync only removes events named <b>${esc(s.eventName)}</b>, from today on.</p>`,
       foot: '<button class="btn block" data-act="next">Done, it\'s on</button>',
     };
     case 'testSync': { const done = testDone(ctx); return {
       icon: 'sync', title: 'Run a test sync',
-      lead: 'Petal opens Shortcuts and Petal Sync runs once. The first time, iPhone asks for permission.',
+      lead: 'Orbit opens Shortcuts and Orbit Sync runs once. The first time, iPhone asks for permission.',
       body: steps([
-        'Tap <b>Always Allow</b> each time Petal Sync asks, for Calendar and for saving to iCloud Drive.',
+        'Tap <b>Always Allow</b> each time Orbit Sync asks, for Calendar and for saving to iCloud Drive.',
         'Wait for the <b>Synced ✓</b> notification.',
-        'Come back to Petal.',
+        'Come back to Orbit.',
       ]) + (done
-        ? '<div class="card ob-card"><h3>Did you see “Synced ✓”?</h3><p>If iPhone asked to confirm deleting events, turn on Allow Deleting Without Confirmation and run it again. If nothing happened, check the Shortcut is named exactly <b>Petal Sync</b>.</p></div>'
+        ? '<div class="card ob-card"><h3>Did you see “Synced ✓”?</h3><p>If iPhone asked to confirm deleting events, turn on Allow Deleting Without Confirmation and run it again. If nothing happened, check the Shortcut is named exactly <b>Orbit Sync</b>.</p></div>'
         : ''),
       foot: done
         ? '<button class="btn block" data-act="worked">It worked</button><button class="btn o block" data-act="test">Run it again</button>'
@@ -167,9 +167,9 @@ function stepView(o, ctx) {
     default: { // done
       const auto = syncModeOf(ctx.state) === 'shortcut';
       return {
-        icon: 'check', title: shortcutFlow ? 'Petal Sync is set up' : 'You\'re all set',
+        icon: 'check', title: shortcutFlow ? 'Orbit Sync is set up' : 'You\'re all set',
         lead: auto
-          ? 'Predicted periods are in your calendar, and Petal backs up to iCloud Drive each time you log a period.'
+          ? 'Predicted periods are in your calendar, and Orbit backs up to iCloud Drive each time you log a period.'
           : 'Log your period from Today. Now and then, export a backup from Settings and keep it somewhere safe, like iCloud Drive.',
         body: '',
         foot: `<button class="btn block" data-act="finish">${shortcutFlow ? 'Back to Settings' : 'Go to Today'}</button>`,
@@ -264,7 +264,7 @@ function handlers(o, ctx, root) {
       go();
     },
     skipHistory: () => { draft.history = []; go(); },
-    open: (b) => runRestore(ctx, root, b, { // the mode step that follows offers Petal Sync again
+    open: (b) => runRestore(ctx, root, b, { // the mode step that follows offers Orbit Sync again
       onRestored: (r) => { toast(`Restored ${yearsText(r.years)}.`); go(); },
     }),
     chooseShortcut: () => {
@@ -294,7 +294,7 @@ function handlers(o, ctx, root) {
     worked: async () => {
       const p = nextParams(o);
       ctx.navigate('onboarding', p);
-      if (syncModeOf(ctx.state) !== 'shortcut') await ctx.commit(setSyncMode(ctx.state, 'shortcut'), 'settings');
+      if (syncModeOf(ctx.state) !== 'shortcut' || shortcutOutdated(ctx.state)) await ctx.commit(setSyncMode(ctx.state, 'shortcut'), 'settings');
     },
     calendar: async () => {
       let state = ctx.state;

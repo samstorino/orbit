@@ -2,6 +2,7 @@
 // service worker, never loaded in production (app.js imports this file only on localhost).
 import { addDays } from '../core/dates.js';
 import { defaultState } from '../store/db.js';
+import { SHORTCUT_VERSION } from '../version.js';
 
 export const SEEDS = ['on_track', 'period', 'due', 'late', 'very_late', 'long_gap', 'no_prediction', 'paused', 'awaiting',
   'no_data', 'stale', 'manual_stale', 'trim'];
@@ -23,6 +24,7 @@ export function seedState(name, todayIso, now = new Date()) {
   const hoursAgo = (h) => new Date(now.getTime() - h * 3600000).toISOString();
   state.sync = { lastSentAt: hoursAgo(20), lastChangeAt: hoursAgo(2) };
   state.settings.syncMode = 'shortcut';
+  state.settings.shortcutVersion = SHORTCUT_VERSION;
   const T = (n) => addDays(todayIso, n);
 
   switch (name) {

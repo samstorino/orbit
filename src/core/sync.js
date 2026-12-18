@@ -3,7 +3,7 @@ import { fromDay, toDay } from './dates.js';
 import { buildPeriods } from './periods.js';
 import { SHORTCUT_VERSION } from '../version.js';
 
-const URL_PREFIX = 'shortcuts://run-shortcut?name=Petal%20Sync&input=text&text=';
+const URL_PREFIX = 'shortcuts://run-shortcut?name=Orbit%20Sync&input=text&text=';
 export const URL_CAP = 46080;
 
 // ---------- pure sync decisions (Task 10) ----------
@@ -15,7 +15,7 @@ export const shouldSync = (change) => SYNC_CHANGES.has(change);
 
 export const STALE_MS = 7 * 86400000;
 
-// The Petal Sync Shortcut is optional: 'manual' (the default until Shortcut setup completes)
+// The Orbit Sync Shortcut is optional: 'manual' (the default until Shortcut setup completes)
 // never opens sync links; the user exports backup files instead.
 export const syncModeOf = (state) => (state?.settings?.syncMode === 'shortcut' ? 'shortcut' : 'manual');
 
@@ -48,7 +48,7 @@ export function staleBackup(sync = {}, mode = 'shortcut', { now = Date.now(), ha
 //   'send'
 // There is deliberately no "fewer periods than last time" guard: a wipe loses that counter too,
 // and deliberate edits (spotting retag, deleting periods) must sync normally.
-// forceShortcut: the Petal Sync setup's test sync, sent before the user confirms "It worked" (the
+// forceShortcut: the Orbit Sync setup's test sync, sent before the user confirms "It worked" (the
 // mode only becomes 'shortcut' then). It applies to an explicit backupNow only.
 export function syncGate({ change, mode, hasKey, protection = null, forceShortcut = false }) {
   if (!shouldSync(change)) return 'skip';
@@ -66,14 +66,14 @@ export function trimNotice(sync = {}) {
   return years.length ? { mode: 'trimmed', years } : null;
 }
 
-// Petal Sync deletes only events starting today or later, then adds the payload's events. Once
+// Orbit Sync deletes only events starting today or later, then adds the payload's events. Once
 // upcoming[0]'s window has begun (due, late, very_late), it is a rolling estimate that moves forward
 // each day, so re-sending it can stack a moved copy on the event sent earlier. That only happens
 // while the earlier event survives, i.e. starts before today ('kept', see firstEvent).
-//   due:              upcoming[0] is omitted only when the earlier event is kept; otherwise Petal
+//   due:              upcoming[0] is omitted only when the earlier event is kept; otherwise Orbit
 //                     Sync deletes that event and the rolled estimate replaces it.
 //   late, very_late:  upcoming[0] is never re-sent (it would move daily, §2.6). If the earlier event
-//                     starts today or later ('pending'), Petal Sync is about to delete it, so
+//                     starts today or later ('pending'), Orbit Sync is about to delete it, so
 //                     buildCalendar re-sends that same event unchanged: it can't stack, and once its
 //                     start passes it stays for the rest of the late window.
 // Predict gives at most 3 periods.
@@ -90,7 +90,7 @@ export function calendarEvents(prediction, horizon, kept = false) {
 
 // state.sync.calendarFirst = { start, end, cycle }: the first event of the current cycle's period
 // that was sent (ISO dates) and the period start it was predicted from (cycle ISO).
-// → 'kept' (starts before today: Petal Sync leaves it), 'pending' (starts today or later: Petal
+// → 'kept' (starts before today: Orbit Sync leaves it), 'pending' (starts today or later: Orbit
 // Sync deletes it on this sync), or null (none for this cycle).
 export function firstEvent(sync = {}, cycleIso, todayIso) {
   const f = sync.calendarFirst;

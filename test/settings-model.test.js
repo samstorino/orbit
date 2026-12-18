@@ -3,8 +3,9 @@ import assert from 'node:assert/strict';
 import {
   ALERTS, HORIZONS, syncModeOf, editSetting, setSyncMode, validatePassword,
   migrateProtection, setProtection, turnOffText, copyablePassword, protectionOf, backupFoot, TURN_OFF_TEXT,
-  activeFactor, startFactor, needsFirstSyncConfirm, endFactor, factorSummary, backupStatus, exportFileName, yearsText,
+  shortcutOutdated, activeFactor, startFactor, needsFirstSyncConfirm, endFactor, factorSummary, backupStatus, exportFileName, yearsText,
 } from '../src/ui/settings-model.js';
+import { SHORTCUT_VERSION } from '../src/version.js';
 
 const base = () => ({
   v: 1, days: {}, answers: {},
@@ -27,6 +28,19 @@ test('sync mode defaults to manual until set to shortcut', () => {
   assert.equal(s.settings.syncMode, 'shortcut');
   assert.equal(setSyncMode(s, 'manual').settings.syncMode, 'manual');
   assert.throws(() => setSyncMode(s, 'x'));
+});
+
+test('finishing the Shortcut setup records its version; older or unrecorded setups are outdated', () => {
+  const s = setSyncMode(base(), 'shortcut');
+  assert.equal(s.settings.shortcutVersion, SHORTCUT_VERSION);
+  assert.equal(shortcutOutdated(s), false);
+  // Set up before v2 (Petal Sync): no version recorded.
+  const old = { ...base(), settings: { ...base().settings, syncMode: 'shortcut' } };
+  assert.equal(shortcutOutdated(old), true);
+  assert.equal(shortcutOutdated({ ...old, settings: { ...old.settings, shortcutVersion: 1 } }), true);
+  assert.equal(shortcutOutdated(setSyncMode(old, 'shortcut')), false, 'running the setup again clears it');
+  assert.equal(shortcutOutdated(base()), false, 'manual mode never asks');
+  assert.equal(shortcutOutdated(setSyncMode(old, 'manual')), false);
 });
 
 test('event name: trimmed, required, at most 40 characters; a calendar change', () => {
@@ -155,7 +169,7 @@ test('first Shortcut sync from this phone needs a confirm (it overwrites the iCl
 });
 
 test('export file name and year ranges', () => {
-  assert.equal(exportFileName('2026-12-17'), 'petal-backup-2026-12-17.enc');
+  assert.equal(exportFileName('2026-12-17'), 'orbit-backup-2026-12-17.enc');
   assert.equal(yearsText([2014]), '2014');
   assert.equal(yearsText([2014, 2015, 2016]), '2014–2016');
   assert.equal(yearsText([2014, 2016]), '2014, 2016');
@@ -194,14 +208,14 @@ test('setProtection: password | none only', () => {
 });
 
 test('backup footer: says whether files are protected and how to view history elsewhere', () => {
-  const tail = 'Backup files open only in Petal. To view your history elsewhere, export a spreadsheet. ' +
-    'Removing Petal from your Home Screen deletes its data on this phone. Back up first.';
+  const tail = 'Backup files open only in Orbit. To view your history elsewhere, export a spreadsheet. ' +
+    'Removing Orbit from your Home Screen deletes its data on this phone. Back up first.';
   assert.equal(backupFoot(setProtection(base(), 'password')), `Backup files are encrypted with your backup password. Save them to Files or iCloud Drive. ${tail}`);
   assert.equal(backupFoot(setProtection(base(), 'none')), `Backup files aren't password-protected. Save them to Files or iCloud Drive. ${tail}`);
   assert.equal(backupFoot(base()), `Save backup files to Files or iCloud Drive. ${tail}`);
   const sc = setSyncMode(setProtection(base(), 'none'), 'shortcut');
-  assert.equal(backupFoot(sc), `Petal Sync keeps one copy in iCloud Drive › Shortcuts › Petal › backup.enc, without a password, each time you log a period. ${tail}`);
-  assert.match(backupFoot(setProtection(sc, 'password')), /^Petal Sync keeps one encrypted copy in iCloud Drive/);
+  assert.equal(backupFoot(sc), `Orbit Sync keeps one copy in iCloud Drive › Shortcuts › Orbit › backup.enc, without a password, each time you log a period. ${tail}`);
+  assert.match(backupFoot(setProtection(sc, 'password')), /^Orbit Sync keeps one encrypted copy in iCloud Drive/);
   assert.equal(TURN_OFF_TEXT, "Future backups won't be password-protected. Existing backup files keep their password.");
 });
 

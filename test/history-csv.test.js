@@ -49,7 +49,7 @@ test('csv: never includes anything but the five columns (no key, settings or syn
 });
 
 test('csv file name', () => {
-  assert.equal(csvFileName('2026-12-17'), 'petal-history-2026-12-17.csv');
+  assert.equal(csvFileName('2026-12-17'), 'orbit-history-2026-12-17.csv');
 });
 
 test('csv: cells that a spreadsheet would run as a formula get a leading apostrophe', () => {

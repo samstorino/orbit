@@ -1,12 +1,12 @@
 #!/usr/bin/env python3
-"""Build and sign the "Petal Sync" Apple Shortcut.
+"""Build and sign the "Orbit Sync" Apple Shortcut.
 
 Usage: python3 shortcut/build_shortcut.py
 
 Reads SHORTCUT_VERSION from src/version.js, writes an unsigned binary plist,
 lints it with plutil, checks the action sequence, signs it with
 `shortcuts sign --mode anyone`, and deletes the unsigned file.
-Output: shortcut/Petal Sync.shortcut (the file name sets the Shortcut's name).
+Output: shortcut/Orbit Sync.shortcut (the file name sets the Shortcut's name).
 
 Payload (text Shortcut Input, JSON):
   {v: 1, sv: int, backup?: str,
@@ -21,12 +21,12 @@ import uuid
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(HERE)
-OUTPUT = os.path.join(HERE, "Petal Sync.shortcut")
-UNSIGNED = os.path.join(HERE, "Petal Sync.unsigned.shortcut")
+OUTPUT = os.path.join(HERE, "Orbit Sync.shortcut")
+UNSIGNED = os.path.join(HERE, "Orbit Sync.unsigned.shortcut")
 
 # Relative to iCloud Drive/Shortcuts/. One backup file only: every attempt at a second copy
 # (rotation via Get File, rounds 3-4; a/b slots, round 5) failed on device.
-BACKUP_PATH = "/Petal/backup.enc"
+BACKUP_PATH = "/Orbit/backup.enc"
 
 # Values the app may send in calendar.alert -> days before the event's first day. The alert
 # fires at ALERT_TIME on that day (a preset "1 day before" on an all-day event fires at
@@ -220,7 +220,7 @@ def alert_branches(alert_ref, name_ref, start_ref, end_ref, alert_time_ref, rema
 
 
 def notification(body):
-    return action("notification", {"WFNotificationActionTitle": "Petal Sync",
+    return action("notification", {"WFNotificationActionTitle": "Orbit Sync",
                                    "WFNotificationActionBody": body})
 
 
@@ -290,7 +290,7 @@ def build_actions(version):
     too_old = If(coerced(output_ref(sv), NUMBER), GREATER_THAN, WFNumberValue=str(version))
     actions += [
         too_old.start,
-        notification("Update Petal Sync: open the app's Settings"),
+        notification("Update Orbit Sync: open the app's Settings"),
         too_old.otherwise(),
         notification(text(f"Synced ✓ v{version} · ", output_ref(count, "Count"), " events")),
         too_old.end(),
@@ -404,7 +404,7 @@ def check(path, version):
     expect(save == {"WFInput": attachment({"Type": "ActionOutput", "OutputUUID": uuid_of["Backup"],
                                            "OutputName": "Backup"}),
                     "WFAskWhereToSave": False, "WFFileDestinationPath": BACKUP_PATH,
-                    "WFSaveFileOverwrite": True}, "backup text saved to /Petal/backup.enc, overwrite, no ask")
+                    "WFSaveFileOverwrite": True}, "backup text saved to /Orbit/backup.enc, overwrite, no ask")
     expect(ids[k - 1] == "conditional" and has_if["WFControlFlowMode"] == 0
            and has_if["WFCondition"] == HAS_ANY_VALUE
            and has_if["WFInput"]["Variable"]["Value"]["OutputUUID"] == uuid_of["Backup"]
@@ -454,7 +454,7 @@ def check(path, version):
            "events are added inside the repeat")
 
     notes = [p["WFNotificationActionBody"] for i, p in acts if i == "notification"]
-    expect(notes[0] == "Update Petal Sync: open the app's Settings", "update notification")
+    expect(notes[0] == "Update Orbit Sync: open the app's Settings", "update notification")
     synced = notes[1]["Value"]
     expect(synced["string"] == f"Synced ✓ v{version} · {OBJ} events", "synced notification text")
     offset = synced["string"].index(OBJ)

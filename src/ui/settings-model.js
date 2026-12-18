@@ -4,6 +4,7 @@ import { toDay } from '../core/dates.js';
 import { trimNotice, syncModeOf } from '../core/sync.js';
 import { protectionOf } from '../core/backup.js';
 import { fmtShort } from './format.js';
+import { SHORTCUT_VERSION } from '../version.js';
 
 // The Shortcut maps exactly these strings to a 9 AM alert (shortcut/README.md).
 export const ALERTS = ['None', 'At time of event', '1 day before', '2 days before', '1 week before'];
@@ -18,7 +19,7 @@ const FACTOR_TYPES = new Set(FACTORS.map((f) => f.type));
 const ISO = /^\d{4}-\d{2}-\d{2}$/;
 const MIN_PASSWORD = 8;
 
-// 'shortcut' only after the Petal Sync setup finished; anything else is manual (export files).
+// 'shortcut' only after the Orbit Sync setup finished; anything else is manual (export files).
 export { syncModeOf };
 
 const withSettings = (state, patch) => {
@@ -27,11 +28,11 @@ const withSettings = (state, patch) => {
   return { ...state, settings };
 };
 
-// The first Petal Sync from this phone overwrites whatever backup.enc is in iCloud, so it needs an
+// The first Orbit Sync from this phone overwrites whatever backup.enc is in iCloud, so it needs an
 // explicit confirm. Not needed once this phone has sent, or when its data was restored from that
 // very file (backup.enc); an exported file may be older than the iCloud copy.
 export const needsFirstSyncConfirm = (state) => !state?.sync?.lastSentAt && !state?.sync?.restoredFromICloud;
-export const FIRST_SYNC_WARNING = "This will replace any existing Petal backup in iCloud with what's on this phone.";
+export const FIRST_SYNC_WARNING = "This will replace any existing Orbit backup in iCloud with what's on this phone.";
 
 // Applied to state loaded from storage or a backup: older builds allowed up to 6 periods ahead.
 // Returns the same object when nothing needs fixing.
@@ -44,7 +45,7 @@ export function normalizeLoaded(state) {
 // ---------- backup protection ----------
 
 // settings.backupProtection: 'password' | 'none'; unset = not decided, asked at the first backup
-// (first Export or the Petal Sync setup's test sync).
+// (first Export or the Orbit Sync setup's test sync).
 export { protectionOf };
 
 export function setProtection(state, choice) {
@@ -67,26 +68,32 @@ export const turnOffText = (state) => (syncModeOf(state) === 'shortcut' ? `${TUR
 export const copyablePassword = (password, confirm) => validatePassword(password, confirm).value ?? null;
 
 // iOS deletes a Home Screen web app's storage along with the icon.
-export const REMOVAL_WARNING = 'Removing Petal from your Home Screen deletes its data on this phone. Back up first.';
-const VIEW_ELSEWHERE = 'Backup files open only in Petal. To view your history elsewhere, export a spreadsheet.';
+export const REMOVAL_WARNING = 'Removing Orbit from your Home Screen deletes its data on this phone. Back up first.';
+const VIEW_ELSEWHERE = 'Backup files open only in Orbit. To view your history elsewhere, export a spreadsheet.';
 
 export function backupFoot(state) {
   const p = protectionOf(state);
   let head;
   if (syncModeOf(state) === 'shortcut') {
     head = p === 'none'
-      ? 'Petal Sync keeps one copy in iCloud Drive › Shortcuts › Petal › backup.enc, without a password, each time you log a period.'
-      : 'Petal Sync keeps one encrypted copy in iCloud Drive › Shortcuts › Petal › backup.enc each time you log a period.';
+      ? 'Orbit Sync keeps one copy in iCloud Drive › Shortcuts › Orbit › backup.enc, without a password, each time you log a period.'
+      : 'Orbit Sync keeps one encrypted copy in iCloud Drive › Shortcuts › Orbit › backup.enc each time you log a period.';
   } else if (p === 'password') head = 'Backup files are encrypted with your backup password. Save them to Files or iCloud Drive.';
   else if (p === 'none') head = "Backup files aren't password-protected. Save them to Files or iCloud Drive.";
   else head = 'Save backup files to Files or iCloud Drive.';
   return `${head} ${VIEW_ELSEWHERE} ${REMOVAL_WARNING}`;
 }
 
+// Finishing the Shortcut setup records the Shortcut version it installed (settings.shortcutVersion).
 export function setSyncMode(state, mode) {
   if (mode !== 'shortcut' && mode !== 'manual') throw new Error(`unknown sync mode ${mode}`);
-  return withSettings(state, { syncMode: mode });
+  return withSettings(state, mode === 'shortcut' ? { syncMode: mode, shortcutVersion: SHORTCUT_VERSION } : { syncMode: mode });
 }
+
+// Shortcut mode set up with an older Shortcut than this build sends to. Setups before v2 recorded no
+// version: they installed v1, "Petal Sync", which the app no longer opens (it now calls Orbit Sync).
+export const shortcutOutdated = (state) =>
+  syncModeOf(state) === 'shortcut' && (state?.settings?.shortcutVersion ?? 1) < SHORTCUT_VERSION;
 
 // Optional whole number in [min, max]; '' clears.
 function optionalInt(raw, min, max, msg) {
@@ -236,4 +243,4 @@ export function backupStatus(state) {
   };
 }
 
-export const exportFileName = (todayIso) => `petal-backup-${todayIso}.enc`;
+export const exportFileName = (todayIso) => `orbit-backup-${todayIso}.enc`;

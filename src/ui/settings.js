@@ -13,8 +13,8 @@ import {
   exportFlow, verifySheet, restoreSheet, passwordSheet, confirmFirstSync, togglePasswordSheet, csvFlow,
 } from './backup-sheets.js';
 
-export const SHORTCUT_URL = 'shortcut/Petal%20Sync.shortcut';
-export const DEFAULT_CALENDAR_HELP = 'Petal Sync adds events to your default calendar. To choose it, open the Settings app, ' +
+export const SHORTCUT_URL = 'shortcut/Orbit%20Sync.shortcut';
+export const DEFAULT_CALENDAR_HELP = 'Orbit Sync adds events to your default calendar. To choose it, open the Settings app, ' +
   'then Apps › Calendar › Default Calendar (on iOS 17: Settings › Calendar › Default Calendar).';
 
 const chev = `<span class="chev">${icon('chev', 18)}</span>`;
@@ -37,8 +37,8 @@ function draw(ctx) {
   const backup = shortcut
     ? `<div class="r">${ico('cloud', '#1a73e8')}<span class="tx">${b.title}<span class="sub2">${esc(b.detail)}</span></span><span class="v okv">On</span></div>` +
       protectRow + link('backupNow', 'Back up now') + link('verify', 'Verify backup…') +
-      `<div class="r"><span class="tx">Petal Sync Shortcut</span><span class="v">v${SHORTCUT_VERSION}</span></div>` +
-      `<a class="r" href="${SHORTCUT_URL}" target="_blank" rel="noopener"><span class="a">Install or update Petal Sync</span></a>`
+      `<div class="r"><span class="tx">Orbit Sync Shortcut</span><span class="v">v${SHORTCUT_VERSION}</span></div>` +
+      `<a class="r" href="${SHORTCUT_URL}" target="_blank" rel="noopener"><span class="a">Install or update Orbit Sync</span></a>`
     : `<div class="r">${ico('share', 'var(--teal)')}<span class="tx">${b.title}<span class="sub2">${esc(b.detail)}</span></span></div>` +
       protectRow + link('export', 'Export backup file') + link('verify', 'Verify backup…');
 
@@ -49,7 +49,7 @@ function draw(ctx) {
       '<div class="gf">Predicted periods only, as all-day events. They show as Busy.</div>'
     : `<div class="gh">Calendar &amp; automatic backup</div><div class="grp">` +
       `<button class="r" data-act="setup">${ico('cal', 'var(--pink)')}<span class="tx">Set up calendar &amp; automatic backup` +
-      `<span class="sub2">Uses the free Petal Sync Shortcut</span></span>${chev}</button></div>` +
+      `<span class="sub2">Uses the free Orbit Sync Shortcut</span></span>${chev}</button></div>` +
       '<div class="gf">Puts predicted periods in your calendar and saves a backup to iCloud Drive each time you log a period.</div>';
 
   const factors = FACTORS.map((f) => {
@@ -67,12 +67,12 @@ ${calendar}
 ${row('typicalLength', 'Usual cycle length', s.typicalLength ? `${s.typicalLength} days` : 'Not set')}
 ${row('typicalPeriodLength', 'Usual period length', s.typicalPeriodLength ? `${s.typicalPeriodLength} days` : 'Not set')}
 ${row('birthYear', 'Birth year', s.birthYear ? String(s.birthYear) : 'Not set')}</div>
-<div class="gf">All optional. They tune predictions until Petal has a few cycles of your own.</div>
+<div class="gf">All optional. They tune predictions until Orbit has a few cycles of your own.</div>
 <div class="gh">Cycle factors</div><div class="grp">${factors}</div>
 <div class="gf">Factors pause predictions and fertile days while they apply.</div>
 <div class="gh">Your data</div><div class="grp">
 ${shortcut ? link('export', 'Export backup file') : ''}${link('restore', 'Restore from backup…')}${passwordOn ? link('password', 'Change backup password…') : ''}${link('csv', 'Export as spreadsheet (CSV)')}</div>
-<div class="gf">Estimates only. Don't use Petal to prevent pregnancy. Petal v${esc(ctx.version)}</div></div>`;
+<div class="gf">Estimates only. Don't use Orbit to prevent pregnancy. Orbit v${esc(ctx.version)}</div></div>`;
 }
 
 // ---------- edit sheets ----------
@@ -156,7 +156,7 @@ function factorSheet(ctx, type) {
 function manualSheet(ctx) {
   openSheet({
     title: 'Use manual backups?',
-    body: '<p>Petal stops opening Petal Sync. Your calendar and iCloud backup stop updating; back up by exporting a file from Settings instead.</p>' +
+    body: '<p>Orbit stops opening Orbit Sync. Your calendar and iCloud backup stop updating; back up by exporting a file from Settings instead.</p>' +
       "<p>Events already in your calendar stay there. Delete them in Calendar if you don't want them.</p>" +
       '<button class="btn block" data-act="yes">Use manual backups</button><button class="btn o block" data-act="no">Cancel</button>',
     onAction: async (act, _b, { close }) => {

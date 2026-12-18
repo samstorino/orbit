@@ -6,6 +6,7 @@ import { homeModel } from './home-model.js';
 import { retagAsSpotting } from './model.js';
 import { esc, icon, openSheet, pickDate, toast } from './dom.js';
 import { historySheet } from './history-form.js';
+import { startShortcutSetup } from './onboarding-model.js';
 
 const DISMISS_KEY = 'petal.dismissed';
 const loadDismissed = () => {
@@ -99,6 +100,7 @@ function handlers(ctx, rerender) {
     settings: () => ctx.navigate('settings'),
     onboarding: () => ctx.navigate('onboarding'),
     backup: () => ctx.sync(),
+    updateShortcut: () => startShortcutSetup(ctx.navigate),
     export: () => ctx.action('export'),
     openLog: () => ctx.navigate('log', { date: ctx.todayIso }),
     addHistory: () => historySheet(ctx),

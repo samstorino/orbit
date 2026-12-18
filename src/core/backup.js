@@ -42,7 +42,7 @@ export async function newKeyMaterial(password, iterations = DEFAULT_ITERATIONS) 
 }
 
 // Backups gzip before encrypting; CompressionStream arrived in iOS 16.4. Callers check this before
-// any backup, export, restore or Petal Sync setup and show UNSUPPORTED_TEXT instead of failing.
+// any backup, export, restore or Orbit Sync setup and show UNSUPPORTED_TEXT instead of failing.
 export const backupsSupported = (g = globalThis) =>
   typeof g.CompressionStream === 'function' && typeof g.DecompressionStream === 'function';
 export const UNSUPPORTED_TEXT = 'Backups need iOS 16.4 or later.';
@@ -55,7 +55,7 @@ async function pipe(bytes, stream) {
 const gzipState = (state) => pipe(new TextEncoder().encode(JSON.stringify(state)), new CompressionStream('gzip'));
 
 // Backup protection, state.settings.backupProtection: 'password' (CT1, encrypted with the stored key)
-// or 'none' (CT0, compressed only). null = not decided yet: Petal asks at the first backup.
+// or 'none' (CT0, compressed only). null = not decided yet: Orbit asks at the first backup.
 export const protectionOf = (state) => {
   const p = state?.settings?.backupProtection;
   return p === 'password' || p === 'none' ? p : null;

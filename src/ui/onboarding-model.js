@@ -190,7 +190,7 @@ export function applyPeriodStarts(days, isos, { periodLen, todayIso } = {}) {
   return out;
 }
 
-// ---------- Petal Sync test step ----------
+// ---------- Orbit Sync test step ----------
 
 // "It worked" is offered once a test sync was actually sent: in memory (testRan, set only after a
 // sent sync), or, when iOS reloaded the app on the way back from Shortcuts, a lastSentAt newer than
@@ -205,7 +205,7 @@ export function testSyncDone({ testRan = false, lastSentAt, setupStartedAt } = {
 const BEFORE_WORKED = new Set(['restoreOffer', 'shortcut', 'allowDelete', 'testSync']);
 export const resetsTestOnBack = (step) => BEFORE_WORKED.has(step);
 
-// When this Petal Sync setup started (the Install step showed). Kept in localStorage, not memory:
+// When this Orbit Sync setup started (the Install step showed). Kept in localStorage, not memory:
 // iOS may reload the app on the way back from Shortcuts, and "It worked" must still be offered when
 // a sync went out after this moment (testSyncDone). Every way into the setup calls
 // startShortcutSetup(), which clears it, so a stale start from an abandoned run never counts.
