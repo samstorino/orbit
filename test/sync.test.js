@@ -89,9 +89,16 @@ test('horizon defaults to 3 when unset', async () => {
   assert.equal(p.calendar.events.length, 3);
 });
 
-test('late: upcoming[0] is not sent', async () => {
+// Release QA I3 + M8 ruling: while overdue only the overdue period is synced (its start is fixed
+// for the cycle, so sending it can't stack); later periods are left out until a new period.
+test('late: only the overdue event is sent, and only while the phone does not keep one', async () => {
   const p = decode((await buildSyncLink(mkState(), km, { ...prediction(3), status: 'late' })).url);
-  assert.deepEqual(p.calendar.events.map((e) => e.start), ['2027-01-17', '2027-02-14']);
+  assert.deepEqual(p.calendar.events.map((e) => e.start), ['2026-12-20']);
+  const days = { '2026-11-22': { flow: 'medium', symptoms: [], moods: [] } };
+  const kept = { ...mkState(days), sync: { calendarFirst: { start: '2026-12-20', end: '2026-12-24', cycle: '2026-11-22' } } };
+  const r = await buildSyncLink(kept, km, { ...prediction(3), status: 'late' }, { todayIso: '2026-12-28' });
+  assert.deepEqual(decode(r.url).calendar.events, []);
+  assert.deepEqual(r.calendarFirst, kept.sync.calendarFirst);
 });
 
 test('empty upcoming gives events: []', async () => {
@@ -147,8 +154,7 @@ test('late: an earlier event that starts today or later is re-sent unchanged (ne
   const s = { ...mkState(days), sync: { calendarFirst: { start: '2026-12-28', end: '2027-01-01', cycle: '2026-11-24' } } };
   const late = { ...prediction(3), status: 'late' };
   const r = await buildSyncLink(s, km, late, { todayIso: '2026-12-28' });
-  assert.deepEqual(decode(r.url).calendar.events[0], { start: '2026-12-28', end: '2027-01-01' });
-  assert.equal(decode(r.url).calendar.events.length, 3, 'pinned event + upcoming[1..], within the horizon');
+  assert.deepEqual(decode(r.url).calendar.events, [{ start: '2026-12-28', end: '2027-01-01' }], 'pinned event only (overdue: no later periods)');
   assert.deepEqual(r.calendarFirst, s.sync.calendarFirst);
   // Once it starts before today Orbit Sync keeps it: nothing for this cycle is sent again.
   const r2 = await buildSyncLink(s, km, late, { todayIso: '2026-12-29' });

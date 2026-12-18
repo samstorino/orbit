@@ -137,8 +137,11 @@ test('calendarEvents: horizon above 3 is capped at 3', () => {
   assert.equal(calendarEvents({ status: 'on_track', upcoming: up(5) }, 6).length, 3);
 });
 
-test('calendarEvents: while late, upcoming[0] is omitted', () => {
-  assert.deepEqual(calendarEvents({ status: 'late', upcoming: up(3) }, 3).map((u) => u.start), [128, 156]);
+test('calendarEvents: while overdue only upcoming[0] is sent, and not once the phone keeps it', () => {
+  assert.deepEqual(calendarEvents({ status: 'late', upcoming: up(3) }, 3).map((u) => u.start), [100]);
+  assert.deepEqual(calendarEvents({ status: 'late', upcoming: up(3) }, 3, true), []);
+  assert.deepEqual(calendarEvents({ status: 'due', overdue: true, upcoming: up(3) }, 3).map((u) => u.start), [100]);
+  assert.deepEqual(calendarEvents({ status: 'due', overdue: true, upcoming: up(3) }, 3, true), []);
   assert.deepEqual(calendarEvents({ status: 'very_late', upcoming: [] }, 3), []);
   assert.deepEqual(calendarEvents({ status: 'paused' }, 3), []);
 });

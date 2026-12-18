@@ -133,11 +133,14 @@ test('§5 #9: highly variable history', () => {
   assert.ok(ids(p).includes('variable'));
 });
 
-test('§5 #10: late rolls the next start forward', () => {
+// Release QA I2/I3 ruling overrides §5 #10's rolled start (33) and its later periods: the most
+// likely start stays at due (28); the range is the conditional one, from today; later cycles hide.
+test('§5 #10: late keeps the fixed start, shows the conditional range from today, hides later cycles', () => {
   const { p, last } = scenario(H4, 33);
   assert.equal(p.status, 'late');
   assert.equal(p.lateBy, 5);
-  assert.deepEqual(rel(p, last), [[33, 33, 34], [62, 59, 64], [90, 86, 94]]);
+  assert.deepEqual(rel(p, last), [[28, 33, 34]]);
+  assert.equal(p.overdue, true);
   assert.equal(p.fertility, null);
   assert.equal(p.phase, null);
 });
@@ -203,12 +206,16 @@ test('§5 #18: stated typical length sets the prior', () => {
   assert.deepEqual(rel(b.p, b.last)[0], [32, 25, 39]);
 });
 
-test('§5 #19: conditioning on today moves the next start', () => {
+// Release QA I2 ruling overrides §5 #19 (conditional start 32 [28–36]): "Most likely" is the
+// unconditional start, fixed for the cycle (29), and the range [22, 35] is clipped to today (28).
+test('§5 #19: the most likely start stays at due; the range is clipped to today', () => {
   const { p, last } = scenario([28], 28);
   close(p._m, 28.57, 'm');
   assert.equal(p.typicalCycle, 29);
   assert.equal(p.status, 'on_track');
-  assert.deepEqual(rel(p, last)[0], [32, 28, 36]);
+  assert.deepEqual(p.rangeDays, [22, 35]);
+  assert.deepEqual(rel(p, last)[0], [29, 28, 35]);
+  for (let d = 1; d < 29; d++) assert.equal(scenario([28], d).p.upcoming[0].start - last, 29, `d ${d}`);
 });
 
 test('§5 #20: variable history at 47', () => {
@@ -272,9 +279,11 @@ test('no periods → no_data', () => {
 
 test('(e) period length estimate', () => {
   const periods = [
-    { start: 100, end: 103 }, // 4
-    { start: 128, end: 132 }, // 5
-    { start: 156, end: 159 }, // 4
+    // Ended periods (release QA C1/I1: only ended periods, or runs that reached the usual length,
+    // are samples).
+    { start: 100, end: 103, closed: true }, // 4
+    { start: 128, end: 132, closed: true }, // 5
+    { start: 156, end: 159, closed: true }, // 4
     { start: 184, end: 185 }, // in progress
   ];
   assert.equal(estimatePeriodLength(periods, 185), 4);
@@ -291,7 +300,7 @@ test('stated usual period length replaces the population prior, with the same we
   assert.equal(estimatePeriodLength([], 101, 14), 10);
   assert.equal(estimatePeriodLength([], 101, undefined), 5, 'unset keeps the population prior');
   // Logged periods pull it toward them over time: (2·7 + 4·3) / (2 + 4) = 4.33 → 4.
-  const logged = [100, 128, 156, 184].map((s) => ({ start: s, end: s + 2 })); // four 3-day periods
+  const logged = [100, 128, 156, 184].map((s) => ({ start: s, end: s + 2, closed: true })); // four ended 3-day periods
   assert.equal(estimatePeriodLength(logged, 200, 7), 4);
   // predict reads settings.typicalPeriodLength.
   assert.equal(predict([], BASE, {}, { typicalPeriodLength: 7 }).periodLen, 7);
@@ -349,13 +358,13 @@ test('bleeding 10+ days twice in 6 months raises the prolonged-bleeding nudge', 
 test('fix 1: deep late tail does not underflow (history #4 at d = 44)', () => {
   const { p, last } = scenario(H4, 44);
   assert.equal(p.status, 'late');
-  assert.equal(p.upcoming.length, 3);
-  assert.ok(p.upcoming[0].start >= last + 44);
-  const widths = p.upcoming.map((u) => u.latest - u.earliest);
-  assert.ok(widths[0] <= widths[1] && widths[1] <= widths[2], `widths ${widths}`);
+  assert.equal(p.upcoming.length, 1, 'late: only the overdue period (release QA I3)');
+  assert.equal(p.upcoming[0].earliest, last + 44);
+  assert.ok(p.upcoming[0].latest >= p.upcoming[0].earliest);
   const flat = scenario(Array(12).fill(28), 42);
   assert.equal(flat.p.status, 'late');
-  assert.equal(flat.p.upcoming.length, 3);
+  assert.equal(flat.p.upcoming.length, 1);
+  assert.ok(flat.p.upcoming[0].latest >= flat.last + 42);
 });
 
 const AWAITING = {
@@ -423,7 +432,7 @@ test('estimated (filled-in) periods are not period-length samples, so the stated
   const est = [100, 128, 156].map((s) => ({ start: s, end: s + 6, est: true })); // three 7-day fills
   assert.equal(estimatePeriodLength(est, 200), 5, 'population prior, not pulled to 7');
   assert.equal(estimatePeriodLength(est, 200, 7), 7);
-  const logged = [{ start: 184, end: 186 }]; // one real 3-day period: (2·7 + 3) / 3 = 5.67 → 6
+  const logged = [{ start: 184, end: 186, closed: true }]; // one real (ended) 3-day period: (2·7 + 3) / 3 = 5.67 → 6
   assert.equal(estimatePeriodLength([...est, ...logged], 200, 7), 6);
 });
 
@@ -455,11 +464,12 @@ test('upcoming cycles: no fertile window when the current one is hidden for the 
   assert.deepEqual(relFert(wide), [null, null, null]);
 });
 
-test('upcoming cycles: late hides only this cycle\'s ovulation; later cycles keep theirs', () => {
+// Release QA I3 ruling: while late, later cycles (and the window after the overdue period) hide.
+test('upcoming cycles: late hides every fertile window until a new period is logged', () => {
   const { p } = scenario(H4, 33);
   assert.equal(p.status, 'late');
   assert.equal(p.fertility, null);
-  assert.deepEqual(relFert(p), [[15, 10, 15, 6, 19], [15, 10, 15, 6, 19], [15, 10, 15, 6, 19]]);
+  assert.deepEqual(relFert(p), [null]);
 });
 
 test('no upcoming periods → no upcoming fertile windows (very_late, no_prediction, paused)', () => {

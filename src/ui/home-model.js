@@ -21,8 +21,10 @@ const ADD_HISTORY = 'addHistory';
 const FERTILE_NOTE = 'Teal dates are estimated fertile days, not birth control.';
 const FERTILE_KINDS = new Set(['fert', 'ov']);
 
-// The period view (berry circle, "Period ended" buttons) applies until the user ends the period.
-const inPeriod = (ctx) => ctx.prediction.phase === 'menstrual' && !ctx.currentClosed && ctx.prediction.status !== 'paused';
+// The period view (berry circle, "Period ended" buttons) applies while the period is in progress:
+// until the user ends it, or through its usual length + 2 days (predict.js periodState; release QA
+// C1/I1), whatever flow days were logged.
+const inPeriod = (ctx) => Boolean(ctx.prediction.inProgress) && ctx.prediction.status !== 'paused';
 
 // ---------- day classification (shared with the calendar) ----------
 
@@ -36,17 +38,25 @@ export const fertileWindows = (p) => [p.fertility, ...(p.upcoming ?? []).map((u)
 
 // Precedence: logged > predicted start > predicted > ovulation > fertile (the calendar puts spotting
 // right after logged, see calendar-model.js cellKind). The wider "possible" band is not painted.
+// A period in progress paints start..today as period days (logged look) and the rest of its usual
+// length as predicted; a never-ended period closed at its usual length (estimatedEnds) paints its
+// estimated days as period days too (release QA I1).
 export function dayKind(day, ctx) {
-  const { state, today, periods, prediction: p } = ctx;
+  const { state, today, prediction: p } = ctx;
   if (PERIOD_FLOWS.has(state.days?.[fromDay(day)]?.flow)) return 'logged';
-  const last = periods[periods.length - 1];
-  if (inPeriod(ctx) && last && day > today && day < last.start + p.periodLen) return 'pred';
+  const cur = p.current;
+  if (p.inProgress && cur && day >= cur.start) {
+    if (day <= today) return 'logged';
+    if (day <= cur.start + p.periodLen - 1) return 'pred';
+  }
+  if ((p.estimatedEnds ?? []).some((e) => day >= e.start && day <= e.end)) return 'logged';
   const up = p.upcoming ?? [];
   const lateFirst = p.status === 'late';
   if (lateFirst && up[0] && day >= today && day >= up[0].earliest && day <= up[0].latest) return 'late';
-  const shown = lateFirst ? up.slice(1) : up;
-  if (shown.some((u) => day === u.start)) return 'pred-ml';
-  if (shown.some((u) => {
+  // While late, upcoming[0] (the only period left, predict.js) keeps its fixed most likely span, the
+  // same event the phone calendar keeps (release QA I2, I3 + M8).
+  if (up.some((u) => day === u.start)) return 'pred-ml';
+  if (up.some((u) => {
     const [a, b] = predictedSpan(u, p.periodLen);
     return day >= a && day <= b;
   })) return 'pred';
@@ -124,11 +134,13 @@ function circle(ctx) {
         lines: [`Most likely <b>${fmtWeekday(u.start)}</b>`, `Could be <span class="nw">${fmtRange(u.earliest, u.latest)}</span>`],
         estimate: est(p.cyclesUsed === 0 ? 'Based on typical cycles' : 'Estimate'), actions: [LOG] };
     }
-    case 'due':
+    case 'due': { // the range is upcoming[0]'s, clipped to today: the same one the Calendar shows
+      const u = p.upcoming[0];
       return { tone: '', kicker: 'Period expected', big: 'Any day', size: 'md',
         lines: ['Your period could start any day now.',
-          `Still within your usual range, <span class="nw">${fmtRange(last.start + p.rangeDays[0], last.start + p.rangeDays[1])}</span>.`],
+          `Still within your usual range, <span class="nw">${fmtRange(u.earliest, u.latest)}</span>.`],
         estimate: est(), actions: [LOG] };
+    }
     case 'late':
       return { tone: 'late', kicker: `Cycle day ${p.cycleDay}`, big: `${plural(p.lateBy, 'day')} late`, size: 'md',
         lines: [`Expected ${fmtWeekday(last.start + p.typicalCycle)}. It could still start any day; stress, illness and travel can delay a period.`],

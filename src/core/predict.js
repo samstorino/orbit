@@ -89,39 +89,86 @@ function settlingFactors(factors, periods, today) {
   });
 }
 
-// ---------- period length (§2.7) ----------
+// ---------- period length (§2.7) and the period in progress ----------
 
-// A period may still be running while its last flow day is today or yesterday (a new period needs
-// 2 non-flow days before it, §2.1). A one-day period means only the start was logged (§3,
-// "period logged without end"): its end is unknown, and it is not a length-1 sample.
-const inProgress = (p, today) => today - p.end < 2;
-const endNotLogged = (p, today) => p.start === p.end || inProgress(p, today);
+// Release QA C1/I1 (controller ruling): a period is in progress from its logged start until the user
+// ends it (periodEnd marker → `closed`) or until its usual length + 2 days of grace have passed,
+// whatever flow days were logged inside it. That is the same window endPeriod accepts (periods.js).
+// Only ended periods are length samples, plus never-ended ones whose logged run reached the usual
+// length (§3 "period logged without end": end = last flow day once flow stops *after* the usual
+// length). A never-ended period whose run is shorter is closed at start + usual length − 1 and marked
+// as an estimated end; the research is silent on estimated ends in §2.7, so they are not samples.
+export const OPEN_SLACK = 2;
 
+// Last day that may still end period p (and, while p is the latest and not closed, the last day it
+// is in progress). Closed: last flow day + slack. Open: usual length + slack, never below last flow
+// day + slack, capped at PERIOD_MAX days from the start.
+export function openUntil(p, periodLen) {
+  let last = p.end + OPEN_SLACK;
+  if (!p.closed && periodLen > 0) {
+    const usual = p.start + Math.max(periodLen, p.end - p.start + 1) - 1 + OPEN_SLACK;
+    last = Math.max(last, Math.min(usual, p.start + C.PERIOD_MAX - 1));
+  }
+  return last;
+}
+
+const runLen = (p) => p.end - p.start + 1;
+const usableLen = (len) => len > 1 && len <= C.PERIOD_MAX;
+
+function lengthFrom(samples, prior) {
+  const done = samples.filter(usableLen).slice(-C.PERIOD_SAMPLES);
+  return Math.round((C.PERIOD_PRIOR_WEIGHT * prior + sum(done)) / (C.PERIOD_PRIOR_WEIGHT + done.length));
+}
+
+// → { periodLen, inProgress, current, estimatedEnds }
+//   current: the latest period as shown { start, end (last logged flow day), shownEnd, closed }.
+//   estimatedEnds: [{ start, end }] never-ended periods closed by the usual-length rule.
 // stated: the user's usual period length (settings.typicalPeriodLength), clamped 2–10. It takes the
 // population prior's place with the same weight, so logged periods still win over time.
-export function estimatePeriodLength(periods, today, stated) {
+export function periodState(periods, today, stated) {
   const prior = stated == null ? C.PERIOD_PRIOR : Math.min(C.PERIOD_MAX, Math.max(2, stated));
   const sorted = [...periods].sort((a, b) => a.start - b.start);
-  const done = sorted
-    .filter((p) => !inProgress(p, today) && !p.est) // filled-in guesses are not samples
-    .map((p) => p.end - p.start + 1)
-    .filter((len) => len > 1 && len <= C.PERIOD_MAX)
-    .slice(-C.PERIOD_SAMPLES);
-  return Math.round(
-    (C.PERIOD_PRIOR_WEIGHT * prior + sum(done)) / (C.PERIOD_PRIOR_WEIGHT + done.length),
-  );
+  const last = sorted[sorted.length - 1];
+  // filled-in guesses (onboarding, "Add past periods") are never samples
+  const ended = (p) => p.closed && !p.est;
+  const pl1 = lengthFrom(sorted.filter(ended).map(runLen), prior);
+  const isSample = (p) => ended(p) || (!p.closed && !p.est && runLen(p) >= pl1);
+  const lens = (ps) => ps.filter(isSample).map(runLen);
+
+  const open = last && !last.closed && !last.est;
+  const plBefore = lengthFrom(lens(open ? sorted.slice(0, -1) : sorted), prior);
+  const inProgress = Boolean(open && today >= last.start && today <= openUntil(last, plBefore));
+  const periodLen = inProgress ? plBefore : lengthFrom(lens(sorted), prior);
+
+  const estimatedEnds = [];
+  for (const p of sorted) {
+    if (p === last && inProgress) continue;
+    if (p.closed || p.est || isSample(p)) continue;
+    const end = p.start + periodLen - 1;
+    if (end > p.end) estimatedEnds.push({ start: p.start, end });
+  }
+  let current = null;
+  if (last) {
+    const est = estimatedEnds.find((e) => e.start === last.start);
+    const shownEnd = inProgress ? Math.max(last.end, last.start + periodLen - 1) : est ? est.end : last.end;
+    current = { start: last.start, end: last.end, shownEnd, closed: Boolean(last.closed) };
+  }
+  return { periodLen, inProgress, current, estimatedEnds };
 }
+
+export const estimatePeriodLength = (periods, today, stated) => periodState(periods, today, stated).periodLen;
 
 // ---------- phase (§2.9) ----------
 
-export function phaseFor(today, last, periodLen, fertility, status) {
-  const d = today - last.start;
-  if (today <= last.end || (endNotLogged(last, today) && d < periodLen)) return 'menstrual';
+// cur: periodState().current. The period in progress is handled by the caller (it is menstrual
+// through its whole window); here a day is menstrual within the period's shown days.
+export function phaseFor(day, cur, fertility, status) {
+  if (cur && day >= cur.start && day <= cur.shownEnd) return 'menstrual';
   if (['late', 'very_late', 'long_gap', 'no_prediction'].includes(status)) return null;
   if (!fertility) return null;
   const ov = fertility.ovulation;
-  if (today >= ov - 1 && today <= ov + 1) return 'ovulation';
-  if (today > ov + 1) return 'luteal';
+  if (day >= ov - 1 && day <= ov + 1) return 'ovulation';
+  if (day > ov + 1) return 'luteal';
   return 'follicular';
 }
 
@@ -152,10 +199,15 @@ const TEXT = {
 const nudge = (id) => ({ id, severity: 'nudge', text: TEXT[id] });
 
 // ctx: { cycles: [{key, len}] usable for variability (valid range, not excluded, not in a factor,
-// not a pending suspected missed log), allGaps: [{key, len}] not user-excluded, age, suppressed }.
+// not a pending suspected missed log), allGaps: [{key, len}] gaps that count as evidence,
+// untracked: [{key, len}] gaps that break "continuous tracking", age, suppressed }.
 // Pending missed-log cycles are left out of the variability rules because they are most likely
 // logging gaps, not real cycles; the user's answer brings them back in.
-export function healthFlags(periods, today, { cycles, allGaps, age, suppressed, spottingDays = [] }) {
+// Release QA I4 (controller ruling): a gap longer than the missed-log threshold T that the user has
+// not confirmed ("No, it really was that long") is untracked time, not evidence: it never fires the
+// 90-day or 60-day gap nudges, and a year containing one is not "continuous tracking" for nudge 2.
+// The current open cycle still counts (research §5 #14).
+export function healthFlags(periods, today, { cycles, allGaps, untracked = [], age, suppressed, spottingDays = [] }) {
   if (suppressed) return { flags: [], label: null };
   const flags = [];
   const last = periods[periods.length - 1];
@@ -180,7 +232,7 @@ export function healthFlags(periods, today, { cycles, allGaps, age, suppressed, 
   if (!recentMenarche) {
     const last6 = cycles.slice(-6).map((c) => c.len);
     const med6 = last6.length === 6 ? median(last6) : null;
-    const trackedYear = periods[0].start <= yearAgo;
+    const trackedYear = periods[0].start <= yearAgo && !untracked.some((g) => g.key + g.len > yearAgo);
     const startsInYear = periods.filter((p) => p.start > yearAgo).length;
     if ((med6 != null && (med6 < 21 || med6 > 35)) || (trackedYear && startsInYear < 8)) {
       flags.push(nudge('cycle_length'));
@@ -221,24 +273,26 @@ export function healthFlags(periods, today, { cycles, allGaps, age, suppressed, 
 
 // ---------- predict (§4) ----------
 
-function emptyPrediction(status, periodLen) {
+function emptyPrediction(status, ps) {
   return {
     status, lateBy: 0, cycleDay: null, typicalCycle: null, rangeDays: null, sd: null, cyclesUsed: 0,
-    upcoming: [], periodLen, fertility: null, phase: null, prompts: [], flags: [], label: null,
+    upcoming: [], periodLen: ps.periodLen, fertility: null, phase: null, prompts: [], flags: [], label: null,
+    inProgress: ps.inProgress, overdue: false, current: ps.current, estimatedEnds: ps.estimatedEnds,
   };
 }
 
 export function predict(periodsIn, today, answers = {}, settings = {}) {
   const periods = [...periodsIn].sort((a, b) => a.start - b.start);
   const factors = effectiveFactors(settings.factors, periods);
-  const periodLen = estimatePeriodLength(periods, today, settings.typicalPeriodLength);
-  if (activeFactor(factors, today)) return emptyPrediction('paused', periodLen);
-  if (periods.length === 0) return emptyPrediction('no_data', periodLen);
+  const ps = periodState(periods, today, settings.typicalPeriodLength);
+  const { periodLen } = ps;
+  if (activeFactor(factors, today)) return emptyPrediction('paused', ps);
+  if (periods.length === 0) return emptyPrediction('no_data', ps);
   // A factor has ended but no period has started since: the open cycle began under the factor, so
   // there is nothing to predict from yet (§3: "no predictions until the first period is logged").
   const lastStart = periods[periods.length - 1].start;
   if (factors.some((f) => f.to < today && lastStart <= f.to)) {
-    return emptyPrediction('awaiting_first_period', periodLen);
+    return emptyPrediction('awaiting_first_period', ps);
   }
 
   const age = ageOf(settings, today);
@@ -321,17 +375,31 @@ export function predict(periodsIn, today, answers = {}, settings = {}) {
   const status = d >= 90 ? 'no_prediction' : d >= 60 ? 'long_gap' : d > T ? 'very_late'
     : d > u0.hi ? 'late' : d >= due ? 'due' : 'on_track';
 
-  // 6. upcoming periods (§2.6)
+  // 6. upcoming periods (§2.6), with the release-QA I2 and I3 rulings (they override §2.6's
+  //    conditional start_1 = lastStart + round(mean1) and §5 #10/#19's rolled-forward starts):
+  //    - "Most likely" is the unconditional start, lastStart + due, fixed for the cycle; periods 2–3
+  //      follow from the unconditional mean, so nothing drifts as days pass before the due date.
+  //    - The range never starts before today: [lo0, hi0] clipped, or once late (today > hi0) the
+  //      conditional [lo1, hi1], which starts today.
+  //    - Overdue (the most likely day has passed: due after it, late) shows only the overdue period:
+  //      no later periods and no fertile window after it, until a new period is logged.
   const upcoming = [];
-  const cd = ['on_track', 'due', 'late'].includes(status) ? dist(d) : null;
-  if (cd) {
-    for (let k = 1; k <= 3; k++) {
-      const mk = cd.mean + (k - 1) * m;
-      const sdk = Math.sqrt(cd.sd ** 2 + (k - 1) * sig2 + (k - 1) ** 2 * vm);
+  const overdue = status === 'late' || (status === 'due' && d > due);
+  if (['on_track', 'due', 'late'].includes(status)) {
+    const r = status === 'late' ? dist(d) : u0;
+    upcoming.push({
+      start: last.start + due,
+      earliest: Math.max(last.start + r.lo, today),
+      latest: last.start + r.hi,
+      length: periodLen,
+    });
+    for (let k = 2; k <= 3 && !overdue; k++) {
+      const mk = u0.mean + (k - 1) * m;
+      const sdk = Math.sqrt(u0.sd ** 2 + (k - 1) * sig2 + (k - 1) ** 2 * vm);
       upcoming.push({
         start: last.start + Math.round(mk),
-        earliest: last.start + (k === 1 ? cd.lo : Math.round(mk - C.Z80 * sdk)),
-        latest: last.start + (k === 1 ? cd.hi : Math.round(mk + C.Z80 * sdk)),
+        earliest: last.start + Math.round(mk - C.Z80 * sdk),
+        latest: last.start + Math.round(mk + C.Z80 * sdk),
         length: periodLen,
       });
     }
@@ -342,7 +410,8 @@ export function predict(periodsIn, today, answers = {}, settings = {}) {
   //    over §2.8's sOv-only rule).
   const { flags, label } = healthFlags(periods, today, {
     cycles: valid.filter((c) => !isPendingLong(c)),
-    allGaps: all.filter((c) => !c.excluded && !c.inFactor),
+    allGaps: all.filter((c) => !c.excluded && !c.inFactor && (c.len <= T || c.confirmedReal)),
+    untracked: all.filter((c) => c.inFactor || (c.len > T && !c.confirmedReal)),
     age,
     suppressed: settling.length > 0,
     spottingDays: settings.spottingDays ?? [],
@@ -361,12 +430,15 @@ export function predict(periodsIn, today, answers = {}, settings = {}) {
     return { ovulation: ov, likely: [ov - 5, ov], possible: [ov - 5 - u, ov + u] };
   };
   const fertility = fertileShown && (status === 'on_track' || status === 'due') ? windowFrom(last.start) : null;
-  for (const up of upcoming) up.fertility = fertileShown ? windowFrom(up.start) : null;
+  for (const up of upcoming) up.fertility = fertileShown && !overdue ? windowFrom(up.start) : null;
 
   // 9. prompts: suspected missed logs, very short cycles, and the open cycle once it is past T
   //    (§2.10: very_late / long_gap / no_prediction all ask about a missed log).
+  //    Gaps over MAX_L are not cycles (§3) but get the same missed-log question (release QA I4), so
+  //    the user can confirm them (then they count for the gap nudges) or skip them.
+  const tooLong = all.filter((c) => c.len > C.MAX_L && !c.excluded && !c.inFactor && !c.confirmedReal);
   const prompts = [
-    ...flagged.map((c) => ({ type: 'missed_log?', cycleStart: c.key })),
+    ...[...flagged, ...tooLong].sort((a, b) => a.key - b.key).map((c) => ({ type: 'missed_log?', cycleStart: c.key })),
     ...short.map((c) => ({ type: 'short_cycle?', cycleStart: c.key })),
   ];
   if (['very_late', 'long_gap', 'no_prediction'].includes(status) && answers[last.start] == null) {
@@ -378,8 +450,9 @@ export function predict(periodsIn, today, answers = {}, settings = {}) {
     status, lateBy: Math.max(0, d - due), cycleDay: d + 1,
     typicalCycle: due, rangeDays: [u0.lo, u0.hi], sd: s, cyclesUsed: n,
     upcoming, periodLen, fertility,
-    phase: phaseFor(today, last, periodLen, fertility, status),
+    phase: ps.inProgress ? 'menstrual' : phaseFor(today, ps.current, fertility, status),
     prompts, flags, label,
+    inProgress: ps.inProgress, overdue, current: ps.current, estimatedEnds: ps.estimatedEnds,
     _m: m, _T: T,
   };
 }

@@ -66,26 +66,28 @@ export function trimNotice(sync = {}) {
   return years.length ? { mode: 'trimmed', years } : null;
 }
 
-// Orbit Sync deletes only events starting today or later, then adds the payload's events. Once
-// upcoming[0]'s window has begun (due, late, very_late), it is a rolling estimate that moves forward
-// each day, so re-sending it can stack a moved copy on the event sent earlier. That only happens
-// while the earlier event survives, i.e. starts before today ('kept', see firstEvent).
-//   due:              upcoming[0] is omitted only when the earlier event is kept; otherwise Orbit
-//                     Sync deletes that event and the rolled estimate replaces it.
-//   late, very_late:  upcoming[0] is never re-sent (it would move daily, §2.6). If the earlier event
-//                     starts today or later ('pending'), Orbit Sync is about to delete it, so
-//                     buildCalendar re-sends that same event unchanged: it can't stack, and once its
-//                     start passes it stays for the rest of the late window.
+// Orbit Sync deletes only events starting today or later, then adds the payload's events.
+// upcoming[0].start is fixed for the cycle (predict.js, release QA I2), so its event never moves;
+// once that day has passed it survives on the phone ('kept', see firstEvent) and is not sent again.
+// Release QA I3 + M8 (controller ruling): while overdue (due past the most likely day, late,
+// very_late) only the overdue period is synced: later periods are left out of the payload, so the
+// Shortcut deletes the ones it had, until a new period is logged.
+//   kept:     upcoming[0] is omitted (due, late, very_late) so it can't stack on the kept copy.
+//   pending:  late/very_late with an earlier event that starts today or later (sent before a
+//             settings change moved the estimate): buildCalendar re-sends that same event unchanged.
+//   none:     upcoming[0] is sent as is (also when overdue: it is the fixed overdue event).
 // Predict gives at most 3 periods.
 export const MAX_HORIZON = 3;
 const PAST_DUE = new Set(['late', 'very_late']);
+const OVERDUE = new Set(['due', 'late', 'very_late']);
 export function omitsFirst(status, kept) {
-  return PAST_DUE.has(status) || (status === 'due' && kept);
+  return OVERDUE.has(status) && kept;
 }
 export function calendarEvents(prediction, horizon, kept = false) {
-  const upcoming = prediction.upcoming ?? [];
-  return (omitsFirst(prediction.status, kept) ? upcoming.slice(1) : upcoming)
-    .slice(0, Math.min(horizon ?? MAX_HORIZON, MAX_HORIZON));
+  let list = prediction.upcoming ?? [];
+  if (prediction.overdue || PAST_DUE.has(prediction.status)) list = list.slice(0, 1);
+  if (omitsFirst(prediction.status, kept)) list = list.slice(1);
+  return list.slice(0, Math.min(horizon ?? MAX_HORIZON, MAX_HORIZON));
 }
 
 // state.sync.calendarFirst = { start, end, cycle }: the first event of the current cycle's period
@@ -122,7 +124,7 @@ function buildCalendar(state, prediction, todayIso) {
   let calendarFirst;
   if (PAST_DUE.has(prediction.status) && first === 'pending') {
     const end = prev.end ?? fromDay(toDay(prev.start) + prediction.periodLen - 1);
-    events = [{ start: prev.start, end }, ...events].slice(0, Math.min(horizon ?? MAX_HORIZON, MAX_HORIZON));
+    events = [{ start: prev.start, end }];
     calendarFirst = { ...prev, end };
   } else if (omitsFirst(prediction.status, first === 'kept')) {
     calendarFirst = first === 'kept' ? prev : undefined;

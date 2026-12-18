@@ -1,12 +1,11 @@
 import { toDay, fromDay } from './dates.js';
-import { C } from './predict.js';
+import { openUntil, OPEN_SLACK } from './predict.js';
 
 // The flows that make a day a period day. 'unspecified' = a period day with no intensity (filled in
 // by startPeriod/endPeriod). Spotting is never a period day. The single source for every screen.
 export const PERIOD_FLOWS = new Set(['unspecified', 'light', 'medium', 'heavy']);
 const MIN_GAP_DAYS = 3; // flow days >= 3 apart have >= 2 non-flow days between them
 const MIN_CYCLE_DAYS = 10;
-const OPEN_PERIOD_SLACK = 2;
 
 const emptyDay = () => ({ symptoms: [], moods: [] });
 
@@ -32,7 +31,7 @@ export function buildPeriods(days) {
   }
   for (let i = 0; i < runs.length; i++) {
     const r = runs[i], next = runs[i + 1];
-    if (ends.some((m) => m >= r.start && m <= r.end + OPEN_PERIOD_SLACK && (!next || m < next.start))) r.closed = true;
+    if (ends.some((m) => m >= r.start && m <= r.end + OPEN_SLACK && (!next || m < next.start))) r.closed = true;
   }
 
   const periods = [];
@@ -59,20 +58,16 @@ export function startPeriod(days, iso) {
   return { ...days, [iso]: { ...emptyDay(), ...days[iso], flow: 'unspecified' } };
 }
 
-// The latest period and the last day that may still end it. A closed period (the user already
-// ended it) allows its last flow day + 2. An open one also allows its usual length (periodLen, from
-// predict) + 2, so "Period ended" works on day 4 or 5 of a period logged with only its start;
-// capped at PERIOD_MAX days from the start, and never below last flow day + 2.
+// The latest period and the last day that may still end it (predict.js openUntil, the same window
+// the Today screen shows the end buttons for). A closed period (the user already ended it) allows its
+// last flow day + 2. An open one also allows its usual length (periodLen, from predict) + 2, so
+// "Period ended" works on day 6 or 7 of a period logged with only its start; capped at PERIOD_MAX
+// days from the start, and never below last flow day + 2.
 function endWindow(days, periodLen) {
   const { periods } = buildPeriods(days);
   const open = periods[periods.length - 1];
   if (!open) return null;
-  let last = open.end + OPEN_PERIOD_SLACK;
-  if (!open.closed && periodLen > 0) {
-    const usual = open.start + Math.max(periodLen, open.end - open.start + 1) - 1 + OPEN_PERIOD_SLACK;
-    last = Math.max(last, Math.min(usual, open.start + C.PERIOD_MAX - 1));
-  }
-  return { open, last };
+  return { open, last: openUntil(open, periodLen) };
 }
 
 // Why iso can't end the latest period, or null if it can:

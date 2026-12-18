@@ -2,7 +2,7 @@
 // ctx: { state, today, periods, prediction } (model.js predictFromState plus state).
 // Months are 'YYYY-MM' strings; days are day numbers (dates.js), so no time zone can shift a date.
 import { toDay, fromDay, HISTORY_YEARS } from '../core/dates.js';
-import { PERIOD_FLOWS } from '../core/periods.js';
+import { PERIOD_FLOWS, buildPeriods } from '../core/periods.js';
 import { phaseFor } from '../core/predict.js';
 import { dayKind, predictedSpan, fertileWindows, PHASES } from './home-model.js';
 import { fmtShort, fmtWeekday, fmtRange, weekdayOf } from './format.js';
@@ -101,8 +101,10 @@ function predictedLines(day, kind, ctx) {
   }
   const u = up[k];
   const range = fmtRange(u.earliest, u.latest);
-  const head = kind === 'pred-ml' ? 'Predicted period · most likely start (est.)'
-    : `Predicted period · day ${day - u.start + 1} (est.)`;
+  // Overdue: the most likely start has passed with no period, so no "day N" of it.
+  const head = k === 0 && p.overdue ? 'Expected period (est.) · not started yet'
+    : kind === 'pred-ml' ? 'Predicted period · most likely start (est.)'
+      : `Predicted period · day ${day - u.start + 1} (est.)`;
   return [head, k === 0 ? `Could start ${range}` : `Could start ${range}. Later dates are less certain.`];
 }
 
@@ -116,11 +118,17 @@ export function dayInfo(ctx, day) {
   const cycle = [...periods].reverse().find((x) => x.start <= day);
   const showCycleDay = cycle && (day <= today || (u0 && day < u0.start));
   const title = fmtWeekday(day) + (showCycleDay ? ` · Cycle day ${day - cycle.start + 1}` : '');
-  const nextLine = u0 ? `Next period most likely ${fmtShort(u0.start)} (${fmtRange(u0.earliest, u0.latest)})` : '';
+  // Once the most likely day has passed (overdue), the line says what Today says: any day, in the
+  // range (clipped to today, so the two tabs show the same dates).
+  const nextLine = !u0 ? ''
+    : p.overdue ? `Next period expected any day (${fmtRange(u0.earliest, u0.latest)})`
+      : `Next period most likely ${fmtShort(u0.start)} (${fmtRange(u0.earliest, u0.latest)})`;
 
   const lines = [];
   switch (kind) {
-    case 'logged': lines.push(FLOW_LABEL[entry.flow] ?? 'Period'); break;
+    // A period day with no flow logged: a day of the period in progress, or of a never-ended
+    // period closed at its usual length (dayKind).
+    case 'logged': lines.push(entry?.flow ? FLOW_LABEL[entry.flow] ?? 'Period' : 'Period (estimated)'); break;
     case 'spot': lines.push('Spotting'); break;
     case 'late': lines.push('Your period is late. It could still start any day.'); break;
     case 'pred-ml':
@@ -134,8 +142,8 @@ export function dayInfo(ctx, day) {
         break;
       }
       const last = periods[periods.length - 1];
-      if (u0 && last && p.status !== 'late' && day >= today && day < u0.start) {
-        const phase = phaseFor(day, last, p.periodLen, p.fertility, p.status);
+      if (u0 && last && p.status !== 'late' && day >= today && (day < u0.start || (p.overdue && day <= u0.latest))) {
+        const phase = phaseFor(day, p.current, p.fertility, p.status);
         lines.push(phase && phase !== 'menstrual' ? `${PHASES[phase].title} (est.) · ${nextLine}` : nextLine);
         break;
       }
@@ -183,4 +191,28 @@ export function togglePeriodDay(days, iso, { confirmed = false } = {}) {
   if (rest.symptoms?.length || rest.moods?.length || rest.note) out[iso] = rest;
   else delete out[iso];
   return { confirm: false, days: out };
+}
+
+// "Edit period dates" Save: the user marked each day of a past period, so each finished run they
+// touched is ended where they marked it (a periodEnd marker on its last day), and its length is a
+// real sample rather than an estimate (release QA C1/I1/I4). Left open: start-only runs (only a
+// start was marked, so the end is unknown), runs whose last day is today or yesterday (may still be
+// going), and runs already ended. Returns `after` itself when nothing changes.
+export function closeEditedRuns(before, after, todayIso) {
+  const today = toDay(todayIso);
+  const touched = (p) => {
+    for (let d = p.start; d <= p.end + 2; d++) {
+      const iso = fromDay(d);
+      if (isPeriodDay(before[iso]) !== isPeriodDay(after[iso])) return true;
+    }
+    return false;
+  };
+  let out = after;
+  for (const p of buildPeriods(after).periods) {
+    if (p.closed || p.end === p.start || p.end >= today - 1 || !touched(p)) continue;
+    const iso = fromDay(p.end);
+    if (out === after) out = { ...after };
+    out[iso] = { ...out[iso], periodEnd: true };
+  }
+  return out;
 }

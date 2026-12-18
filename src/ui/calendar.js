@@ -5,7 +5,7 @@
 // change with location.replace so Back doesn't walk through months.
 import { toDay } from '../core/dates.js';
 import { registerRoute, routeHash } from './registry.js';
-import { calendarMonth, dayInfo, monthOf, monthSelection, togglePeriodDay, isPeriodDay } from './calendar-model.js';
+import { calendarMonth, dayInfo, monthOf, monthSelection, togglePeriodDay, isPeriodDay, closeEditedRuns } from './calendar-model.js';
 import { logChange } from './log-model.js';
 import { fmtShort } from './format.js';
 import { esc, icon, openSheet } from './dom.js';
@@ -133,7 +133,8 @@ registerRoute('calendar', {
       edit: () => { editDays = { ...ctx.state.days }; at(selected, { edit: '1' }); },
       cancel: () => { editDays = null; go({ m: m.month, d: selected }); },
       save: async () => {
-        const next = { ...ctx.state, days: editDays };
+        // Finished runs the user marked are ended where marked (calendar-model.js closeEditedRuns).
+        const next = { ...ctx.state, days: closeEditedRuns(ctx.state.days, editDays, ctx.todayIso) };
         const change = logChange(ctx.state, next); // 'period' syncs; null = nothing changed
         editDays = null;
         go({ m: m.month, d: selected });
